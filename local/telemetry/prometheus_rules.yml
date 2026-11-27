@@ -128,8 +128,8 @@ groups:
 
       - alert: IncompleteOvernightRecoveryAlert
         expr: >
-          (hour() >= 6 and hour() <= 11)
-          and (telemetry:cluster_mental_fatigue > 1.2)
+          (telemetry_local_hour >= 6 and telemetry_local_hour <= 11)
+          and on() (telemetry:cluster_mental_fatigue > 1.2)
           and on() (telemetry_baseline_days_collected >= 7)
         for: 30m
         labels:

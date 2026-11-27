@@ -94,6 +94,11 @@ class DaemonObservability:
             "Unix timestamp of the most recent successful evaluation",
             registry=registry,
         )
+        self.local_hour = Gauge(
+            "telemetry_local_hour",
+            "Current local wall-clock hour (0-23) for timezone-aware alerting",
+            registry=registry,
+        )
 
         # ERRORS (Counter): labeled by component so you know *where* a failure happened.
         self.errors_total = Counter(
@@ -104,8 +109,9 @@ class DaemonObservability:
         )
 
     def refresh_system_gauges(self, db_path: Path) -> None:
-        """Update uptime and SQLite (+WAL/-shm) file size gauges."""
+        """Update uptime, local hour, and SQLite (+WAL/-shm) file size gauges."""
         self.uptime_seconds.set(round(time.time() - self._start_ts, 1))
+        self.local_hour.set(float(time.localtime().tm_hour))
         total_bytes = 0
         # In WAL mode, SQLite splits data across .db, .db-wal, and .db-shm.
         for suffix in ("", "-wal", "-shm"):
