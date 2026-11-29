@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EGG (Microservice-egg) — Project Documentation</title>
+  <link rel="icon" type="image/png" href="egg-logo-clean.png" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body>
+  <main class="container">
+    <header>
+      <div style="display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap;">
+        <img src="egg-logo-clean.png" alt="EGG Logo" style="width: 84px; height: 84px; border-radius: 18px; border: 2px solid rgba(56, 189, 248, 0.45); object-fit: cover; flex-shrink: 0;" />
+        <div style="flex: 1; min-width: 240px;">
+          <div class="eyebrow">EGG · "Don't crack under pressure"</div>
+          <h1>Project Documentation</h1>
+        </div>
+      </div>
+      <p class="subtitle" style="margin-top: 0.9rem;">
+        AI-assisted task decomposition and 100% local, privacy-preserving cognitive telemetry for ADHD executive function support. Built by Pontus Olsson (Backend, DevOps &amp; Systems) and Julia Ermanbriks (UX Research, Brand &amp; UI Design).
+      </p>
+    </header>
+
+    <section class="goals">
+      <article class="goal-card">
+        <div class="card-top">
+          <span class="num">Up &amp; Running</span>
+          <span class="dates">local/telemetry/</span>
+        </div>
+        <h2>Local Fatigue Telemetry</h2>
+        <p class="delivers">
+          Passive keyboard, mouse, window-focus, and opt-in webcam telemetry running 100% locally with SQLite WAL, personal-best IQR baselines, and Prometheus + Grafana dashboards.
+        </p>
+        <div class="card-footer">
+          <span class="iters">5 completed goals · 5 evolution stories · live Grafana &amp; CLI views</span>
+          <a class="cta" href="telemetry/index.html">Open Telemetry Docs →</a>
+        </div>
+      </article>
+
+      <article class="goal-card">
+        <div class="card-top">
+          <span class="pill">Planned</span>
+          <span class="dates">local/ui/</span>
+        </div>
+        <h2>Mobile-First ADHD Client UI</h2>
+        <p class="delivers">
+          Calm, low-clutter local frontend adapting task step sizes to real-time cognitive energy — grounded in Julia Ermanbriks' UX brief ("Your plan should be based on your worst days").
+        </p>
+      </article>
+
+      <article class="goal-card">
+        <div class="card-top">
+          <span class="pill">Planned</span>
+          <span class="dates">server/</span>
+        </div>
+        <h2>Shared Topic-Tree Service ("Word Unzipper")</h2>
+        <p class="delivers">
+          Cache-first Spring Boot + Neo4j graph &amp; vector similarity service that breaks overwhelming goals into reusable sub-steps with zero personal telemetry ever leaving the user's device.
+        </p>
+      </article>
+    </section>
+  </main>
+</body>
+</html>
