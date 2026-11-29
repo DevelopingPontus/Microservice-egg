@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Path to Final Design: Private Local Data Collector — Local Fatigue Telemetry</title>
+  <link rel="icon" type="image/png" href="egg-logo-clean.png" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body>
+  <main class="container">
+    <div class="nav">← Back to <a href="index.html">Completed Goals</a></div>
+
+    <header>
+      <h1>Path to Final Design: Private Local Data Collector</h1>
+      <p class="goal">
+        <strong>Goal:</strong> Capture typing rhythm, mouse steadiness, and app switching quietly in the background—without ever saving typed letters or screen positions, without slowing down the computer, and working reliably across macOS, Windows, and Linux.
+      </p>
+    </header>
+
+    <section class="path">
+      <article class=\"node\">
+        <article class=\"node-top\">
+          <span class="ver">v1 · Nov 19</span>
+          <h2>Basic Background Listeners &amp; Local Storage</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Added lightweight listeners for keyboard timing, mouse movement (checked every 75 milliseconds to stay light on the CPU), and which app is in focus once per second. Saved only timing numbers every 5 seconds to a local database that auto-deletes anything older than 14 days.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>Everything was saved in one mixed bucket without noting which app you were using, and the local database file still used default permissions readable by other user accounts on the same computer.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Fixed real-world listener bug &amp; locked down file privacy</div>
+
+      <article class=\"node\">
+        <article class=\"node-top\">
+          <span class="ver">v2 · Nov 20</span>
+          <h2>Caught Silent Zero-Duration Bug &amp; Owner-Only File Lock</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>During the first live test on macOS, key-hold times and mouse-click durations were silently recording as zero because an updated keyboard/mouse library passed an extra hidden argument. Fixed the listener wrappers so real durations came through cleanly, and locked the database file so only the signed-in owner can read it.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>Typing in a code editor still got mixed together with writing emails or chatting, and tiny 30-second bursts of typing created noisy spikes in the charts.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Added app awareness &amp; steady-work filtering</div>
+
+      <article class=\"node\">
+        <article class=\"node-top\">
+          <span class="ver">v3 · Nov 22</span>
+          <h2>App-Tagged Events &amp; 5-Minute Steady-Activity Gate</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Tagged every typing and mouse timing event with a scrambled, unreadable ID of the active app (so app names stay private while keeping each app's habits separate). Added a rule requiring at least 5 minutes of steady activity before counting a window as real work.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>If someone stayed inside a single app for hours without switching windows, the active-app tag could stay empty. Also, active-window detection only worked on macOS, and two background tasks writing at the exact same moment could briefly collide.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Hardened for daily cross-platform use</div>
+
+      <article class=\"node final\">
+        <article class=\"node-top\">
+          <span class="ver">v4 · Nov 22–25 (Final)</span>
+          <h2>Cross-Platform, Collision-Safe Background Collector</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Added a fallback so staying in one app all day still tracks cleanly, enabled safe waiting when two parts of the app write to the database at once, and extended active-window detection to work natively on macOS, Windows, and Linux.</p>
+          </div>
+          <div class="col win">
+            <h4>Why This Meets the Goal</h4>
+            <p>Runs quietly in the background all day on any major desktop OS, separates habits per app without storing app names or typed text, and automatically purges old data after 14 days.</p>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

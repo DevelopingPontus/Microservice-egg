@@ -1,0 +1,106 @@
+/* Shared minimal layout helpers on top of Pico CSS v2 */
+:root {
+  --pico-font-size: 100%;
+}
+
+body {
+  padding: 2rem 1rem 4rem;
+}
+
+.container {
+  max-width: 920px;
+}
+
+.eyebrow {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--pico-ins-color);
+  margin-bottom: 0.35rem;
+}
+
+.meta-row,
+.card-top,
+.card-footer,
+.node-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.meta-row {
+  justify-content: flex-start;
+  margin-top: 0.75rem;
+}
+
+.pill,
+.num,
+.ver {
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--pico-muted-border-color);
+}
+
+.num {
+  color: var(--pico-ins-color);
+  border-color: var(--pico-ins-color);
+}
+
+.dates,
+.iters,
+.subtitle {
+  color: var(--pico-muted-color);
+  font-size: 0.92rem;
+}
+
+.card-footer {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--pico-muted-border-color);
+}
+
+.cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1rem;
+  margin-top: 0.75rem;
+}
+
+.col h4 {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.35rem;
+}
+
+.col.flaw h4 {
+  color: var(--pico-del-color);
+}
+
+.col.win h4 {
+  color: var(--pico-ins-color);
+}
+
+.arrow {
+  text-align: center;
+  color: var(--pico-muted-color);
+  font-size: 0.88rem;
+  margin: 0.25rem 0 0.75rem;
+}
+
+.node.final {
+  border: 1px solid var(--pico-ins-color);
+}
+
+.diagram-box {
+  padding: 0.85rem;
+  border-radius: var(--pico-border-radius);
+  border: 1px solid var(--pico-muted-border-color);
+  background: var(--pico-code-background-color);
+  overflow-x: auto;
+  text-align: center;
+}

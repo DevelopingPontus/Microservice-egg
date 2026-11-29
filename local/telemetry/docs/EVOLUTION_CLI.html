@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Path to Final Design: Easy Setup &amp; Privacy Controls — Local Fatigue Telemetry</title>
+  <link rel="icon" type="image/png" href="egg-logo-clean.png" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body>
+  <main class="container">
+    <div class="nav">← Back to <a href="index.html">Completed Goals</a></div>
+
+    <header>
+      <h1>Path to Final Design: Easy Setup &amp; Privacy Controls</h1>
+      <p class="goal">
+        <strong>Goal:</strong> Let anyone start, stop, understand, and completely remove the app on macOS, Windows, or Linux without memorizing terminal commands or guessing why a permission is requested.
+      </p>
+    </header>
+
+    <section class="path">
+      <article class=\"node\">
+        <article class=\"node-top\">
+          <span class="ver">v1 · Nov 19</span>
+          <h2>Manual Terminal Commands</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Started the Python background app in one terminal window and the Docker dashboards in another.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>Too many steps to remember every morning, no easy way to see what was running, and a packaging error blocked fresh installs until we explicitly listed the app folder in the project config.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Wrapped everything into a single interactive launcher</div>
+
+      <article class=\"node\">
+        <article class=\"node-top\">
+          <span class="ver">v2 · Nov 20</span>
+          <h2>One-Command Interactive Menu</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Created a simple interactive menu (<code>start.sh</code>) that showed live running status and let you start, stop, or inspect logs with a single keypress.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>macOS still silently blocked keyboard and camera access until three separate system settings were toggled, and triggering the camera prompt from a background thread caused macOS to reject it.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Built a guided permissions helper</div>
+
+      <article class=\"node\">
+        <article class=\"node-top\">
+          <span class="ver">v3 · Nov 20</span>
+          <h2>Guided macOS Permissions Helper</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Added a menu option that opens the exact Accessibility, Input Monitoring, and Camera settings screens on macOS and triggers the camera permission pop-up on the main thread so macOS accepts it cleanly.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>A shell script couldn't run natively on Windows, didn't support starting automatically on login, and didn't give users a clear 1-click way to undo changes or wipe local data.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Rebuilt as a cross-platform Python control center</div>
+
+      <article class=\"node final\">
+        <article class=\"node-top\">
+          <span class="ver">v4 · Nov 25–27 (Final)</span>
+          <h2>Cross-Platform Menu, Locked <code>uv</code> Setup &amp; 1-Click Reset</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Replaced the shell script with a cross-platform Python menu (<code>cli.py</code>) that works on macOS, Windows, and Linux. Migrated dependency setup to <code>uv</code> with a pinned Python 3.12 lockfile (<code>uv.lock</code>) and automatic <code>venv</code> fallback, paired with green multi-OS GitHub Actions CI, native auto-start on login, plain-English permission explanations, and a 1-click Reset menu.</p>
+          </div>
+          <div class="col win">
+            <h4>Why This Meets the Goal</h4>
+            <p>One simple menu handles reproducible setup, daily use, transparency, and complete removal on any major desktop operating system—verified automatically on every push.</p>
+          </div>
+        </div>
+        <figure style="margin: 1.25rem 0 0; text-align: center;">
+          <a href="cli-menu.png" target="_blank" rel="noopener">
+            <img src="cli-menu.png" alt="Local Fatigue Telemetry Interactive CLI Menu" style="width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block;" />
+          </a>
+          <figcaption style="margin-top: 0.5rem; font-size: 0.85rem; color: var(--muted);">
+            Interactive cross-platform control menu launched via <code>./start.sh</code> (click to open full size).
+          </figcaption>
+        </figure>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

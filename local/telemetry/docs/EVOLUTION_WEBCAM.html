@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Path to Final Design: Privacy-First Camera Tracking — Local Fatigue Telemetry</title>
+  <link rel="icon" type="image/png" href="egg-logo-clean.png" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body>
+  <main class="container">
+    <div class="nav">← Back to <a href="index.html">Completed Goals</a></div>
+
+    <header>
+      <h1>Path to Final Design: Privacy-First Camera Tracking</h1>
+      <p class="goal">
+        <strong>Goal:</strong> Detect physical signs of sleepiness (heavy eyelids, slow blinks, yawning, and subtle pulse changes) with zero video ever saved, without leaving the webcam light on all day, and without recording anyone else in the room.
+      </p>
+    </header>
+
+    <section class="path">
+      <article class=\"node\">
+        <article class=\"node-top\">
+          <span class="ver">v1 · Nov 19</span>
+          <h2>Pop-Up Reaction Tests + Always-On Camera</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Started with both pop-up reaction-time tests and a continuously running camera reader that processed frames in memory and discarded them immediately.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>Pop-up tests interrupted deep work—the exact thing the app was supposed to protect. We removed pop-up tests completely so the system stays 100% passive.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Caught two subtle measurement biases in testing</div>
+
+      <article class=\"node\">
+        <article class=\"node-top\">
+          <span class="ver">v2 · Nov 19</span>
+          <h2>Full-Speed Frame Counting &amp; True Observed Time</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Fixed two measurement flaws found during review: eye-closure percentage was previously estimated from 1-second snapshots (which missed quick droops), and blink rate was divided by 15 minutes even if the camera only saw your face for 2 minutes. Updated both to measure across all 20 frames per second and only the minutes your face was actually visible.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>Keeping the webcam light on all day felt intrusive and drained laptop battery, and dim rooms or looking away at a second monitor still produced noisy readings.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Switched from always-on to brief on-demand check-ins</div>
+
+      <article class=\"node\">
+        <article class=\"node-top\">
+          <span class="ver">v3 · Nov 22</span>
+          <h2>60-Second On-Demand Checks + Lighting &amp; Head-Angle Filters</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Changed the camera to stay completely off by default. It now wakes up for a brief 60-second check (with a 10-minute cooldown) only when typing/mouse patterns already look tired, or when you have been silently reading without touching the keyboard. Also added filters to ignore dim lighting or when your head is turned away.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>Flickering room lights could still fool the camera-based pulse reading, and if a coworker or family member walked behind the desk, their face could enter the frame.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Added signal clarity check &amp; bystander privacy guard</div>
+
+      <article class=\"node final\">
+        <article class=\"node-top\">
+          <span class="ver">v4 · Nov 24–25 (Final)</span>
+          <h2>Pulse Clarity Filter, Desk-Range Limit &amp; Bystander Pause</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Added a signal-clarity check that rejects pulse readings when room lighting flickers, limited tracking to roughly 1.5 meters (desk range), and added a bystander privacy guard that immediately skips any frame where two or more faces are within range.</p>
+          </div>
+          <div class="col win">
+            <h4>Why This Meets the Goal</h4>
+            <p>The camera light stays off most of the day, zero images or video are ever written to disk, bad lighting is ignored automatically, and anyone walking by is never measured.</p>
+          </div>
+        </div>
+        <figure style="margin: 1.25rem 0 0;">
+          <div style="padding: 1rem; background: rgba(15, 23, 42, 0.75); border: 1px solid var(--border); border-radius: 10px; text-align: center; overflow-x: auto;">
+            <div class="mermaid">
+flowchart TD
+    OFF(["Camera Off (LED off)"])
+    TRIG{"Every 60s Check&lt;br/&gt;(FatigueEvaluator)"}
+    COOL{"10m Cooldown&lt;br/&gt;Elapsed?"}
+    BURST["60s Burst (20Hz&lt;br/&gt;in-memory capture)"]
+    FILTER{"Valid Frame?&lt;br/&gt;(luma &gt;= 40, face, yaw &lt;= 0.35)"}
+    QUEUE["Queue Metrics&lt;br/&gt;(EAR, MAR, pitch, 30s rPPG)"]
+
+    OFF --&gt; TRIG
+    TRIG --&gt;|"Normal / Idle"| OFF
+    TRIG --&gt;|"Drift / Silent Active"| COOL
+    COOL --&gt;|"No (within 10m)"| OFF
+    COOL --&gt;|"Yes"| BURST
+    BURST --&gt; FILTER
+    FILTER --&gt;|"No (discarded)"| BURST
+    FILTER --&gt;|"Yes"| QUEUE
+    QUEUE --&gt;|"&lt; 60s"| BURST
+    BURST --&gt;|"60s done: cap.release()"| OFF
+            </div>
+          </div>
+          <figcaption style="margin-top: 0.55rem; font-size: 0.85rem; color: var(--muted); text-align: center;">
+            On-demand webcam state machine — stays off by default and wakes only for 60s confirmation bursts.
+          </figcaption>
+        </figure>
+      </article>
+    </section>
+  </main>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'base',
+      flowchart: { useMaxWidth: true, nodeSpacing: 95, rankSpacing: 30 },
+      themeVariables: {
+        fontSize: '15px',
+        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+        primaryColor: '#1e293b',
+        primaryTextColor: '#f8fafc',
+        primaryBorderColor: '#38bdf8',
+        lineColor: '#94a3b8',
+        edgeLabelBackground: '#0f172a',
+        tertiaryColor: '#0f172a',
+      },
+    });
+  </script>
+</body>
+</html>

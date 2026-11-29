@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Path to Final Design: Live Dashboards &amp; System Health — Local Fatigue Telemetry</title>
+  <link rel="icon" type="image/png" href="egg-logo-clean.png" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body>
+  <main class="container">
+    <div class="nav">← Back to <a href="index.html">Completed Goals</a></div>
+
+    <header>
+      <h1>Path to Final Design: Live Dashboards &amp; System Health</h1>
+      <p class="goal">
+        <strong>Goal:</strong> Give the user clear, trustworthy local charts of their energy and fatigue—while separately monitoring app speed and errors, surviving computer restarts, and never showing broken or contradictory numbers.
+      </p>
+    </header>
+
+    <section class="path">
+      <article class=\"node\">
+        <article class=\"node-top\">
+          <span class="ver">v1 · Nov 19</span>
+          <h2>Single Combined Dashboard</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Connected the local app to a local metrics collector and built one Grafana dashboard showing typing, mouse, and camera charts all on one screen.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>Technical app-health numbers cluttered the personal fatigue view, and whenever the computer sat idle for a while, a single empty reading could turn an entire 30-day chart blank.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Split personal view from system health &amp; fixed blank-chart bug</div>
+
+      <article class=\"node\">
+        <article class=\"node-top\">
+          <span class="ver">v2 · Nov 19–20</span>
+          <h2>Two Separate Dashboards &amp; Idle-Gap Fix</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Moved technical health metrics (processing speed, queue backlog, database size, and errors) onto their own System Health dashboard so personal fatigue charts stayed clean. Filtered out empty idle gaps so charts never went blank, and fixed a config filename clash that triggered editor warnings.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>Restarting Docker wiped out all historical chart data, and anonymous local visitors were given full edit permissions on the dashboard by default.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Added persistent 35-day storage &amp; read-only viewing</div>
+
+      <article class=\"node\">
+        <article class=\"node-top\">
+          <span class="ver">v3 · Nov 22</span>
+          <h2>35-Day Persistent History &amp; Read-Only Mode</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Added a dedicated persistent storage volume keeping 35 days of history safely across restarts, and locked local Grafana viewing to read-only so charts can't be accidentally broken.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>Some charts were still doing their own extra smoothing inside Grafana, which meant the dashboard could slightly disagree with the alert rules, and new users couldn't tell how close they were to finishing the 7-day learning period.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Made one single source of truth &amp; redesigned around clear states</div>
+
+      <article class=\"node final\">
+        <article class=\"node-top\">
+          <span class="ver">v4 · Nov 24–27 (Final)</span>
+          <h2>Single Source of Truth, Pinned Stack &amp; Timezone-Aware Alerts</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Removed duplicate math from Grafana so every chart reads the exact same pre-calculated numbers as the alerts. Reorganized the layout around the clear state clusters, active alerts, and contributing signals, pinned explicit Prometheus (<code>v3.2.1</code>) and Grafana (<code>11.5.2</code>) container versions, and switched morning recovery alerts to local wall-clock time instead of UTC.</p>
+          </div>
+          <div class="col win">
+            <h4>Why This Meets the Goal</h4>
+            <p>Charts and alerts always agree, history survives restarts for 35 days, pinned containers prevent surprise updates, morning alerts fire in your real timezone, and technical health stays neatly separated.</p>
+          </div>
+        </div>
+        <figure style="margin: 1.25rem 0 0; text-align: center;">
+          <a href="grafana-dashboard.png" target="_blank" rel="noopener">
+            <img src="grafana-dashboard.png" alt="Live Local Fatigue Telemetry Grafana Dashboard" style="width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block;" />
+          </a>
+          <figcaption style="margin-top: 0.5rem; font-size: 0.85rem; color: var(--muted);">
+            Live Local Fatigue Telemetry dashboard in Grafana (click to open full size).
+          </figcaption>
+        </figure>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

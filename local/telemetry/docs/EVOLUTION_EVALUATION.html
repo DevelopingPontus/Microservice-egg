@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Path to Final Design: Evaluation Engine — Local Fatigue Telemetry</title>
+  <link rel="icon" type="image/png" href="egg-logo-clean.png" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
+  <link rel="stylesheet" href="docs.css" />
+</head>
+<body>
+  <main class="container">
+    <div class="nav">← Back to <a href="index.html">Completed Goals</a></div>
+
+    <header>
+      <h1>Path to Final Design: How Fatigue Is Measured</h1>
+      <p class="goal">
+        <strong>Goal:</strong> Tell when a user is genuinely tired, sleepy, or stressed using only normal laptop activity—without needing manual check-ins, without hiding slow multi-week burnout, and without firing false alarms in week one.
+      </p>
+    </header>
+
+    <section class="path">
+      <article class=\"node\">
+        <article class=\"node-top\">
+          <span class="ver">v1 · Nov 19</span>
+          <h2>One Single 0–100 Fatigue Score</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Combined typing speed, mistakes, mouse speed, and app switching into one simple 0–100 score.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>One number couldn't tell the difference between being tired, being rushed under stress, or just getting interrupted by notifications.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Split the single score into separate, individual measurements</div>
+
+      <article class=\"node\">
+        <article class=\"node-top\">
+          <span class="ver">v2 · Nov 19–20</span>
+          <h2>Compare Each Signal to Your 2-Week Average</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Tracked each signal on its own against your recent 14-day average, and hid readings whenever you weren't typing or moving enough.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>If you slowly get more burned out over two weeks, your 14-day average quietly gets worse too—making chronic exhaustion look "normal."</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Switched from a sliding average to your personal best</div>
+
+      <article class=\"node\">
+        <article class=\"node-top\">
+          <span class="ver">v3 · Nov 22</span>
+          <h2>Compare Against Your Personal Best</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Used your strongest 20% of sessions over the last month as a steady benchmark, so slow burnout couldn't drag your baseline down.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>Recalculating 30 days of history every minute used too much CPU, mixing coding with email blurred the baseline, and a fixed "25% slower" rule didn't fit everyone's natural rhythm.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Saved a permanent baseline per app and filtered out messy sessions</div>
+
+      <article class=\"node\">
+        <article class=\"node-top\">
+          <span class="ver">v4 · Nov 22–23</span>
+          <h2>Permanent Personal Best for Each App</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Saved one permanent personal best per app in a local database (updated once a day), ignored drowsy or high-error sessions, and waited for 5 minutes of steady activity before evaluating.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>Still used fixed percentage cutoffs (like "25% slower"), which are too strict for variable typists and too loose for very steady typists.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Scaled alerts to each person's natural range and grouped related signals</div>
+
+      <article class=\"node final\">
+        <article class=\"node-top\">
+          <span class="ver">v5 · Final (Nov 24–25)</span>
+          <h2>Personal-Range Drift, 4 Clear States &amp; 7-Day Warm-Up</h2>
+        </div>
+        <div class="cols">
+          <div class="col win">
+            <h4>Final Solution</h4>
+            <p>Measures how far you've drifted relative to your own normal day-to-day spread, groups matching signals into 4 clear states (Mental Fatigue, Sleepiness, Acute Stress, Distraction), filters out noisy or dim camera frames, and keeps alerts quiet for the first 7 days while learning your habits.</p>
+          </div>
+          <div class="col win">
+            <h4>Result</h4>
+            <p>Fast and lightweight, adapts automatically to your personal rhythm in each app, catches slow multi-week burnout, and separates tiredness from stress or distractions.</p>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>
