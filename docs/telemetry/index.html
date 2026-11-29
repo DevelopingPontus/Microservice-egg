@@ -4,13 +4,26 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Completed Goals — Local Fatigue Telemetry</title>
+  <meta name="description" content="100% local, privacy-preserving fatigue telemetry collector, personal-best IQR baseline engine, and Prometheus + Grafana observability stack." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Local Fatigue Telemetry — EGG Docs" />
+  <meta property="og:description" content="5 completed goals and evolution stories: passive typing/mouse/window telemetry, personal-best IQR baselines, on-demand webcam checks, and Grafana dashboards." />
+  <meta property="og:url" content="https://developingpontus.github.io/Microservice-egg/telemetry/" />
+  <meta property="og:image" content="https://developingpontus.github.io/Microservice-egg/telemetry/grafana-dashboard.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Local Fatigue Telemetry — EGG Docs" />
+  <meta name="twitter:description" content="100% local cognitive telemetry with Prometheus, Grafana, and SQLite WAL." />
+  <meta name="twitter:image" content="https://developingpontus.github.io/Microservice-egg/telemetry/grafana-dashboard.png" />
   <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="../docs.css" />
 </head>
 <body>
   <main class="container">
-    <nav style="margin-bottom: 0.75rem;"><a href="../index.html">← Back to EGG Docs</a></nav>
+    <nav style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+      <a href="../index.html">← Back to EGG Docs</a>
+      <a href="https://github.com/DevelopingPontus/Microservice-egg" target="_blank" rel="noopener">GitHub Repo →</a>
+    </nav>
     <header>
       <div style="display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap;">
         <img src="../egg-logo-clean.png" alt="EGG Logo" style="width: 84px; height: 84px; border-radius: 18px; border: 2px solid rgba(56, 189, 248, 0.45); object-fit: cover; flex-shrink: 0;" />
@@ -69,28 +82,6 @@
         <p class="delivers">
           <strong>What it delivers:</strong> Measures eye closure, blink rate, yawning, and subtle pulse only during brief 60-second check-ins when typing/mouse signals look tired or while silently reading—keeping the camera light off the rest of the time and pausing automatically if a second person walks into view.
         </p>
-        <div style="margin-bottom: 0.9rem; padding: 1rem; background: rgba(15, 23, 42, 0.75); border: 1px solid var(--border); border-radius: 10px; text-align: center; overflow-x: auto;">
-          <div class="mermaid">
-flowchart TD
-    OFF(["Camera Off (LED off)"])
-    TRIG{"Every 60s Check&lt;br/&gt;(FatigueEvaluator)"}
-    COOL{"10m Cooldown&lt;br/&gt;Elapsed?"}
-    BURST["60s Burst (20Hz&lt;br/&gt;in-memory capture)"]
-    FILTER{"Valid Frame?&lt;br/&gt;(luma &gt;= 40, face, yaw &lt;= 0.35)"}
-    QUEUE["Queue Metrics&lt;br/&gt;(EAR, MAR, pitch, 30s rPPG)"]
-
-    OFF --&gt; TRIG
-    TRIG --&gt;|"Normal / Idle"| OFF
-    TRIG --&gt;|"Drift / Silent Active"| COOL
-    COOL --&gt;|"No (within 10m)"| OFF
-    COOL --&gt;|"Yes"| BURST
-    BURST --&gt; FILTER
-    FILTER --&gt;|"No (discarded)"| BURST
-    FILTER --&gt;|"Yes"| QUEUE
-    QUEUE --&gt;|"&lt; 60s"| BURST
-    BURST --&gt;|"60s done: cap.release()"| OFF
-          </div>
-        </div>
         <div class="card-footer">
           <span class="iters">4 iterations · dropped pop-up tests, added 60s on-demand checks &amp; bystander guard</span>
           <a class="cta" href="EVOLUTION_WEBCAM.html">See how we got here →</a>
