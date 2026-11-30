@@ -3,7 +3,7 @@
   "title": "Local Fatigue Telemetry",
   "uid": "local-fatigue-telemetry",
   "schemaVersion": 39,
-  "version": 6,
+  "version": 7,
   "refresh": "30s",
   "time": { "from": "now-6h", "to": "now" },
   "panels": [
@@ -109,6 +109,54 @@
         { "expr": "telemetry_webcam_perclos", "legendFormat": "PERCLOS (alert > 0.15)" },
         { "expr": "telemetry_webcam_microsleeps", "legendFormat": "Microsleeps (> 500ms)" },
         { "expr": "telemetry_webcam_valid_frame_ratio", "legendFormat": "Valid Frame Ratio" }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "7-Day Baseline Shift (% · + = Worse, - = Improving)",
+      "gridPos": { "x": 0, "y": 28, "w": 8, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "text", "value": -2 },
+              { "color": "orange", "value": 5 },
+              { "color": "red", "value": 10 }
+            ]
+          }
+        }
+      },
+      "targets": [
+        { "expr": "telemetry:anchor_trend_7d_key_flight_pct", "legendFormat": "Typing", "instant": true },
+        { "expr": "telemetry:anchor_trend_7d_mouse_velocity_pct", "legendFormat": "Mouse", "instant": true },
+        { "expr": "telemetry:anchor_trend_7d_window_focus_pct", "legendFormat": "Focus", "instant": true },
+        { "expr": "telemetry:anchor_trend_7d_rppg_hr_pct", "legendFormat": "Resting HR", "instant": true }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Daily Anchor Trend (% Shift vs. 7d Ago · + = Worse)",
+      "gridPos": { "x": 8, "y": 28, "w": 16, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "interval": "1d",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1
+        }
+      },
+      "targets": [
+        { "expr": "telemetry:anchor_trend_7d_key_flight_pct", "legendFormat": "Typing Anchor Shift" },
+        { "expr": "telemetry:anchor_trend_7d_mouse_velocity_pct", "legendFormat": "Mouse Anchor Shift" },
+        { "expr": "telemetry:anchor_trend_7d_window_focus_pct", "legendFormat": "Focus Anchor Shift" },
+        { "expr": "telemetry:anchor_trend_7d_rppg_hr_pct", "legendFormat": "Resting HR Anchor Shift" }
       ]
     }
   ]

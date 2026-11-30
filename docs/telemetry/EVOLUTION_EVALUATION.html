@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Path to v1.0 Design: Evaluation Engine — Local Fatigue Telemetry</title>
+  <title>Evolution: Evaluation Engine — Local Fatigue Telemetry</title>
   <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="../docs.css" />
 </head>
 <body>
   <main class="container">
-    <div class="nav">← Back to <a href="index.html">Version 1 Goals</a></div>
+    <div class="nav">← Back to <a href="index.html">Telemetry Process Docs</a></div>
 
     <header>
-      <h1>Path to v1.0 Design: How Fatigue Is Measured</h1>
+      <h1>Evolution: How Fatigue Is Measured</h1>
       <p class="goal">
         <strong>Goal:</strong> Tell when a user is genuinely tired, sleepy, or stressed using only normal laptop activity. Without needing manual check-ins, hiding slow multi-week burnout and firing false alarms in week one before learning the normal valuse of the user.
       </p>
@@ -120,19 +120,38 @@
 
       <div class="arrow">↓ Scaled alerts to each person's natural range and grouped related signals</div>
 
-      <article class="node final">
+      <article class="node">
         <div class="node-top">
-          <span class="ver">v1.0 · Nov 24–25</span>
+          <span class="ver">v0.5 · Nov 24–25</span>
           <h2>Personal-Range Drift, 4 Clear States &amp; 7-Day Warm-Up</h2>
         </div>
         <div class="cols">
-          <div class="col win">
-            <h4>v1.0 Solution</h4>
+          <div class="col">
+            <h4>What Was Built</h4>
             <p>Measures how far you've drifted relative to your own normal day-to-day spread, groups matching signals into 4 clear states (Mental Fatigue, Sleepiness, Acute Stress, Distraction), filters out noisy or dim camera frames, and keeps alerts quiet for the first 7 days while learning your habits.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>A 19-metric audit of 8 days of live data caught a subtle bug: combining a 5-minute span check with <code>LIMIT 150</code> accidentally threw away fast typing bursts. Also, all-time anchors never aged out old hardware or pre-fix data.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Fixed fast-typing gate &amp; added 90-day rolling anchors with daily trend history</div>
+
+      <article class="node final">
+        <div class="node-top">
+          <span class="ver">v0.6 · Nov 30 (Beta)</span>
+          <h2>50-Keystroke Gate, 90-Day Anchors &amp; Tukey Outlier Trim</h2>
+        </div>
+        <div class="cols">
+          <div class="col win">
+            <h4>Current Beta Solution</h4>
+            <p>Raised the minimum typing sample to 50 keystrokes per app and removed the 5-minute span bug so fast typing is never discarded. Moved anchors to a 90-day rolling window with Tukey outlier trimming (<code>1.5×IQR</code>) and a daily <code>anchor_history</code> snapshot table.</p>
           </div>
           <div class="col win">
             <h4>Result</h4>
-            <p>Fast and lightweight, adapts automatically to your personal rhythm in each app, catches slow multi-week burnout, and separates tiredness from stress or distractions.</p>
+            <p>Adapts cleanly to your personal rhythm in each app, resists multi-week burnout while aging out old setups over 90 days, and lets you track how your baseline trends over time.</p>
           </div>
         </div>
         <figure style="margin: 1rem 0 0;">
@@ -147,9 +166,9 @@
               <!-- Arrow -->
               <text x="285" y="84" text-anchor="middle" fill="#94a3b8" font-size="22">→</text>
 
-              <!-- Right: v1.0 4 Personal States -->
+              <!-- Right: Current 4 Personal States -->
               <rect x="322" y="16" width="422" height="122" rx="10" fill="#1e293b" stroke="#34d399" stroke-width="1.5" />
-              <text x="533" y="38" text-anchor="middle" fill="#34d399" font-size="12" font-weight="700">v1.0 · 4 Personal States (IQR Drift vs. Your Best)</text>
+              <text x="533" y="38" text-anchor="middle" fill="#34d399" font-size="12" font-weight="700">Beta · 4 Personal States (IQR Drift vs. Your Best)</text>
 
               <text x="342" y="64" fill="#e2e8f0" font-size="11">Mental Fatigue</text>
               <rect x="448" y="53" width="210" height="12" rx="6" fill="#0f172a" />
@@ -173,7 +192,7 @@
             </svg>
           </div>
           <figcaption style="margin-top: 0.45rem; font-size: 0.84rem; color: var(--pico-muted-color); text-align: center;">
-            v0.1 hid the cause behind one number; v1.0 separates the 4 states relative to your own personal-best spread.
+            v0.1 hid the cause behind one number; the current beta separates the 4 states relative to your own personal-best spread.
           </figcaption>
         </figure>
       </article>

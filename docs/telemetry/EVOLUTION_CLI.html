@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Path to v1.0 Design: Easy Setup &amp; Privacy Controls — Local Fatigue Telemetry</title>
+  <title>Evolution: Easy Setup &amp; Privacy Controls — Local Fatigue Telemetry</title>
   <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="../docs.css" />
 </head>
 <body>
   <main class="container">
-    <div class="nav">← Back to <a href="index.html">Version 1 Goals</a></div>
+    <div class="nav">← Back to <a href="index.html">Telemetry Process Docs</a></div>
 
     <header>
-      <h1>Path to v1.0 Design: Easy Setup &amp; Privacy Controls</h1>
+      <h1>Evolution: Easy Setup &amp; Privacy Controls</h1>
       <p class="goal">
         <strong>Goal:</strong> Let anyone start, stop, understand, and completely remove the app on macOS, Windows, or Linux without memorizing terminal commands or guessing why a permission is requested.
       </p>
@@ -77,19 +77,38 @@
 
       <div class="arrow">↓ Rebuilt as a cross-platform Python control center</div>
 
-      <article class="node final">
+      <article class="node">
         <div class="node-top">
-          <span class="ver">v1.0 · Nov 25–27</span>
-          <h2>Cross-Platform Menu, Locked <code>uv</code> Setup &amp; 1-Click Reset</h2>
+          <span class="ver">v0.4 · Nov 25–27</span>
+          <h2>Cross-Platform Menu, Locked <code>uv</code> Setup &amp; Reset Menu</h2>
         </div>
         <div class="cols">
           <div class="col">
             <h4>What Was Built</h4>
-            <p>Replaced the shell script with a cross-platform Python menu (<code>cli.py</code>) that works on macOS, Windows, and Linux. Migrated dependency setup to <code>uv</code> with a pinned Python 3.12 lockfile (<code>uv.lock</code>) and automatic <code>venv</code> fallback, plus native auto-start on login, plain-English permission explanations, and a 1-click Reset menu.</p>
+            <p>Replaced the shell script with a cross-platform Python menu (<code>cli.py</code>) that works on macOS, Windows, and Linux. Migrated dependency setup to <code>uv</code> with a pinned Python 3.12 lockfile (<code>uv.lock</code>) and automatic <code>venv</code> fallback, plus native auto-start on login, plain-English permission explanations, and a Reset menu.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>The Reset menu only cleared anchors and IQRs (leaving old raw data behind), and a simple <code>y/N</code> prompt made it too easy to wipe data by accident.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Added full data wipe with explicit DELETE confirmation</div>
+
+      <article class="node final">
+        <div class="node-top">
+          <span class="ver">v0.5 · Nov 30 (Beta)</span>
+          <h2>Safe Full-Data Wipe &amp; Anchor History Reset</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Split the Reset menu into two clear options: resetting anchors/IQRs/history while keeping logs, or wiping all local database files (<code>telemetry.db*</code>) — guarded by a warning requiring you to type <code>DELETE</code> to confirm.</p>
           </div>
           <div class="col win">
             <h4>Why This Meets the Goal</h4>
-            <p>One simple menu handles reproducible setup, daily use, transparency, and complete removal on any major desktop operating system.</p>
+            <p>One simple menu handles reproducible setup, daily use, transparency, and safe removal on any major desktop operating system without risking accidental data loss.</p>
           </div>
         </div>
         <figure style="margin: 1.25rem 0 0; text-align: center;">

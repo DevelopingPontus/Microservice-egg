@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Path to v1.0 Design: Privacy-First Camera Tracking — Local Fatigue Telemetry</title>
+  <title>Evolution: Privacy-First Camera Tracking — Local Fatigue Telemetry</title>
   <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="../docs.css" />
 </head>
 <body>
   <main class="container">
-    <div class="nav">← Back to <a href="index.html">Version 1 Goals</a></div>
+    <div class="nav">← Back to <a href="index.html">Telemetry Process Docs</a></div>
 
     <header>
-      <h1>Path to v1.0 Design: Privacy-First Camera Tracking</h1>
+      <h1>Evolution: Privacy-First Camera Tracking</h1>
       <p class="goal">
         <strong>Goal:</strong> Detect physical signs of sleepiness (heavy eyelids, slow blinks, yawning, and subtle pulse changes) with zero video ever saved, without leaving the webcam light on all day, and without recording anyone else in the room.
       </p>
@@ -77,9 +77,9 @@
 
       <div class="arrow">↓ Added signal clarity check &amp; bystander privacy guard</div>
 
-      <article class="node final">
+      <article class="node">
         <div class="node-top">
-          <span class="ver">v1.0 · Nov 24–25</span>
+          <span class="ver">v0.4 · Nov 24–25</span>
           <h2>Pulse Clarity Filter, Desk-Range Limit &amp; Bystander Pause</h2>
         </div>
         <div class="cols">
@@ -87,9 +87,28 @@
             <h4>What Was Built</h4>
             <p>Added a signal-clarity check that rejects pulse readings when room lighting flickers, limited tracking to roughly 1.5 meters (desk range), and added a bystander privacy guard that immediately skips any frame where two or more faces are within range.</p>
           </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>Live 8-day data showed blinks almost never registered (only 1 closed frame out of 7,665) because MediaPipe's normalized coordinates stretched vertical eye height by 16:9, making open EAR read ~0.52 instead of ~0.30. Heart rate also piled up at the 45 BPM floor due to slow screen-brightness drift.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Fixed 16:9 landmark aspect ratio &amp; raised rPPG floor to 52 BPM</div>
+
+      <article class="node final">
+        <div class="node-top">
+          <span class="ver">v0.5 · Nov 30 (Beta)</span>
+          <h2>Aspect-Ratio-Accurate Blinks &amp; Cleaner Pulse Band</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Scaled MediaPipe landmarks to pixel aspect ratio before computing EAR, MAR, and lid tightening so blinks and PERCLOS trigger accurately on widescreen webcams. Raised the rPPG lower cutoff from 45 to 52 BPM to reject slow brightness drift.</p>
+          </div>
           <div class="col win">
             <h4>Why This Meets the Goal</h4>
-            <p>The camera light stays off most of the day, zero images or video are ever written to disk, bad lighting is ignored automatically, and anyone walking by is never measured.</p>
+            <p>The camera stays off most of the day, zero images or video are ever written to disk, blinks and drowsiness register accurately on any webcam aspect ratio, and anyone walking by is never measured.</p>
           </div>
         </div>
         <figure style="margin: 1.25rem 0 0;">

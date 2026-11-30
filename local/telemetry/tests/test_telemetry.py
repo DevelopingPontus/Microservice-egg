@@ -208,9 +208,9 @@ def test_phase6_evaluator_and_prometheus_gauges(tmp_path) -> None:
                     (t0 + 200.0, t0 + 320.0),
                 )
 
-        # Seed current 15-min window (>= 5m span = 360s so evaluated per-app metrics qualify)
-        for i in range(40):
-            ts = now - 400 + i * 10
+        # Seed current 15-min window (>= 50 keystrokes so evaluated per-app metrics qualify)
+        for i in range(60):
+            ts = now - 400 + i * 6
             bs = 1 if (i % 4 == 0) else 0
             conn.execute(
                 "INSERT INTO raw_keystrokes VALUES (?, ?, ?, ?, 'app')",
@@ -445,3 +445,22 @@ def test_permanent_sqlite_app_anchors(tmp_path) -> None:
     assert reg.get_sample_value("telemetry_anchor_backspace_rate", {"app": "vscode"}) == 0.048
     assert reg.get_sample_value("telemetry_anchor_mouse_velocity_px_per_sec", {"app": "vscode"}) == 352.0
     assert reg.get_sample_value("telemetry_anchor_window_focus_duration_seconds") == 136.0
+
+
+def test_get_active_app_name_darwin_quartz(monkeypatch) -> None:
+    import sys
+    import types
+    from app.collectors import get_active_app_name
+
+    fake_quartz = types.SimpleNamespace(
+        kCGWindowListOptionOnScreenOnly=1,
+        kCGWindowListExcludeDesktopElements=16,
+        kCGNullWindowID=0,
+        CGWindowListCopyWindowInfo=lambda _opts, _wid: [
+            {"kCGWindowLayer": 25, "kCGWindowOwnerName": "Window Server"},
+            {"kCGWindowLayer": 0, "kCGWindowOwnerName": "Visual Studio Code"},
+        ],
+    )
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setitem(sys.modules, "Quartz", fake_quartz)
+    assert get_active_app_name() == "Visual Studio Code"

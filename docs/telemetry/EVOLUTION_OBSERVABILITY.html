@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Path to v1.0 Design: Live Dashboards &amp; System Health — Local Fatigue Telemetry</title>
+  <title>Evolution: Live Dashboards &amp; System Health — Local Fatigue Telemetry</title>
   <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="../docs.css" />
 </head>
 <body>
   <main class="container">
-    <div class="nav">← Back to <a href="index.html">Version 1 Goals</a></div>
+    <div class="nav">← Back to <a href="index.html">Telemetry Process Docs</a></div>
 
     <header>
-      <h1>Path to v1.0 Design: Live Dashboards &amp; System Health</h1>
+      <h1>Evolution: Live Dashboards &amp; System Health</h1>
       <p class="goal">
         <strong>Goal:</strong> Give the user clear, trustworthy local charts of their energy and fatigue, while separately monitoring app speed and errors, surviving computer restarts, and never showing broken or contradictory numbers.
       </p>
@@ -104,9 +104,9 @@
 
       <div class="arrow">↓ Made one single source of truth &amp; redesigned around clear states</div>
 
-      <article class="node final">
+      <article class="node">
         <div class="node-top">
-          <span class="ver">v1.0 · Nov 24–27</span>
+          <span class="ver">v0.4 · Nov 24–27</span>
           <h2>Single Source of Truth, Pinned Stack &amp; Timezone-Aware Alerts</h2>
         </div>
         <div class="cols">
@@ -114,9 +114,28 @@
             <h4>What Was Built</h4>
             <p>Removed duplicate math from Grafana so every chart reads the exact same pre-calculated numbers as the alerts. Reorganized the layout around the clear state clusters, active alerts, and contributing signals, pinned explicit Prometheus (<code>v3.2.1</code>) and Grafana (<code>11.5.2</code>) container versions, and switched morning recovery alerts to local wall-clock time instead of UTC.</p>
           </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>There was no way to see whether your personal-best anchors were slowly improving or degrading over time without plotting raw numbers in mixed units (ms, px/s, seconds, bpm).</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Added normalized daily anchor-trend panels (zero raw values)</div>
+
+      <article class="node final">
+        <div class="node-top">
+          <span class="ver">v0.5 · Nov 30 (Beta)</span>
+          <h2>Daily Normalized Anchor Trends (Consistent Direction)</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Added Prometheus recording rules for 7-day <code>%</code> shift of the 90-day personal-best anchors—aligned with the rest of the dashboard so positive is worse and negative is improving—plus a stat summary and 1-point-per-day trend panel in Grafana.</p>
+          </div>
           <div class="col win">
             <h4>Why This Meets the Goal</h4>
-            <p>Charts and alerts always agree, history survives restarts for 35 days, pinned containers prevent surprise updates, morning alerts fire in your real timezone, and technical health stays neatly separated.</p>
+            <p>Charts and alerts always agree, history survives restarts for 35 days, long-term baseline shifts are visible at a glance without raw numbers, and technical health stays neatly separated.</p>
           </div>
         </div>
         <figure style="margin: 1.25rem 0 0; text-align: center;">

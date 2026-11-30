@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Path to v1.0 Design: Private Local Data Collector — Local Fatigue Telemetry</title>
+  <title>Evolution: Private Local Data Collector — Local Fatigue Telemetry</title>
   <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="../docs.css" />
 </head>
 <body>
   <main class="container">
-    <div class="nav">← Back to <a href="index.html">Version 1 Goals</a></div>
+    <div class="nav">← Back to <a href="index.html">Telemetry Process Docs</a></div>
 
     <header>
-      <h1>Path to v1.0 Design: Private Local Data Collector</h1>
+      <h1>Evolution: Private Local Data Collector</h1>
       <p class="goal">
         <strong>Goal:</strong> Capture typing rhythm, mouse steadiness, and app switching quietly in the background. Without ever saving typed letters or screen positions. Without slowing down the computer, and working reliably across macOS, Windows, and Linux.
       </p>
@@ -77,9 +77,9 @@
 
       <div class="arrow">↓ Hardened for daily cross-platform use</div>
 
-      <article class="node final">
+      <article class="node">
         <div class="node-top">
-          <span class="ver">v1.0 · Nov 22–25</span>
+          <span class="ver">v0.4 · Nov 22–25</span>
           <h2>Cross-Platform, Collision-Safe Background Collector</h2>
         </div>
         <div class="cols">
@@ -87,9 +87,28 @@
             <h4>What Was Built</h4>
             <p>Added a fallback so staying in one app all day still tracks cleanly, enabled safe waiting when two parts of the app write to the database at once, and extended active-window detection to work natively on macOS, Windows, and Linux.</p>
           </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>After 8 days of real testing on macOS, 99.9% of all events were still tagged to the single app that launched the daemon (<code>Terminal</code>). Without a Cocoa GUI event loop, macOS's <code>NSWorkspace</code> cached the startup app and never updated when switching windows.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Switched macOS active-window lookup to direct WindowServer queries</div>
+
+      <article class="node final">
+        <div class="node-top">
+          <span class="ver">v0.5 · Nov 30 (Beta)</span>
+          <h2>Live macOS WindowServer Tracking</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Switched macOS active-window detection to query WindowServer directly via <code>Quartz.CGWindowListCopyWindowInfo</code> (with <code>NSWorkspace</code> as fallback), so app switches are captured live from a background CLI thread.</p>
+          </div>
           <div class="col win">
             <h4>Why This Meets the Goal</h4>
-            <p>Runs quietly in the background all day on any major desktop OS, separates habits per app without storing app names or typed text, and automatically purges old data after 14 days.</p>
+            <p>Runs quietly in the background all day on any major desktop OS, genuinely separates habits per app without storing app names or typed text, and automatically purges old data after 14 days.</p>
           </div>
         </div>
         <figure style="margin: 1rem 0 0;">

@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass
 
 # Peer-reviewed data-quality gates (minimum samples & physiological bounds)
-MIN_WINDOW_KEYSTROKES = 30
+MIN_WINDOW_KEYSTROKES = 50
 KEY_HOLD_MIN_MS = 10.0
 KEY_HOLD_MAX_MS = 1000.0
 KEY_FLIGHT_MAX_MS = 2000.0
@@ -20,7 +20,7 @@ MOUSE_MAX_DT_MS = 1000.0
 CLICK_LATENCY_MAX_MS = 5000.0
 
 MIN_WINDOW_FOCUS_SEGMENTS = 3
-MIN_FOCUS_SEGMENT_S = 1.0
+MIN_FOCUS_SEGMENT_S = 3.0
 MIN_RATE_ACTIVE_S = 180.0  # 3-minute minimum active span for per-minute rates (Section 5)
 
 MIN_WINDOW_WEBCAM_SAMPLES = 30
@@ -28,7 +28,7 @@ MIN_WEBCAM_VALID_RATIO = 0.50  # Withhold webcam metrics if >50% of frames were 
 MIN_WINDOW_BLINKS = 5
 MICROSLEEP_THRESHOLD_MS = 500.0
 MIN_WINDOW_RPPG_SAMPLES = 5
-RPPG_MIN_BPM = 45.0
+RPPG_MIN_BPM = 52.0
 RPPG_MAX_BPM = 150.0
 MIN_DOMINANT_APP_S = 60.0
 MIN_EVAL_SPAN_S = 300.0  # Require >= 5 min active span in app before emitting evaluated/alert metrics
@@ -214,8 +214,7 @@ def evaluate_once(
             "WHERE ts >= ? AND ts <= ? AND app_hash = ? ORDER BY ts DESC LIMIT 150",
             (win_start, t, dominant_app_hash),
         ).fetchall()
-        app_key_span = (app_keys[0][0] - app_keys[-1][0]) if len(app_keys) >= 2 else 0.0
-        if len(app_keys) >= MIN_WINDOW_KEYSTROKES and app_key_span >= MIN_EVAL_SPAN_S:
+        if len(app_keys) >= MIN_WINDOW_KEYSTROKES:
             app_flights = [r[1] for r in app_keys if r[1] is not None and 0.0 < r[1] <= KEY_FLIGHT_MAX_MS]
             app_key_flight_ms = _precise_median(app_flights, min_n=10, max_rel_se=0.15)
             app_backspace_rate = sum(r[2] for r in app_keys) / len(app_keys)

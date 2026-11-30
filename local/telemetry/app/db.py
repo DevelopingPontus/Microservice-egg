@@ -105,6 +105,31 @@ CREATE TABLE IF NOT EXISTS app_iqrs (
     iqr REAL NOT NULL,
     PRIMARY KEY (app_hash, metric)
 );
+
+CREATE TABLE IF NOT EXISTS anchor_history (
+    day TEXT NOT NULL,
+    app_hash TEXT NOT NULL,
+    updated_ts REAL NOT NULL,
+    sample_count INTEGER NOT NULL,
+    key_flight_ms REAL,
+    key_hold_ms REAL,
+    backspace_rate REAL,
+    key_pause_rate REAL,
+    mouse_velocity_px_per_sec REAL,
+    mouse_acceleration_px_per_sec2 REAL,
+    mouse_clicks_per_min REAL,
+    mouse_click_latency_ms REAL,
+    window_focus_duration_s REAL,
+    window_switches_per_min REAL,
+    webcam_ear_variance REAL,
+    webcam_blink_duration_ms REAL,
+    webcam_blink_rate_per_min REAL,
+    webcam_mar REAL,
+    webcam_lid_tightening REAL,
+    webcam_head_pitch_variance REAL,
+    webcam_rppg_hr_bpm REAL,
+    PRIMARY KEY (day, app_hash)
+);
 """
 
 INSERT_SQL = {

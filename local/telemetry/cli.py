@@ -170,13 +170,14 @@ def configure_autostart(enable_webcam: bool = False) -> None:
 
 
 def revert_settings() -> None:
-    """Transparently revert auto-start, reset anchors, or open OS permission revocation."""
+    """Transparently revert auto-start, reset anchors, wipe data, or open OS permission revocation."""
     print("\n=== Revert / Reset Settings ===")
     print("  1) Disable & remove Auto-Start on Login")
-    print("  2) Reset Personal-Best Anchors & IQRs (keeps raw data & fatigue_log)")
-    print("  3) Open macOS Privacy Settings to revoke permissions")
-    print("  4) Back\n")
-    sub = input("Choose [1-4]: ").strip()
+    print("  2) Reset Personal-Best Anchors, IQRs & History (keeps raw data & fatigue_log)")
+    print("  3) Wipe ALL Local Telemetry Data (deletes telemetry.db for a fresh start)")
+    print("  4) Open macOS Privacy Settings to revoke permissions")
+    print("  5) Back\n")
+    sub = input("Choose [1-5]: ").strip()
 
     if sub == "1":
         if sys.platform == "darwin":
@@ -202,20 +203,34 @@ def revert_settings() -> None:
         if not db_file.exists():
             print("No database found yet.")
             return
-        ans = input("Reset app_anchors & app_iqrs (e.g. after changing keyboard)? [y/N]: ").strip()
+        ans = input("Reset app_anchors, app_iqrs & anchor_history? [y/N]: ").strip()
         if ans.lower() == "y":
             import sqlite3
 
             conn = sqlite3.connect(str(db_file))
             with conn:
-                for table in ("app_anchors", "app_iqrs"):
+                for table in ("app_anchors", "app_iqrs", "anchor_history"):
                     try:
                         conn.execute(f"DELETE FROM {table}")
                     except sqlite3.OperationalError:
                         pass
             conn.close()
-            print("Anchors & IQRs cleared; they will rebuild from fatigue_log on next start.")
-    elif sub == "3" and sys.platform == "darwin":
+            print("Anchors, IQRs & history cleared; they will rebuild from fatigue_log on next start.")
+    elif sub == "3":
+        data_dir = ROOT / "data"
+        db_files = list(data_dir.glob("telemetry.db*")) if data_dir.exists() else []
+        if not db_files:
+            print("No local telemetry database found.")
+            return
+        print("WARNING: This will permanently delete ALL local telemetry history, anchors, and logs.")
+        ans = input("Type DELETE to confirm (anything else cancels): ").strip()
+        if ans == "DELETE":
+            for f in db_files:
+                f.unlink(missing_ok=True)
+            print("Deleted all local telemetry database files. Restart the stack to begin fresh.")
+        else:
+            print("Cancelled — no data was deleted.")
+    elif sub == "4" and sys.platform == "darwin":
         for pane in ("Privacy_Accessibility", "Privacy_ListenEvent", "Privacy_Camera"):
             subprocess.run(
                 ["open", f"x-apple.systempreferences:com.apple.preference.security?{pane}"],

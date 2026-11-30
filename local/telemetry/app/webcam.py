@@ -32,7 +32,7 @@ RIGHT_UPPER_LID_IDX = 386
 
 BLINK_MIN_MS = 50.0
 BLINK_MAX_MS = 5000.0
-RPPG_MIN_BPM = 45.0
+RPPG_MIN_BPM = 52.0
 RPPG_MAX_BPM = 150.0
 RPPG_WINDOW_S = 30.0  # Peer-reviewed 25-45s window (Behavior Research Methods 2024)
 MIN_FRAME_LUMA = 40.0  # Reject dim/dark frames (0-255 grayscale)
@@ -323,7 +323,10 @@ class WebcamOculometricsCollector:
                 fx, fy = int(pts[FOREHEAD_IDX][0] * w), int(pts[FOREHEAD_IDX][1] * h)
                 roi = frame[max(0, fy - 10) : min(h, fy + 10), max(0, fx - 15) : min(w, fx + 15)]
                 green_mean = float(roi[:, :, 1].mean()) if roi.size > 0 else None
-                self.process_landmarks(pts, green_mean=green_mean)
+                # Scale normalized landmarks to pixel aspect ratio so EAR/MAR/lid geometry
+                # isn't stretched by 16:9 widescreen frames.
+                px_pts = [(x * w, y * h) for x, y in pts]
+                self.process_landmarks(px_pts, green_mean=green_mean)
         finally:
             face_mesh.close()
             cap.release()

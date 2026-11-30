@@ -1,5 +1,5 @@
 groups:
-  # IQR-normalized drift vs. permanent SQLite personal-best anchors & IQRs
+  # IQR-normalized drift vs. 90-day rolling SQLite personal-best anchors & IQRs
   # Scale: 0.0 = at personal best, +1.0 = 1 personal IQR worse, > +1.5 = Tukey degradation.
   - name: fatigue_drift_ratios
     interval: 60s
@@ -69,6 +69,22 @@ groups:
 
       - record: telemetry:drift_webcam_rppg_hr
         expr: (telemetry_webcam_rppg_hr_bpm - telemetry_anchor_webcam_rppg_hr_bpm) / telemetry_iqr_webcam_rppg_hr_bpm
+
+  # 7-day normalized % shift of 90-day personal-best anchors (0% = steady, + = worse, - = improving)
+  - name: fatigue_anchor_trends
+    interval: 5m
+    rules:
+      - record: telemetry:anchor_trend_7d_key_flight_pct
+        expr: 100 * (max(telemetry_anchor_key_flight_ms) - max(telemetry_anchor_key_flight_ms offset 7d)) / max(telemetry_anchor_key_flight_ms offset 7d)
+
+      - record: telemetry:anchor_trend_7d_mouse_velocity_pct
+        expr: 100 * (max(telemetry_anchor_mouse_velocity_px_per_sec offset 7d) - max(telemetry_anchor_mouse_velocity_px_per_sec)) / max(telemetry_anchor_mouse_velocity_px_per_sec offset 7d)
+
+      - record: telemetry:anchor_trend_7d_window_focus_pct
+        expr: 100 * (telemetry_anchor_window_focus_duration_seconds offset 7d - telemetry_anchor_window_focus_duration_seconds) / telemetry_anchor_window_focus_duration_seconds offset 7d
+
+      - record: telemetry:anchor_trend_7d_rppg_hr_pct
+        expr: 100 * (telemetry_anchor_webcam_rppg_hr_bpm - telemetry_anchor_webcam_rppg_hr_bpm offset 7d) / telemetry_anchor_webcam_rppg_hr_bpm offset 7d
 
   # Peer-reviewed state clusters (mean IQR drift across available indicators; 0.0 = best, >1.5 = elevated)
   - name: fatigue_clusters

@@ -216,6 +216,24 @@ def get_active_app_name() -> str:
     """Return the frontmost application name on macOS, Windows, or Linux X11."""
     if sys.platform == "darwin":
         try:
+            import Quartz
+
+            # Query WindowServer directly (NSWorkspace.frontmostApplication() caches
+            # the startup app when no Cocoa NSRunLoop is running in a background CLI).
+            windows = Quartz.CGWindowListCopyWindowInfo(
+                Quartz.kCGWindowListOptionOnScreenOnly
+                | Quartz.kCGWindowListExcludeDesktopElements,
+                Quartz.kCGNullWindowID,
+            )
+            if windows:
+                for win in windows:
+                    if win.get("kCGWindowLayer", -1) == 0:
+                        owner = win.get("kCGWindowOwnerName")
+                        if owner:
+                            return str(owner)
+        except Exception:
+            pass
+        try:
             from AppKit import NSWorkspace
 
             app = NSWorkspace.sharedWorkspace().frontmostApplication()
