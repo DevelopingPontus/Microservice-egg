@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import logging
 
-from telemetry import TelemetryDaemon
+from app import TelemetryDaemon
 
 
 def main() -> None:

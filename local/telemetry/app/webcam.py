@@ -13,7 +13,7 @@ import threading
 import time
 from typing import Sequence
 
-from telemetry.db import BatchWriter
+from app.db import BatchWriter
 
 log = logging.getLogger(__name__)
 

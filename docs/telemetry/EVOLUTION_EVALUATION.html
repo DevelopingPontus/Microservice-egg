@@ -3,26 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Path to Final Design: Evaluation Engine — Local Fatigue Telemetry</title>
+  <title>Path to v1.0 Design: Evaluation Engine — Local Fatigue Telemetry</title>
   <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="../docs.css" />
 </head>
 <body>
   <main class="container">
-    <div class="nav">← Back to <a href="index.html">Completed Goals</a></div>
+    <div class="nav">← Back to <a href="index.html">Version 1 Goals</a></div>
 
     <header>
-      <h1>Path to Final Design: How Fatigue Is Measured</h1>
+      <h1>Path to v1.0 Design: How Fatigue Is Measured</h1>
       <p class="goal">
-        <strong>Goal:</strong> Tell when a user is genuinely tired, sleepy, or stressed using only normal laptop activity—without needing manual check-ins, without hiding slow multi-week burnout, and without firing false alarms in week one.
+        <strong>Goal:</strong> Tell when a user is genuinely tired, sleepy, or stressed using only normal laptop activity. Without needing manual check-ins, hiding slow multi-week burnout and firing false alarms in week one before learning the normal valuse of the user.
       </p>
     </header>
 
     <section class="path">
-      <article class=\"node\">
-        <article class=\"node-top\">
-          <span class="ver">v1 · Nov 19</span>
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.1 · Nov 19</span>
           <h2>One Single 0–100 Fatigue Score</h2>
         </div>
         <div class="cols">
@@ -39,9 +39,9 @@
 
       <div class="arrow">↓ Split the single score into separate, individual measurements</div>
 
-      <article class=\"node\">
-        <article class=\"node-top\">
-          <span class="ver">v2 · Nov 19–20</span>
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.2 · Nov 19–20</span>
           <h2>Compare Each Signal to Your 2-Week Average</h2>
         </div>
         <div class="cols">
@@ -54,13 +54,37 @@
             <p>If you slowly get more burned out over two weeks, your 14-day average quietly gets worse too—making chronic exhaustion look "normal."</p>
           </div>
         </div>
+        <figure style="margin: 1rem 0 0;">
+          <div class="diagram-box">
+            <svg viewBox="0 0 760 170" width="100%" style="display: block; height: auto;" role="img" aria-label="14-day sliding average drifting down vs steady personal best anchor">
+              <!-- Axes -->
+              <line x1="48" y1="20" x2="48" y2="135" stroke="#475569" stroke-width="1.5" />
+              <line x1="48" y1="135" x2="730" y2="135" stroke="#475569" stroke-width="1.5" />
+              <text x="58" y="155" fill="#94a3b8" font-size="11">Week 1 (Rested)</text>
+              <text x="360" y="155" fill="#94a3b8" font-size="11">Week 2 (Slow Burnout)</text>
+              <text x="645" y="155" fill="#94a3b8" font-size="11">Week 3 (Exhausted)</text>
+              <!-- Steady Personal Best Anchor (v0.3+) -->
+              <line x1="48" y1="42" x2="730" y2="42" stroke="#34d399" stroke-width="2" stroke-dasharray="6 4" />
+              <text x="520" y="34" fill="#34d399" font-size="11" font-weight="700">Personal Best Anchor (stays steady)</text>
+              <!-- Actual Performance declining -->
+              <path d="M 55 48 Q 220 55, 380 86 T 720 122" fill="none" stroke="#38bdf8" stroke-width="2.5" />
+              <text x="555" y="114" fill="#38bdf8" font-size="11" font-weight="700">Actual Performance</text>
+              <!-- 14-day Sliding Average chasing it down -->
+              <path d="M 55 52 Q 240 62, 410 92 T 720 116" fill="none" stroke="#f87171" stroke-width="2" stroke-dasharray="4 3" />
+              <text x="200" y="108" fill="#f87171" font-size="11" font-weight="700">14-day average drifts down → hides burnout</text>
+            </svg>
+          </div>
+          <figcaption style="margin-top: 0.45rem; font-size: 0.84rem; color: var(--pico-muted-color); text-align: center;">
+            Why v0.2 failed: a sliding 14-day average follows slow burnout downward, whereas a fixed Personal Best anchor exposes the gap.
+          </figcaption>
+        </figure>
       </article>
 
       <div class="arrow">↓ Switched from a sliding average to your personal best</div>
 
-      <article class=\"node\">
-        <article class=\"node-top\">
-          <span class="ver">v3 · Nov 22</span>
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.3 · Nov 22</span>
           <h2>Compare Against Your Personal Best</h2>
         </div>
         <div class="cols">
@@ -77,9 +101,9 @@
 
       <div class="arrow">↓ Saved a permanent baseline per app and filtered out messy sessions</div>
 
-      <article class=\"node\">
-        <article class=\"node-top\">
-          <span class="ver">v4 · Nov 22–23</span>
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.4 · Nov 22–23</span>
           <h2>Permanent Personal Best for Each App</h2>
         </div>
         <div class="cols">
@@ -96,14 +120,14 @@
 
       <div class="arrow">↓ Scaled alerts to each person's natural range and grouped related signals</div>
 
-      <article class=\"node final\">
-        <article class=\"node-top\">
-          <span class="ver">v5 · Final (Nov 24–25)</span>
+      <article class="node final">
+        <div class="node-top">
+          <span class="ver">v1.0 · Nov 24–25</span>
           <h2>Personal-Range Drift, 4 Clear States &amp; 7-Day Warm-Up</h2>
         </div>
         <div class="cols">
           <div class="col win">
-            <h4>Final Solution</h4>
+            <h4>v1.0 Solution</h4>
             <p>Measures how far you've drifted relative to your own normal day-to-day spread, groups matching signals into 4 clear states (Mental Fatigue, Sleepiness, Acute Stress, Distraction), filters out noisy or dim camera frames, and keeps alerts quiet for the first 7 days while learning your habits.</p>
           </div>
           <div class="col win">
@@ -111,6 +135,47 @@
             <p>Fast and lightweight, adapts automatically to your personal rhythm in each app, catches slow multi-week burnout, and separates tiredness from stress or distractions.</p>
           </div>
         </div>
+        <figure style="margin: 1rem 0 0;">
+          <div class="diagram-box">
+            <svg viewBox="0 0 760 155" width="100%" style="display: block; height: auto;" role="img" aria-label="Single 0-100 score vs 4 personal IQR drift states">
+              <!-- Left: v0.1 Single Score -->
+              <rect x="16" y="16" width="230" height="122" rx="10" fill="#1e293b" stroke="#f87171" stroke-width="1.5" />
+              <text x="131" y="40" text-anchor="middle" fill="#f87171" font-size="12" font-weight="700">v0.1 · Single Score</text>
+              <text x="131" y="84" text-anchor="middle" fill="#f8fafc" font-size="32" font-weight="700">68 / 100</text>
+              <text x="131" y="114" text-anchor="middle" fill="#94a3b8" font-size="11">Tired? Stressed? Distracted?</text>
+
+              <!-- Arrow -->
+              <text x="285" y="84" text-anchor="middle" fill="#94a3b8" font-size="22">→</text>
+
+              <!-- Right: v1.0 4 Personal States -->
+              <rect x="322" y="16" width="422" height="122" rx="10" fill="#1e293b" stroke="#34d399" stroke-width="1.5" />
+              <text x="533" y="38" text-anchor="middle" fill="#34d399" font-size="12" font-weight="700">v1.0 · 4 Personal States (IQR Drift vs. Your Best)</text>
+
+              <text x="342" y="64" fill="#e2e8f0" font-size="11">Mental Fatigue</text>
+              <rect x="448" y="53" width="210" height="12" rx="6" fill="#0f172a" />
+              <rect x="448" y="53" width="168" height="12" rx="6" fill="#f59e0b" />
+              <text x="668" y="63" fill="#f59e0b" font-size="11" font-weight="700">+1.6 IQR</text>
+
+              <text x="342" y="86" fill="#e2e8f0" font-size="11">Sleepiness</text>
+              <rect x="448" y="75" width="210" height="12" rx="6" fill="#0f172a" />
+              <rect x="448" y="75" width="48" height="12" rx="6" fill="#38bdf8" />
+              <text x="668" y="85" fill="#94a3b8" font-size="11">+0.3 IQR</text>
+
+              <text x="342" y="108" fill="#e2e8f0" font-size="11">Acute Stress</text>
+              <rect x="448" y="97" width="210" height="12" rx="6" fill="#0f172a" />
+              <rect x="448" y="97" width="32" height="12" rx="6" fill="#34d399" />
+              <text x="668" y="107" fill="#94a3b8" font-size="11">+0.1 IQR</text>
+
+              <text x="342" y="128" fill="#e2e8f0" font-size="11">Distraction</text>
+              <rect x="448" y="117" width="210" height="12" rx="6" fill="#0f172a" />
+              <rect x="448" y="117" width="76" height="12" rx="6" fill="#a78bfa" />
+              <text x="668" y="127" fill="#94a3b8" font-size="11">+0.6 IQR</text>
+            </svg>
+          </div>
+          <figcaption style="margin-top: 0.45rem; font-size: 0.84rem; color: var(--pico-muted-color); text-align: center;">
+            v0.1 hid the cause behind one number; v1.0 separates the 4 states relative to your own personal-best spread.
+          </figcaption>
+        </figure>
       </article>
     </section>
   </main>

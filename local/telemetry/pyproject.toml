@@ -26,11 +26,11 @@ dev = [
 ]
 
 [tool.setuptools]
-packages = ["telemetry"]
+packages = ["app"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W"]
 ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
-"telemetry/__init__.py" = ["F401"]
+"app/__init__.py" = ["F401"]

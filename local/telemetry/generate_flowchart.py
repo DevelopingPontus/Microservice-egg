@@ -10,13 +10,13 @@ from pathlib import Path
 
 from prometheus_client import CollectorRegistry
 
-from telemetry.db import SCHEMA_SQL
-from telemetry.evaluator import FatigueEvaluator
-from telemetry.observability import DaemonObservability
+from app.db import SCHEMA_SQL
+from app.evaluator import FatigueEvaluator
+from app.observability import DaemonObservability
 
-PKG_DIR = Path(__file__).parent / "telemetry"
+PKG_DIR = Path(__file__).parent / "app"
 RULES_FILE = Path(__file__).parent / "prometheus_rules.yml"
-OUT_FILE = Path(__file__).parent / "FLOWCHART.md"
+OUT_FILE = Path(__file__).resolve().parents[2] / "docs" / "telemetry" / "assets" / "FLOWCHART.md"
 
 
 def extract_prometheus_catalog() -> tuple[list[tuple[str, str]], list[str], list[str]]:

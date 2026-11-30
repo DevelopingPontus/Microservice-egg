@@ -47,7 +47,7 @@ jobs:
         run: uv sync --frozen --extra dev
 
       - name: Gate 1 — Lint (ruff)
-        run: uv run ruff check telemetry tests run.py cli.py
+        run: uv run ruff check app tests run.py cli.py
 
-      - name: Gate 2 — Automated Tests & Coverage (pytest)
-        run: uv run pytest -v --cov=telemetry
+      - name: Gate 2 — Automated Tests & Coverage (pytest >= 70%)
+        run: uv run pytest -v --cov=app --cov-fail-under=70

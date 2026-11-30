@@ -9,16 +9,16 @@ from pathlib import Path
 
 from prometheus_client import CollectorRegistry
 
-from telemetry.collectors import (
+from app.collectors import (
     ActivityTracker,
     KeystrokeCollector,
     MouseCollector,
     WindowFocusCollector,
 )
-from telemetry.db import BatchWriter
-from telemetry.evaluator import FatigueEvaluator
-from telemetry.observability import DaemonObservability
-from telemetry.webcam import WebcamOculometricsCollector
+from app.db import BatchWriter
+from app.evaluator import FatigueEvaluator
+from app.observability import DaemonObservability
+from app.webcam import WebcamOculometricsCollector
 
 log = logging.getLogger(__name__)
 

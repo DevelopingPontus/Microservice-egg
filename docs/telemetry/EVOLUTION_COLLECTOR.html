@@ -3,26 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Path to Final Design: Private Local Data Collector — Local Fatigue Telemetry</title>
+  <title>Path to v1.0 Design: Private Local Data Collector — Local Fatigue Telemetry</title>
   <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="../docs.css" />
 </head>
 <body>
   <main class="container">
-    <div class="nav">← Back to <a href="index.html">Completed Goals</a></div>
+    <div class="nav">← Back to <a href="index.html">Version 1 Goals</a></div>
 
     <header>
-      <h1>Path to Final Design: Private Local Data Collector</h1>
+      <h1>Path to v1.0 Design: Private Local Data Collector</h1>
       <p class="goal">
-        <strong>Goal:</strong> Capture typing rhythm, mouse steadiness, and app switching quietly in the background—without ever saving typed letters or screen positions, without slowing down the computer, and working reliably across macOS, Windows, and Linux.
+        <strong>Goal:</strong> Capture typing rhythm, mouse steadiness, and app switching quietly in the background. Without ever saving typed letters or screen positions. Without slowing down the computer, and working reliably across macOS, Windows, and Linux.
       </p>
     </header>
 
     <section class="path">
-      <article class=\"node\">
-        <article class=\"node-top\">
-          <span class="ver">v1 · Nov 19</span>
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.1 · Nov 19</span>
           <h2>Basic Background Listeners &amp; Local Storage</h2>
         </div>
         <div class="cols">
@@ -32,35 +32,35 @@
           </div>
           <div class="col flaw">
             <h4>What Went Wrong</h4>
-            <p>Everything was saved in one mixed bucket without noting which app you were using, and the local database file still used default permissions readable by other user accounts on the same computer.</p>
+            <p>During the first live test on macOS, key-hold times and mouse-click durations were silently recording as zero because an updated keyboard/mouse library passed an extra hidden argument. On top of that, the local database file still used default permissions readable by other user accounts on the same computer.</p>
           </div>
         </div>
       </article>
 
       <div class="arrow">↓ Fixed real-world listener bug &amp; locked down file privacy</div>
 
-      <article class=\"node\">
-        <article class=\"node-top\">
-          <span class="ver">v2 · Nov 20</span>
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.2 · Nov 20</span>
           <h2>Caught Silent Zero-Duration Bug &amp; Owner-Only File Lock</h2>
         </div>
         <div class="cols">
           <div class="col">
             <h4>What Was Built</h4>
-            <p>During the first live test on macOS, key-hold times and mouse-click durations were silently recording as zero because an updated keyboard/mouse library passed an extra hidden argument. Fixed the listener wrappers so real durations came through cleanly, and locked the database file so only the signed-in owner can read it.</p>
+            <p>Fixed the listener wrappers so real key-hold and mouse-click durations came through cleanly, and locked the database file so only the signed-in owner can read it.</p>
           </div>
           <div class="col flaw">
             <h4>What Went Wrong</h4>
-            <p>Typing in a code editor still got mixed together with writing emails or chatting, and tiny 30-second bursts of typing created noisy spikes in the charts.</p>
+            <p>Everything was saved in one mixed bucket without noting which app you were using—typing in a code editor got mixed together with writing emails or chatting, and tiny 30-second bursts of typing created noisy spikes in the charts.</p>
           </div>
         </div>
       </article>
 
       <div class="arrow">↓ Added app awareness &amp; steady-work filtering</div>
 
-      <article class=\"node\">
-        <article class=\"node-top\">
-          <span class="ver">v3 · Nov 22</span>
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.3 · Nov 22</span>
           <h2>App-Tagged Events &amp; 5-Minute Steady-Activity Gate</h2>
         </div>
         <div class="cols">
@@ -77,9 +77,9 @@
 
       <div class="arrow">↓ Hardened for daily cross-platform use</div>
 
-      <article class=\"node final\">
-        <article class=\"node-top\">
-          <span class="ver">v4 · Nov 22–25 (Final)</span>
+      <article class="node final">
+        <div class="node-top">
+          <span class="ver">v1.0 · Nov 22–25</span>
           <h2>Cross-Platform, Collision-Safe Background Collector</h2>
         </div>
         <div class="cols">
@@ -92,6 +92,41 @@
             <p>Runs quietly in the background all day on any major desktop OS, separates habits per app without storing app names or typed text, and automatically purges old data after 14 days.</p>
           </div>
         </div>
+        <figure style="margin: 1rem 0 0;">
+          <div class="diagram-box">
+            <svg viewBox="0 0 760 170" width="100%" style="display: block; height: auto;" role="img" aria-label="Privacy-by-design data collector pipeline">
+              <!-- Discarded box -->
+              <rect x="14" y="16" width="210" height="138" rx="10" fill="#1e293b" stroke="#f87171" stroke-width="1.5" />
+              <text x="119" y="38" text-anchor="middle" fill="#f87171" font-size="12" font-weight="700">Never Stored (Discarded)</text>
+              <text x="119" y="68" text-anchor="middle" fill="#94a3b8" font-size="11" text-decoration="line-through">Typed letters &amp; passwords</text>
+              <text x="119" y="94" text-anchor="middle" fill="#94a3b8" font-size="11" text-decoration="line-through">Window titles &amp; URLs</text>
+              <text x="119" y="120" text-anchor="middle" fill="#94a3b8" font-size="11" text-decoration="line-through">Screen (x, y) coordinates</text>
+
+              <!-- Arrow -->
+              <text x="250" y="90" text-anchor="middle" fill="#94a3b8" font-size="20">→</text>
+
+              <!-- Kept box -->
+              <rect x="276" y="16" width="218" height="138" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5" />
+              <text x="385" y="38" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="700">Timing &amp; Hashed IDs Only</text>
+              <text x="385" y="68" text-anchor="middle" fill="#e2e8f0" font-size="11">hold: 84 ms · flight: 142 ms</text>
+              <text x="385" y="94" text-anchor="middle" fill="#e2e8f0" font-size="11">app_hash: a3f9c2... (SHA-256)</text>
+              <text x="385" y="120" text-anchor="middle" fill="#e2e8f0" font-size="11">move: 42 px / 75 ms</text>
+
+              <!-- Arrow -->
+              <text x="520" y="90" text-anchor="middle" fill="#94a3b8" font-size="20">→</text>
+
+              <!-- Local DB box -->
+              <rect x="546" y="16" width="200" height="138" rx="10" fill="#1e293b" stroke="#34d399" stroke-width="1.5" />
+              <text x="646" y="38" text-anchor="middle" fill="#34d399" font-size="12" font-weight="700">Locked Local SQLite</text>
+              <text x="646" y="68" text-anchor="middle" fill="#e2e8f0" font-size="11">5s batched WAL writes</text>
+              <text x="646" y="94" text-anchor="middle" fill="#e2e8f0" font-size="11">Owner-only lock (0o600)</text>
+              <text x="646" y="120" text-anchor="middle" fill="#34d399" font-size="11" font-weight="700">Auto-deletes after 14 days</text>
+            </svg>
+          </div>
+          <figcaption style="margin-top: 0.45rem; font-size: 0.84rem; color: var(--pico-muted-color); text-align: center;">
+            Privacy by construction: sensitive content is discarded in memory before anything reaches the locked local database.
+          </figcaption>
+        </figure>
       </article>
     </section>
   </main>

@@ -3,26 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Path to Final Design: Live Dashboards &amp; System Health — Local Fatigue Telemetry</title>
+  <title>Path to v1.0 Design: Live Dashboards &amp; System Health — Local Fatigue Telemetry</title>
   <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="../docs.css" />
 </head>
 <body>
   <main class="container">
-    <div class="nav">← Back to <a href="index.html">Completed Goals</a></div>
+    <div class="nav">← Back to <a href="index.html">Version 1 Goals</a></div>
 
     <header>
-      <h1>Path to Final Design: Live Dashboards &amp; System Health</h1>
+      <h1>Path to v1.0 Design: Live Dashboards &amp; System Health</h1>
       <p class="goal">
-        <strong>Goal:</strong> Give the user clear, trustworthy local charts of their energy and fatigue—while separately monitoring app speed and errors, surviving computer restarts, and never showing broken or contradictory numbers.
+        <strong>Goal:</strong> Give the user clear, trustworthy local charts of their energy and fatigue, while separately monitoring app speed and errors, surviving computer restarts, and never showing broken or contradictory numbers.
       </p>
     </header>
 
     <section class="path">
-      <article class=\"node\">
-        <article class=\"node-top\">
-          <span class="ver">v1 · Nov 19</span>
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.1 · Nov 19</span>
           <h2>Single Combined Dashboard</h2>
         </div>
         <div class="cols">
@@ -39,9 +39,9 @@
 
       <div class="arrow">↓ Split personal view from system health &amp; fixed blank-chart bug</div>
 
-      <article class=\"node\">
-        <article class=\"node-top\">
-          <span class="ver">v2 · Nov 19–20</span>
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.2 · Nov 19–20</span>
           <h2>Two Separate Dashboards &amp; Idle-Gap Fix</h2>
         </div>
         <div class="cols">
@@ -54,13 +54,40 @@
             <p>Restarting Docker wiped out all historical chart data, and anonymous local visitors were given full edit permissions on the dashboard by default.</p>
           </div>
         </div>
+        <figure style="margin: 1rem 0 0;">
+          <div class="diagram-box">
+            <svg viewBox="0 0 760 140" width="100%" style="display: block; height: auto;" role="img" aria-label="Idle-gap blank chart bug in v0.1 vs continuous filtered chart in v0.2">
+              <!-- Left: v0.1 broken by idle gap -->
+              <rect x="14" y="14" width="340" height="112" rx="10" fill="#1e293b" stroke="#f87171" stroke-width="1.5" />
+              <text x="184" y="36" text-anchor="middle" fill="#f87171" font-size="12" font-weight="700">v0.1 · Idle Gap Broke the Chart</text>
+              <line x1="34" y1="106" x2="334" y2="106" stroke="#475569" stroke-width="1" />
+              <path d="M 40 72 L 95 66 L 130 78" fill="none" stroke="#38bdf8" stroke-width="2" />
+              <rect x="136" y="48" width="90" height="54" rx="4" fill="rgba(248,113,113,0.14)" stroke="#f87171" stroke-dasharray="3 3" />
+              <text x="181" y="79" text-anchor="middle" fill="#f87171" font-size="10">Idle NaN gap</text>
+              <text x="282" y="79" text-anchor="middle" fill="#64748b" font-size="10">(Chart blank)</text>
+
+              <!-- Arrow -->
+              <text x="380" y="76" text-anchor="middle" fill="#94a3b8" font-size="20">→</text>
+
+              <!-- Right: v0.2 filtered idle gaps -->
+              <rect x="406" y="14" width="340" height="112" rx="10" fill="#1e293b" stroke="#34d399" stroke-width="1.5" />
+              <text x="576" y="36" text-anchor="middle" fill="#34d399" font-size="12" font-weight="700">v0.2 · Idle Gaps Filtered Cleanly</text>
+              <line x1="426" y1="106" x2="726" y2="106" stroke="#475569" stroke-width="1" />
+              <path d="M 432 72 L 487 66 L 522 78 M 618 70 L 668 62 L 718 68" fill="none" stroke="#34d399" stroke-width="2.5" />
+              <text x="570" y="96" text-anchor="middle" fill="#94a3b8" font-size="10">Active sessions stay clean &amp; readable</text>
+            </svg>
+          </div>
+          <figcaption style="margin-top: 0.45rem; font-size: 0.84rem; color: var(--pico-muted-color); text-align: center;">
+            Filtering out idle NaN readings prevented a single coffee break from blanking out a 30-day trend chart.
+          </figcaption>
+        </figure>
       </article>
 
       <div class="arrow">↓ Added persistent 35-day storage &amp; read-only viewing</div>
 
-      <article class=\"node\">
-        <article class=\"node-top\">
-          <span class="ver">v3 · Nov 22</span>
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.3 · Nov 22</span>
           <h2>35-Day Persistent History &amp; Read-Only Mode</h2>
         </div>
         <div class="cols">
@@ -77,9 +104,9 @@
 
       <div class="arrow">↓ Made one single source of truth &amp; redesigned around clear states</div>
 
-      <article class=\"node final\">
-        <article class=\"node-top\">
-          <span class="ver">v4 · Nov 24–27 (Final)</span>
+      <article class="node final">
+        <div class="node-top">
+          <span class="ver">v1.0 · Nov 24–27</span>
           <h2>Single Source of Truth, Pinned Stack &amp; Timezone-Aware Alerts</h2>
         </div>
         <div class="cols">

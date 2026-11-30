@@ -1,22 +1,22 @@
 """Local privacy-preserving fatigue telemetry package (Phases 1-6)."""
 
-from telemetry.collectors import (
+from app.collectors import (
     ActivityTracker,
     KeystrokeCollector,
     MouseCollector,
     WindowFocusCollector,
     hash_app_name,
 )
-from telemetry.daemon import TelemetryDaemon
-from telemetry.db import BatchWriter, init_db, prune_old_data
-from telemetry.evaluator import (
+from app.daemon import TelemetryDaemon
+from app.db import BatchWriter, init_db, prune_old_data
+from app.evaluator import (
     FatigueEvaluation,
     FatigueEvaluator,
     evaluate_once,
     refresh_app_anchors,
 )
-from telemetry.observability import DaemonObservability
-from telemetry.webcam import (
+from app.observability import DaemonObservability
+from app.webcam import (
     WebcamOculometricsCollector,
     estimate_rppg_hr_bpm,
     eye_aspect_ratio,

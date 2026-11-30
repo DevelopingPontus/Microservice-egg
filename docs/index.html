@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EGG (Microservice-egg) — Project Documentation</title>
+  <title>EGG (Microservice-egg) — Process Docs</title>
   <meta name="description" content="Don't crack under pressure — AI-assisted task decomposition and 100% local, privacy-preserving cognitive telemetry for ADHD executive function support." />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="EGG — Don't crack under pressure" />
@@ -25,26 +25,64 @@
         <img src="egg-logo-clean.png" alt="EGG Logo" style="width: 84px; height: 84px; border-radius: 18px; border: 2px solid rgba(56, 189, 248, 0.45); object-fit: cover; flex-shrink: 0;" />
         <div style="flex: 1; min-width: 240px;">
           <div class="eyebrow">EGG · "Don't crack under pressure"</div>
-          <h1>Project Documentation</h1>
+          <h1>Process Docs</h1>
         </div>
       </div>
       <p class="subtitle" style="margin-top: 0.9rem;">
-        AI-assisted task decomposition and 100% local, privacy-preserving cognitive telemetry for ADHD executive function support. Built by Pontus Olsson (Backend, DevOps &amp; Systems) and Julia Ermanbriks (UX Research, Brand &amp; UI Design).
+        An application that aims to support executive functioning. One of the main struggles for people with ADHD. Built by Pontus Olsson (Backend, DevOps &amp; Systems) and Julia Ermanbriks (UX Research, Brand &amp; UI Design).
       </p>
     </header>
+
+    <section style="margin-bottom: 1.5rem;">
+      <article>
+        <div class="eyebrow">The "Why" · Neuropsychological Foundation</div>
+        <h2>Product Brief &amp; 3 Core Pillars</h2>
+        <p class="subtitle">
+          Standard productivity tools often fail users with ADHD because manual planning and timer logging add mental friction when executive function is already taxed. Grounded in Dr. Russell A. Barkley's <strong>4 Prefrontal Cortex Executive Circuits</strong> (<em>What, When, Why, Who</em>), <strong>EGG</strong> is built around <strong>3 Core Pillars</strong> (<em>"Your plan should be based on your worst days"</em>):
+        </p>
+        <figure style="margin: 0; overflow-x: auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Core Pillar</th>
+                <th>Brain Circuit</th>
+                <th>User Problem</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1. Cognitive Load</strong></td>
+                <td><em>What Circuit</em> (Working Memory)</td>
+                <td>Big goals overwhelm working memory and cause task paralysis.</td>
+              </tr>
+              <tr>
+                <td><strong>2. Time &amp; Flow</strong></td>
+                <td><em>When Circuit</em> (Time Blindness)</td>
+                <td>Time blindness makes estimating task duration and effort difficult.</td>
+              </tr>
+              <tr>
+                <td><strong>3. Emotional Weight &amp; Energy</strong></td>
+                <td><em>Why &amp; Who Circuits</em> (Emotion &amp; Self-Awareness)</td>
+                <td>Manual fatigue logging causes burnout on low-energy days.</td>
+              </tr>
+            </tbody>
+          </table>
+        </figure>
+      </article>
+    </section>
 
     <section class="goals">
       <article class="goal-card">
         <div class="card-top">
-          <span class="num">Up &amp; Running</span>
-          <span class="dates">local/telemetry/</span>
+          <span class="num">Up &amp; Running · v1.0</span>
+          <span class="dates">Pillars 2 &amp; 3 · local/telemetry/</span>
         </div>
         <h2>Local Fatigue Telemetry</h2>
         <p class="delivers">
-          Passive keyboard, mouse, window-focus, and opt-in webcam telemetry running 100% locally with SQLite WAL, personal-best IQR baselines, and Prometheus + Grafana dashboards.
+          A way to passively track and monitor how you work. Utilizing some of the tools used for observing server health, but for personal health in this case.
         </p>
         <div class="card-footer">
-          <span class="iters">5 completed goals · 5 evolution stories · live Grafana &amp; CLI views</span>
+          <span class="iters">5 version 1 goals · 5 evolution stories · live Grafana &amp; CLI views</span>
           <a class="cta" href="telemetry/index.html">Open Telemetry Docs →</a>
         </div>
       </article>
@@ -52,7 +90,7 @@
       <article class="goal-card">
         <div class="card-top">
           <span class="pill">Planned</span>
-          <span class="dates">local/ui/</span>
+          <span class="dates">Pillars 1 &amp; 3 · local/ui/</span>
         </div>
         <h2>Mobile-First ADHD Client UI</h2>
         <p class="delivers">
@@ -63,11 +101,11 @@
       <article class="goal-card">
         <div class="card-top">
           <span class="pill">Planned</span>
-          <span class="dates">server/</span>
+          <span class="dates">Pillar 1 · server/</span>
         </div>
-        <h2>Shared Topic-Tree Service ("Word Unzipper")</h2>
+        <h2>Shared Topic-Tree Service</h2>
         <p class="delivers">
-          Cache-first Spring Boot + Neo4j graph &amp; vector similarity service that breaks overwhelming goals into reusable sub-steps with zero personal telemetry ever leaving the user's device.
+          A database of generic steps that are broken down from a high level to trees of lower level steps by AI. Creating smaller manageable tasks that combined accomplish the big goal. Personal information about tasks stays local and private.
         </p>
       </article>
     </section>

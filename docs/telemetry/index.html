@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Completed Goals — Local Fatigue Telemetry</title>
+  <title>Version 1 — Local Fatigue Telemetry</title>
   <meta name="description" content="100% local, privacy-preserving fatigue telemetry collector, personal-best IQR baseline engine, and Prometheus + Grafana observability stack." />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Local Fatigue Telemetry — EGG Docs" />
-  <meta property="og:description" content="5 completed goals and evolution stories: passive typing/mouse/window telemetry, personal-best IQR baselines, on-demand webcam checks, and Grafana dashboards." />
+  <meta property="og:title" content="Local Fatigue Telemetry — EGG Process Docs" />
+  <meta property="og:description" content="5 version 1 goals and evolution stories: passive typing/mouse/window telemetry, personal-best IQR baselines, on-demand webcam checks, and Grafana dashboards." />
   <meta property="og:url" content="https://developingpontus.github.io/Microservice-egg/telemetry/" />
   <meta property="og:image" content="https://developingpontus.github.io/Microservice-egg/telemetry/grafana-dashboard.png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Local Fatigue Telemetry — EGG Docs" />
+  <meta name="twitter:title" content="Local Fatigue Telemetry — EGG Process Docs" />
   <meta name="twitter:description" content="100% local cognitive telemetry with Prometheus, Grafana, and SQLite WAL." />
   <meta name="twitter:image" content="https://developingpontus.github.io/Microservice-egg/telemetry/grafana-dashboard.png" />
   <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
@@ -21,22 +21,22 @@
 <body>
   <main class="container">
     <nav style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-      <a href="../index.html">← Back to EGG Docs</a>
+      <a href="../index.html">← Back to EGG Process Docs</a>
       <a href="https://github.com/DevelopingPontus/Microservice-egg" target="_blank" rel="noopener">GitHub Repo →</a>
     </nav>
     <header>
       <div style="display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap;">
         <img src="../egg-logo-clean.png" alt="EGG Logo" style="width: 84px; height: 84px; border-radius: 18px; border: 2px solid rgba(56, 189, 248, 0.45); object-fit: cover; flex-shrink: 0;" />
         <div style="flex: 1; min-width: 240px;">
-          <div class="eyebrow">Project Documentation · Completed Goals</div>
+          <div class="eyebrow">Process Docs · Version 1</div>
           <h1>Local Fatigue Telemetry</h1>
         </div>
       </div>
       <p class="subtitle" style="margin-top: 0.9rem;">
-        A 100% private desktop app that notices when you are getting tired, sleepy, or stressed using only normal typing, mouse, and optional brief camera checks—never saving what you type or sending data to the cloud. Below are the five goals this project delivers, and the real-world path it took to get each one right.
+        A 100% private desktop app that notices when you are getting tired, sleepy, distracted or stressed. Using background readings of only how you type, use the mouse, and optional brief camera checks. It never saves what you type or sends data to the cloud. Below are the five goals this project delivers, and the process to get each one right.
       </p>
       <div class="meta-row">
-        <span class="pill">5 Completed Goals</span>
+        <span class="pill">5 Version 1 Goals</span>
         <span class="pill">Nov 19 – Nov 27</span>
         <span class="pill">100% Local &amp; Private</span>
       </div>
@@ -45,81 +45,81 @@
     <section class="goals">
       <article class="goal-card">
         <div class="card-top">
-          <span class="num">Goal 1 · Completed</span>
+          <span class="num">Goal 1 · Version 1</span>
           <span class="dates">Nov 19 – Nov 25</span>
         </div>
-        <h2>Private Local Data Collector</h2>
+        <h2>Local Data Collector</h2>
         <p class="delivers">
           <strong>What it delivers:</strong> Quietly records typing rhythm, mouse steadiness, and app switching in the background on macOS, Windows, and Linux—storing only timing numbers in a locked local file that auto-deletes after 14 days, with zero typed letters or screen positions ever saved.
         </p>
         <div class="card-footer">
-          <span class="iters">4 iterations · fixed silent macOS zero-duration bug, added app-aware gating</span>
+          <span class="iters">4 iterations</span>
           <a class="cta" href="EVOLUTION_COLLECTOR.html">See how we got here →</a>
         </div>
       </article>
 
       <article class="goal-card">
         <div class="card-top">
-          <span class="num">Goal 2 · Completed</span>
+          <span class="num">Goal 2 · Version 1</span>
           <span class="dates">Nov 19 – Nov 25</span>
         </div>
         <h2>Accurate, Personalized Fatigue Evaluation</h2>
         <p class="delivers">
-          <strong>What it delivers:</strong> Tells the difference between tiredness, sleepiness, stress, and distraction using your own personal normal habits—catching slow multi-week burnout while staying quiet during your first 7 days so it never fires false alarms.
+          <strong>What it delivers:</strong> Tells the difference between tiredness, sleepiness, stress, and distraction by comparing your current values to your best. Separates behavior readings by application to compensate for different types of work. Staying quiet during your first 7 days so it mitigates false alarms.
         </p>
         <div class="card-footer">
-          <span class="iters">5 iterations · moved from a single 0–100 score to 4 clear personal states</span>
+          <span class="iters">5 iterations</span>
           <a class="cta" href="EVOLUTION_EVALUATION.html">See how we got here →</a>
         </div>
       </article>
 
       <article class="goal-card">
         <div class="card-top">
-          <span class="num">Goal 3 · Completed</span>
+          <span class="num">Goal 3 · Version 1</span>
           <span class="dates">Nov 19 – Nov 25</span>
         </div>
-        <h2>Privacy-First On-Demand Camera Tracking</h2>
+        <h2>On-Demand Camera Tracking</h2>
         <p class="delivers">
-          <strong>What it delivers:</strong> Measures eye closure, blink rate, yawning, and subtle pulse only during brief 60-second check-ins when typing/mouse signals look tired or while silently reading—keeping the camera light off the rest of the time and pausing automatically if a second person walks into view.
+          <strong>What it delivers:</strong> Measures eye closure, blink rate, yawning, and subtle pulse. But only during brief 60-second check-ins when typing/mouse signals look tired or while silently reading. Keeping the camera off the rest of the time and pausing automatically if a second person walks into proximity of camera readings.
         </p>
         <div class="card-footer">
-          <span class="iters">4 iterations · dropped pop-up tests, added 60s on-demand checks &amp; bystander guard</span>
+          <span class="iters">4 iterations</span>
           <a class="cta" href="EVOLUTION_WEBCAM.html">See how we got here →</a>
         </div>
       </article>
 
       <article class="goal-card">
         <div class="card-top">
-          <span class="num">Goal 4 · Completed</span>
+          <span class="num">Goal 4 · Version 1</span>
           <span class="dates">Nov 19 – Nov 27</span>
         </div>
         <h2>Live Dashboards &amp; System Health Monitoring</h2>
         <p class="delivers">
-          <strong>What it delivers:</strong> Two clean, read-only local dashboards that survive restarts for 35 days—one showing your personal fatigue state clusters, active alerts, and contributing signals, and a separate one tracking app speed, backlog, and errors so technical charts never clutter your personal view.
+          <strong>What it delivers:</strong> Two clean, read-only local dashboards that survive restarts for 35 days. One showing your personal fatigue state clusters, active alerts, and contributing signals, and a separate one tracking app speed, backlog, and errors so technical charts never clutter your personal view.
         </p>
         <a href="grafana-dashboard.png" target="_blank" rel="noopener" style="display: block; margin-bottom: 0.9rem;">
           <img src="grafana-dashboard.png" alt="Live Local Fatigue Telemetry Grafana Dashboard" style="width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block;" />
         </a>
         <div class="card-footer">
-          <span class="iters">4 iterations · split health from fatigue, pinned containers, fixed local-time morning alerts</span>
+          <span class="iters">4 iterations</span>
           <a class="cta" href="EVOLUTION_OBSERVABILITY.html">See how we got here →</a>
         </div>
       </article>
 
       <article class="goal-card">
         <div class="card-top">
-          <span class="num">Goal 5 · Completed</span>
+          <span class="num">Goal 5 · Version 1</span>
           <span class="dates">Nov 19 – Nov 27</span>
         </div>
         <h2>Easy Cross-Platform Setup &amp; Privacy Controls</h2>
         <p class="delivers">
-          <strong>What it delivers:</strong> A single guided menu for macOS, Windows, and Linux that starts everything with one command (using locked <code>uv</code> environments with automatic <code>venv</code> fallback), explains in plain English why each permission is needed, sets up optional auto-start on login, and includes a 1-click Reset option to remove everything cleanly.
+          <strong>What it delivers:</strong> A guided menu for macOS, Windows, and Linux that starts everything with one command (using locked <code>uv</code> environments with automatic <code>venv</code> fallback), explains in plain English why each permission is needed, sets up optional auto-start on login, and includes a 1-click Reset option to remove everything cleanly.
         </p>
         <a href="cli-menu.png" target="_blank" rel="noopener" style="display: block; margin-bottom: 0.9rem;">
           <img src="cli-menu.png" alt="Local Fatigue Telemetry Interactive CLI Menu" style="width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block;" />
         </a>
         <div class="card-footer">
-          <span class="iters">4 iterations · cross-platform control menu, locked uv + Python 3.12 setup &amp; green CI</span>
+          <span class="iters">4 iterations</span>
           <a class="cta" href="EVOLUTION_CLI.html">See how we got here →</a>
         </div>
       </article>

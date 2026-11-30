@@ -9,7 +9,7 @@ import threading
 import time
 from typing import Any, Callable
 
-from telemetry.db import BatchWriter
+from app.db import BatchWriter
 
 MAX_FLIGHT_MS = 2000.0
 

@@ -1,79 +1,93 @@
 # Local Fatigue Telemetry (`local/telemetry`)
 
-100% local, privacy-preserving fatigue telemetry collector, permanent per-app IQR baseline engine, and Prometheus + Grafana observability stack.
+## What happens on computer, stays on computer
 
-## Prerequisites
+- **An observability tool** that runs in the background on your machine. It reads how you do things on it to generate readings about your current estimated fatigue, sleepiness, distraction and stress.
+- **Respects you** by never reading **what** you do or how **much** you do. Values are only shown as comparisons of your best you against your current you.
+- **Quiet during your first 7 days** — learns your normal values before firing any fatigue alerts.
 
-- **[uv](https://docs.astral.sh/uv/)** (recommended — manages Python 3.12 automatically via `.python-version` and locks dependencies via `uv.lock`):
+---
+
+## What You Need
+
+- **[uv](https://docs.astral.sh/uv/)** (installs Python 3.12 and all packages automatically):
   ```bash
   brew install uv   # macOS
   # or: curl -LsSf https://astral.sh/uv/install.sh | sh
   ```
-- **Python 3.12** (pinned in `.python-version`; required for `mediapipe<0.10.20` webcam wheels; `uv` downloads it automatically if not installed).
-- **Docker** (optional — required only for the Prometheus + Grafana observability stack; the local daemon runs standalone without Docker).
+- **Docker** *(Recommended)* — for the live visual dashboards (Grafana & Prometheus).
 - **OS Permissions**:
-  - **macOS**: Grant your terminal **Accessibility** and **Input Monitoring** (and **Camera** if using webcam mode). Use menu option **5** in `./start.sh` to open the settings panes directly.
-  - **Linux (X11)**: `xdotool` for active window detection.
+  - **macOS**: Allow your terminal app under **Accessibility** and **Input Monitoring** (plus **Camera** if you opt into webcam check-ins). Option **6** in `./start.sh` opens these settings for you.
+  - **Linux (X11)**: `xdotool` so the tracker can tell when you switch apps.
+
+---
 
 ## Setup
 
 ```bash
 cd local/telemetry
 
-# Core + dev tools (pytest, ruff)
+# Standard setup (typing, mouse, app focus + tests)
 uv sync --extra dev
 
-# Core + dev + opt-in webcam oculometrics (OpenCV + MediaPipe)
+# Standard setup + optional webcam check-ins
 uv sync --extra dev --extra webcam
 ```
 
-## Quick Start
+---
 
-### Interactive Menu (Recommended)
+## How to Run It
+
+### Guided Menu (Recommended)
 
 ```bash
 ./start.sh
 ```
 
 The interactive menu lets you:
-1. **Start Full Stack** (Passive: Keyboard, Mouse, Window Focus + Prometheus + Grafana)
-2. **Start Full Stack + Webcam** (On-demand 60s confirmation bursts, 10m cooldown)
-3. **Start Local Daemon Only** (no Docker — SQLite + `:9105/metrics`)
-4. **Setup / Install Dependencies** (core or core + webcam via `uv`)
-5. **Fix macOS Permissions** (opens Accessibility, Input Monitoring & Camera settings)
-6. **Run Tests** (`pytest`)
+1. **Start Full Stack** — Runs background typing, mouse, and app-focus tracking together with the live Grafana & Prometheus dashboards.
+2. **Start Full Stack + Webcam** — Same as above, plus brief 60-second camera check-ins (at most once every 10 minutes) only when your typing/mouse rhythm looks tired or you're silently reading.
+3. **Start Local Collector Only** — Runs just the lightweight background tracker without Docker or dashboards.
+4. **Setup / Install Dependencies** — Installs or updates what's needed (with or without optional webcam support).
+5. **Enable Auto-Start on Login** — Starts the lightweight tracker automatically when you log in so your personal baseline stays continuous.
+6. **Fix macOS Permissions** — Opens the exact macOS Privacy settings panes (Accessibility, Input Monitoring, Camera) and explains why each is needed.
+7. **Revert / Reset Settings** — Cleanly undo everything: disable auto-start, reset your personal baselines, or open Privacy settings to revoke permissions.
+8. **Run Tests** — Runs the automated test suite to verify everything works.
+9. **Quit** — Exits the menu.
 
-### Direct CLI Commands
+### Direct Commands
 
 ```bash
-# Run the daemon directly (no Docker)
+# Run just the background tracker (no Docker)
 uv run python run.py
 
-# Run with opt-in webcam confirmation bursts
+# Run with optional 60-second webcam check-ins
 uv run python run.py --enable-webcam
 
-# Start Prometheus + Grafana manually
+# Start the live dashboards manually
 docker compose up -d
 ```
 
-## Endpoints & Storage
+---
 
-- **Grafana**: `http://127.0.0.1:3000` (*Local Fatigue Telemetry* & *DevOps & System Health*)
-- **Prometheus**: `http://127.0.0.1:9090` (35-day persistent volume, IQR drift clusters & 5 alerts)
-- **Daemon `/metrics`**: `http://127.0.0.1:9105/metrics`
-- **SQLite WAL DB**: `data/telemetry.db` (`0o600` owner-only; 14-day raw retention; permanent `fatigue_log`, `app_anchors`, `app_iqrs`)
+## Dashboards & Local Storage
 
-## Documentation & Architecture Diagrams
+- **Grafana Dashboards**: `http://127.0.0.1:3000` (*Local Fatigue Telemetry* & *DevOps & System Health*)
+- **Prometheus**: `http://127.0.0.1:9090` (keeps 35 days of chart history and runs the fatigue alerts)
+- **Live Metrics Feed**: `http://127.0.0.1:9105/metrics`
+- **Local Database**: `data/telemetry.db` (owner-only file; raw timing data auto-deletes after 14 days while keeping your personal baselines)
 
-- **[METRICS.md](METRICS.md)**: Peer-reviewed metric definitions, quality gates, and alert thresholds.
-- **[FLOWCHART.md](FLOWCHART.md)**: Auto-generated Mermaid diagrams (runtime flow, AST module graph, SQLite ER diagram, Prometheus catalog, cluster alert tree, webcam state machine, and timing sequence). Open in VS Code (`Cmd+Shift+V`) or refresh anytime with:
-  ```bash
-  uv run python generate_flowchart.py
-  ```
+---
 
-## Lint & Tests
+## Learn More
+
+- **[Process Docs](../../docs/telemetry/index.html)** — See how this was built: plain-English evolution stories, live dashboard views, and design decisions.
+- **[METRICS.md](../../docs/telemetry/assets/METRICS.md)** — Science behind each metric, quality filters, and alert thresholds.
+- **[FLOWCHART.md](../../docs/telemetry/assets/FLOWCHART.md)** — Auto-generated architecture diagrams (refresh anytime with `uv run python generate_flowchart.py`).
+
+## Developer Checks
 
 ```bash
-uv run ruff check telemetry tests run.py cli.py
-uv run pytest -v --cov=telemetry
+uv run ruff check app tests run.py cli.py
+uv run pytest -v --cov=app
 ```

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 from prometheus_client import CollectorRegistry
 
-from telemetry import (
+from app import (
     ActivityTracker,
     BatchWriter,
     FatigueEvaluator,
@@ -311,7 +311,7 @@ def test_phase6_withholds_metrics_without_good_data(tmp_path) -> None:
 
 
 def test_webcam_oculometrics_export(tmp_path) -> None:
-    from telemetry import estimate_rppg_hr_bpm
+    from app import estimate_rppg_hr_bpm
 
     # Verify rPPG HR estimator recovers a synthetic 72 bpm (1.2 Hz) sine wave over 30s at 20 Hz
     sample_hz = 20.0
@@ -378,7 +378,7 @@ def test_webcam_oculometrics_export(tmp_path) -> None:
 
 
 def test_devops_observability_metrics(tmp_path) -> None:
-    from telemetry import DaemonObservability
+    from app import DaemonObservability
 
     db_path = tmp_path / "obs.db"
     reg = CollectorRegistry()
@@ -404,7 +404,7 @@ def test_devops_observability_metrics(tmp_path) -> None:
 
 
 def test_permanent_sqlite_app_anchors(tmp_path) -> None:
-    from telemetry import refresh_app_anchors
+    from app import refresh_app_anchors
 
     db_path = tmp_path / "anchors.db"
     conn = init_db(db_path)

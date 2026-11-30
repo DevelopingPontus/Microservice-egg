@@ -3,26 +3,26 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Path to Final Design: Easy Setup &amp; Privacy Controls — Local Fatigue Telemetry</title>
+  <title>Path to v1.0 Design: Easy Setup &amp; Privacy Controls — Local Fatigue Telemetry</title>
   <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="../docs.css" />
 </head>
 <body>
   <main class="container">
-    <div class="nav">← Back to <a href="index.html">Completed Goals</a></div>
+    <div class="nav">← Back to <a href="index.html">Version 1 Goals</a></div>
 
     <header>
-      <h1>Path to Final Design: Easy Setup &amp; Privacy Controls</h1>
+      <h1>Path to v1.0 Design: Easy Setup &amp; Privacy Controls</h1>
       <p class="goal">
         <strong>Goal:</strong> Let anyone start, stop, understand, and completely remove the app on macOS, Windows, or Linux without memorizing terminal commands or guessing why a permission is requested.
       </p>
     </header>
 
     <section class="path">
-      <article class=\"node\">
-        <article class=\"node-top\">
-          <span class="ver">v1 · Nov 19</span>
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.1 · Nov 19</span>
           <h2>Manual Terminal Commands</h2>
         </div>
         <div class="cols">
@@ -39,9 +39,9 @@
 
       <div class="arrow">↓ Wrapped everything into a single interactive launcher</div>
 
-      <article class=\"node\">
-        <article class=\"node-top\">
-          <span class="ver">v2 · Nov 20</span>
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.2 · Nov 20</span>
           <h2>One-Command Interactive Menu</h2>
         </div>
         <div class="cols">
@@ -58,9 +58,9 @@
 
       <div class="arrow">↓ Built a guided permissions helper</div>
 
-      <article class=\"node\">
-        <article class=\"node-top\">
-          <span class="ver">v3 · Nov 20</span>
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.3 · Nov 20</span>
           <h2>Guided macOS Permissions Helper</h2>
         </div>
         <div class="cols">
@@ -77,19 +77,19 @@
 
       <div class="arrow">↓ Rebuilt as a cross-platform Python control center</div>
 
-      <article class=\"node final\">
-        <article class=\"node-top\">
-          <span class="ver">v4 · Nov 25–27 (Final)</span>
+      <article class="node final">
+        <div class="node-top">
+          <span class="ver">v1.0 · Nov 25–27</span>
           <h2>Cross-Platform Menu, Locked <code>uv</code> Setup &amp; 1-Click Reset</h2>
         </div>
         <div class="cols">
           <div class="col">
             <h4>What Was Built</h4>
-            <p>Replaced the shell script with a cross-platform Python menu (<code>cli.py</code>) that works on macOS, Windows, and Linux. Migrated dependency setup to <code>uv</code> with a pinned Python 3.12 lockfile (<code>uv.lock</code>) and automatic <code>venv</code> fallback, paired with green multi-OS GitHub Actions CI, native auto-start on login, plain-English permission explanations, and a 1-click Reset menu.</p>
+            <p>Replaced the shell script with a cross-platform Python menu (<code>cli.py</code>) that works on macOS, Windows, and Linux. Migrated dependency setup to <code>uv</code> with a pinned Python 3.12 lockfile (<code>uv.lock</code>) and automatic <code>venv</code> fallback, plus native auto-start on login, plain-English permission explanations, and a 1-click Reset menu.</p>
           </div>
           <div class="col win">
             <h4>Why This Meets the Goal</h4>
-            <p>One simple menu handles reproducible setup, daily use, transparency, and complete removal on any major desktop operating system—verified automatically on every push.</p>
+            <p>One simple menu handles reproducible setup, daily use, transparency, and complete removal on any major desktop operating system.</p>
           </div>
         </div>
         <figure style="margin: 1.25rem 0 0; text-align: center;">
@@ -97,7 +97,7 @@
             <img src="cli-menu.png" alt="Local Fatigue Telemetry Interactive CLI Menu" style="width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block;" />
           </a>
           <figcaption style="margin-top: 0.5rem; font-size: 0.85rem; color: var(--muted);">
-            Interactive cross-platform control menu launched via <code>./start.sh</code> (click to open full size).
+            Interactive cross-platform control menu launched via <code>python cli.py</code> (click to open full size).
           </figcaption>
         </figure>
       </article>

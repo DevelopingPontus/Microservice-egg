@@ -11,13 +11,13 @@ from typing import Callable
 
 from prometheus_client import CollectorRegistry, Gauge, start_http_server
 
-from telemetry.anchors import (
+from app.anchors import (
     APP_ANCHOR_SPECS,
     GLOBAL_ANCHOR_SPECS,
     refresh_app_anchors,
 )
-from telemetry.db import init_db
-from telemetry.metrics import FatigueEvaluation, evaluate_once
+from app.db import init_db
+from app.metrics import FatigueEvaluation, evaluate_once
 
 __all__ = ["FatigueEvaluation", "FatigueEvaluator", "evaluate_once", "refresh_app_anchors"]
 
