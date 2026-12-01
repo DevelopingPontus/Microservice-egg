@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import math
 import sqlite3
 import threading
 import time
+import urllib.parse
+import urllib.request
 from pathlib import Path
 from typing import Callable
 
@@ -119,7 +122,7 @@ class FatigueEvaluator:
             registry=reg,
         )
 
-        # Permanent personal-best anchor & IQR gauges (all 17 loaded from SQLite)
+        # 90-day personal-best anchor gauges (all 17 loaded from SQLite)
         self.g_app_anchors: dict[str, Gauge] = {
             col: Gauge(
                 f"telemetry_anchor_{col}",
@@ -129,29 +132,16 @@ class FatigueEvaluator:
             )
             for col, *_ in APP_ANCHOR_SPECS
         }
-        self.g_app_iqrs: dict[str, Gauge] = {
-            col: Gauge(
-                f"telemetry_iqr_{col}",
-                f"Personal IQR (P75-P25) for {col} per app",
-                ["app"],
-                registry=reg,
-            )
-            for col, *_ in APP_ANCHOR_SPECS
-        }
         self.g_global_anchors: dict[str, Gauge] = {}
-        self.g_global_iqrs: dict[str, Gauge] = {}
         for col, metric_name, *_ in GLOBAL_ANCHOR_SPECS:
             g = Gauge(metric_name, f"Personal-best anchor for {col}", registry=reg)
             g.set(math.nan)
             self.g_global_anchors[col] = g
-            iqr_name = metric_name.replace("telemetry_anchor_", "telemetry_iqr_")
-            gi = Gauge(iqr_name, f"Personal IQR (P75-P25) for {col}", registry=reg)
-            gi.set(math.nan)
-            self.g_global_iqrs[col] = gi
         self._last_anchor_refresh_ts: float = 0.0
-        self._known_anchor_apps: set[str] = set()
+        self._last_anchor_sample_counts: dict[str, int] = {}
         self.anchor_refresh_interval_s: float = 86400.0
-        self.anchor_warmup_check_s: float = 900.0
+        self.anchor_mature_samples: int = 60
+        self.anchor_warmup_step: int = 5
 
         # Section 2: Opt-in webcam oculometrics, facial action & rPPG HR
         self.g_cam_valid = Gauge(
@@ -305,12 +295,12 @@ class FatigueEvaluator:
         g_cols = [s[0] for s in GLOBAL_ANCHOR_SPECS]
         all_cols = app_cols + g_cols
         rows = conn.execute(
-            f"SELECT app_hash, {', '.join(all_cols)} FROM app_anchors"
+            f"SELECT app_hash, sample_count, {', '.join(all_cols)} FROM app_anchors"
         ).fetchall()
         for row in rows:
             app_hash = row[0]
-            self._known_anchor_apps.add(app_hash)
-            values = dict(zip(all_cols, row[1:]))
+            self._last_anchor_sample_counts[app_hash] = int(row[1])
+            values = dict(zip(all_cols, row[2:]))
             if app_hash == "_global":
                 for col in g_cols:
                     if values[col] is not None:
@@ -320,32 +310,94 @@ class FatigueEvaluator:
                     if values[col] is not None:
                         self.g_app_anchors[col].labels(app=app_hash).set(values[col])
 
-        for app_hash, metric, iqr_val in conn.execute(
-            "SELECT app_hash, metric, iqr FROM app_iqrs"
-        ).fetchall():
-            if app_hash == "_global" and metric in self.g_global_iqrs:
-                self.g_global_iqrs[metric].set(iqr_val)
-            elif metric in self.g_app_iqrs:
-                self.g_app_iqrs[metric].labels(app=app_hash).set(iqr_val)
+    def _should_refresh_anchors(
+        self,
+        conn: sqlite3.Connection,
+        dominant_app_hash: str | None,
+        now: float,
+    ) -> bool:
+        """Refresh every +Y entries while < X samples; once per day once mature."""
+        if (now - self._last_anchor_refresh_ts) >= self.anchor_refresh_interval_s:
+            return True
+        targets = ["_global"] + ([dominant_app_hash] if dominant_app_hash else [])
+        for key in targets:
+            last_n = self._last_anchor_sample_counts.get(key, 0)
+            if last_n >= self.anchor_mature_samples:
+                continue
+            if key == "_global":
+                cur_n = conn.execute("SELECT COUNT(*) FROM fatigue_log").fetchone()[0]
+            else:
+                cur_n = conn.execute(
+                    "SELECT COUNT(*) FROM fatigue_log WHERE app_hash = ?",
+                    (key,),
+                ).fetchone()[0]
+            if (last_n == 0 and cur_n >= 1) or (cur_n - last_n) >= self.anchor_warmup_step:
+                return True
+        return False
+
+    def sync_weekly_clusters_from_prometheus(
+        self,
+        conn: sqlite3.Connection,
+        now: float | None = None,
+        prom_url: str = "http://127.0.0.1:9090",
+    ) -> dict[str, float | None]:
+        """Pull the 4 weekly cluster averages from Prometheus and archive in SQLite."""
+        t = now if now is not None else time.time()
+        clusters = ("mental_fatigue", "sleepiness", "acute_stress", "distraction")
+        vals: dict[str, float | None] = {}
+        for name in clusters:
+            metric = f"telemetry:cluster_weekly_avg_{name}"
+            url = f"{prom_url}/api/v1/query?{urllib.parse.urlencode({'query': metric})}"
+            try:
+                with urllib.request.urlopen(url, timeout=2.0) as resp:
+                    payload = json.loads(resp.read().decode("utf-8"))
+                results = payload.get("data", {}).get("result", [])
+                if results:
+                    v = float(results[0]["value"][1])
+                    vals[name] = round(v, 2) if math.isfinite(v) else None
+                else:
+                    vals[name] = None
+            except Exception:
+                vals[name] = None
+
+        if any(v is not None for v in vals.values()):
+            week_str = time.strftime("%G-W%V", time.localtime(t))
+            with conn:
+                conn.execute(
+                    "INSERT INTO weekly_cluster_history "
+                    "(week, updated_ts, mental_fatigue, sleepiness, acute_stress, distraction) "
+                    "VALUES (?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT(week) DO UPDATE SET "
+                    "updated_ts=excluded.updated_ts, "
+                    "mental_fatigue=COALESCE(excluded.mental_fatigue, weekly_cluster_history.mental_fatigue), "
+                    "sleepiness=COALESCE(excluded.sleepiness, weekly_cluster_history.sleepiness), "
+                    "acute_stress=COALESCE(excluded.acute_stress, weekly_cluster_history.acute_stress), "
+                    "distraction=COALESCE(excluded.distraction, weekly_cluster_history.distraction)",
+                    (
+                        week_str,
+                        t,
+                        vals["mental_fatigue"],
+                        vals["sleepiness"],
+                        vals["acute_stress"],
+                        vals["distraction"],
+                    ),
+                )
+        return vals
 
     def _run(self) -> None:
         if self._conn is not None:
             refresh_app_anchors(self._conn)
             self.export_stored_anchors(self._conn)
+            self.sync_weekly_clusters_from_prometheus(self._conn)
             self._last_anchor_refresh_ts = time.time()
         self.run_once()
         while not self._stop_event.wait(self.eval_interval_s):
             ev = self.run_once()
             now = time.time()
-            needs_warmup = (
-                "_global" not in self._known_anchor_apps
-                or (
-                    ev.dominant_app_hash is not None
-                    and ev.dominant_app_hash not in self._known_anchor_apps
-                )
-            )
-            interval = self.anchor_warmup_check_s if needs_warmup else self.anchor_refresh_interval_s
-            if self._conn is not None and (now - self._last_anchor_refresh_ts) >= interval:
+            if self._conn is not None and self._should_refresh_anchors(
+                self._conn, ev.dominant_app_hash, now
+            ):
                 refresh_app_anchors(self._conn, now=now)
                 self.export_stored_anchors(self._conn)
+                self.sync_weekly_clusters_from_prometheus(self._conn, now=now)
                 self._last_anchor_refresh_ts = now

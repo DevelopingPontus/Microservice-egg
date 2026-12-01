@@ -1,0 +1,74 @@
+{
+  "id": null,
+  "title": "EGG — Energy & Fatigue Horizons",
+  "uid": "egg-fatigue-horizons",
+  "schemaVersion": 39,
+  "version": 3,
+  "refresh": "1m",
+  "time": { "from": "now-7d", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Now vs. Last 24h Avg (Updated 60s · + = Worse, - = Better)",
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "timeFrom": "24h",
+      "interval": "1m",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1
+        }
+      },
+      "targets": [
+        { "expr": "telemetry:cluster_mental_fatigue - avg_over_time(telemetry:cluster_mental_fatigue[24h])", "legendFormat": "Mental Fatigue" },
+        { "expr": "telemetry:cluster_sleepiness - avg_over_time(telemetry:cluster_sleepiness[24h])", "legendFormat": "Sleepiness" },
+        { "expr": "telemetry:cluster_acute_stress - avg_over_time(telemetry:cluster_acute_stress[24h])", "legendFormat": "Acute Stress" },
+        { "expr": "telemetry:cluster_distraction - avg_over_time(telemetry:cluster_distraction[24h])", "legendFormat": "Distraction" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "This Week vs. Last Week (Daily · 7d Avg − Prior 7d Avg · + = Worse)",
+      "gridPos": { "x": 0, "y": 8, "w": 24, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "timeFrom": "7d",
+      "interval": "1d",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1
+        }
+      },
+      "targets": [
+        { "expr": "avg_over_time(telemetry:cluster_mental_fatigue[7d]) - avg_over_time(telemetry:cluster_mental_fatigue[7d] offset 7d)", "legendFormat": "Mental Fatigue" },
+        { "expr": "avg_over_time(telemetry:cluster_sleepiness[7d]) - avg_over_time(telemetry:cluster_sleepiness[7d] offset 7d)", "legendFormat": "Sleepiness" },
+        { "expr": "avg_over_time(telemetry:cluster_acute_stress[7d]) - avg_over_time(telemetry:cluster_acute_stress[7d] offset 7d)", "legendFormat": "Acute Stress" },
+        { "expr": "avg_over_time(telemetry:cluster_distraction[7d]) - avg_over_time(telemetry:cluster_distraction[7d] offset 7d)", "legendFormat": "Distraction" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "This Month vs. Last Month (Daily · 30d Avg − Prior 30d Avg · + = Worse)",
+      "gridPos": { "x": 0, "y": 16, "w": 24, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "timeFrom": "30d",
+      "interval": "1d",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1
+        }
+      },
+      "targets": [
+        { "expr": "avg_over_time(telemetry:cluster_mental_fatigue[30d]) - avg_over_time(telemetry:cluster_mental_fatigue[30d] offset 30d)", "legendFormat": "Mental Fatigue" },
+        { "expr": "avg_over_time(telemetry:cluster_sleepiness[30d]) - avg_over_time(telemetry:cluster_sleepiness[30d] offset 30d)", "legendFormat": "Sleepiness" },
+        { "expr": "avg_over_time(telemetry:cluster_acute_stress[30d]) - avg_over_time(telemetry:cluster_acute_stress[30d] offset 30d)", "legendFormat": "Acute Stress" },
+        { "expr": "avg_over_time(telemetry:cluster_distraction[30d]) - avg_over_time(telemetry:cluster_distraction[30d] offset 30d)", "legendFormat": "Distraction" }
+      ]
+    }
+  ]
+}

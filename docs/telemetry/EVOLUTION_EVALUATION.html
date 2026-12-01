@@ -141,17 +141,17 @@
 
       <article class="node final">
         <div class="node-top">
-          <span class="ver">v0.6 · Nov 30 (Beta)</span>
-          <h2>50-Keystroke Gate, 90-Day Anchors &amp; Tukey Outlier Trim</h2>
+          <span class="ver">v0.6 · Nov 30 – Dec 1 (Beta)</span>
+          <h2>Simple % Drift, 50-Key Gate &amp; 90-Day Anchors</h2>
         </div>
         <div class="cols">
           <div class="col win">
             <h4>Current Beta Solution</h4>
-            <p>Raised the minimum typing sample to 50 keystrokes per app and removed the 5-minute span bug so fast typing is never discarded. Moved anchors to a 90-day rolling window with Tukey outlier trimming (<code>1.5×IQR</code>) and a daily <code>anchor_history</code> snapshot table.</p>
+            <p>Simplified the whole math layer. Dropped IQR scaling, Tukey trimming, and <code>max_rel_se</code> in favor of plain medians and simple <code>%</code> drift from your 90-day personal-best anchor (<code>0%</code> = best, <code>+</code> = worse). Kept only sample-size gates in <code>metrics.py</code> (50 keys minimum), and made anchors refresh every 5 new entries while warming up, then once per day.</p>
           </div>
           <div class="col win">
             <h4>Result</h4>
-            <p>Adapts cleanly to your personal rhythm in each app, resists multi-week burnout while aging out old setups over 90 days, and lets you track how your baseline trends over time.</p>
+            <p>Easy to understand at a glance, adapts to each app, resists multi-week burnout while aging out old setups over 90 days, and tracks daily anchor history over time.</p>
           </div>
         </div>
         <figure style="margin: 1rem 0 0;">
@@ -168,27 +168,27 @@
 
               <!-- Right: Current 4 Personal States -->
               <rect x="322" y="16" width="422" height="122" rx="10" fill="#1e293b" stroke="#34d399" stroke-width="1.5" />
-              <text x="533" y="38" text-anchor="middle" fill="#34d399" font-size="12" font-weight="700">Beta · 4 Personal States (IQR Drift vs. Your Best)</text>
+              <text x="533" y="38" text-anchor="middle" fill="#34d399" font-size="12" font-weight="700">Beta · 4 Personal States (% Drift vs. Your Best)</text>
 
               <text x="342" y="64" fill="#e2e8f0" font-size="11">Mental Fatigue</text>
               <rect x="448" y="53" width="210" height="12" rx="6" fill="#0f172a" />
               <rect x="448" y="53" width="168" height="12" rx="6" fill="#f59e0b" />
-              <text x="668" y="63" fill="#f59e0b" font-size="11" font-weight="700">+1.6 IQR</text>
+              <text x="668" y="63" fill="#f59e0b" font-size="11" font-weight="700">+16%</text>
 
               <text x="342" y="86" fill="#e2e8f0" font-size="11">Sleepiness</text>
               <rect x="448" y="75" width="210" height="12" rx="6" fill="#0f172a" />
               <rect x="448" y="75" width="48" height="12" rx="6" fill="#38bdf8" />
-              <text x="668" y="85" fill="#94a3b8" font-size="11">+0.3 IQR</text>
+              <text x="668" y="85" fill="#94a3b8" font-size="11">+3%</text>
 
               <text x="342" y="108" fill="#e2e8f0" font-size="11">Acute Stress</text>
               <rect x="448" y="97" width="210" height="12" rx="6" fill="#0f172a" />
               <rect x="448" y="97" width="32" height="12" rx="6" fill="#34d399" />
-              <text x="668" y="107" fill="#94a3b8" font-size="11">+0.1 IQR</text>
+              <text x="668" y="107" fill="#94a3b8" font-size="11">+1%</text>
 
               <text x="342" y="128" fill="#e2e8f0" font-size="11">Distraction</text>
               <rect x="448" y="117" width="210" height="12" rx="6" fill="#0f172a" />
               <rect x="448" y="117" width="76" height="12" rx="6" fill="#a78bfa" />
-              <text x="668" y="127" fill="#94a3b8" font-size="11">+0.6 IQR</text>
+              <text x="668" y="127" fill="#94a3b8" font-size="11">+6%</text>
             </svg>
           </div>
           <figcaption style="margin-top: 0.45rem; font-size: 0.84rem; color: var(--pico-muted-color); text-align: center;">

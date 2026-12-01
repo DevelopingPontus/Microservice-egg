@@ -173,7 +173,7 @@ def revert_settings() -> None:
     """Transparently revert auto-start, reset anchors, wipe data, or open OS permission revocation."""
     print("\n=== Revert / Reset Settings ===")
     print("  1) Disable & remove Auto-Start on Login")
-    print("  2) Reset Personal-Best Anchors, IQRs & History (keeps raw data & fatigue_log)")
+    print("  2) Reset Personal-Best Anchors & History (keeps raw data & fatigue_log)")
     print("  3) Wipe ALL Local Telemetry Data (deletes telemetry.db for a fresh start)")
     print("  4) Open macOS Privacy Settings to revoke permissions")
     print("  5) Back\n")
@@ -203,19 +203,19 @@ def revert_settings() -> None:
         if not db_file.exists():
             print("No database found yet.")
             return
-        ans = input("Reset app_anchors, app_iqrs & anchor_history? [y/N]: ").strip()
+        ans = input("Reset app_anchors & anchor_history? [y/N]: ").strip()
         if ans.lower() == "y":
             import sqlite3
 
             conn = sqlite3.connect(str(db_file))
             with conn:
-                for table in ("app_anchors", "app_iqrs", "anchor_history"):
+                for table in ("app_anchors", "anchor_history"):
                     try:
                         conn.execute(f"DELETE FROM {table}")
                     except sqlite3.OperationalError:
                         pass
             conn.close()
-            print("Anchors, IQRs & history cleared; they will rebuild from fatigue_log on next start.")
+            print("Anchors & history cleared; they will rebuild from fatigue_log on next start.")
     elif sub == "3":
         data_dir = ROOT / "data"
         db_files = list(data_dir.glob("telemetry.db*")) if data_dir.exists() else []

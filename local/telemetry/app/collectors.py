@@ -11,7 +11,13 @@ from typing import Any, Callable
 
 from app.db import BatchWriter
 
+# Per-event validity gates (bad events are rejected before reaching SQLite)
+KEY_HOLD_MIN_MS = 10.0
+KEY_HOLD_MAX_MS = 1000.0
 MAX_FLIGHT_MS = 2000.0
+MOUSE_MAX_DT_MS = 1000.0
+CLICK_LATENCY_MAX_MS = 5000.0
+MIN_FOCUS_SEGMENT_S = 3.0
 
 
 class ActivityTracker:
@@ -96,10 +102,12 @@ class KeystrokeCollector:
             return
 
         hold_ms = max(0.0, (t_perf - down_ts) * 1000.0)
+        if not (KEY_HOLD_MIN_MS <= hold_ms <= KEY_HOLD_MAX_MS):
+            return
         flight_ms: float | None = None
         if self._last_key_up is not None:
             gap_ms = (t_perf - self._last_key_up) * 1000.0
-            if 0.0 <= gap_ms <= self.max_flight_ms:
+            if 0.0 < gap_ms <= self.max_flight_ms:
                 flight_ms = gap_ms
 
         self._last_key_up = t_perf
@@ -165,6 +173,8 @@ class MouseCollector:
         dist_px = math.hypot(dx, dy)
         self._last_pos = (x, y)
         self._last_move_perf = t_perf
+        if dist_px <= 0.0 or dt_ms > MOUSE_MAX_DT_MS:
+            return
         self.writer.enqueue("raw_mouse", (t_wall, dist_px, dt_ms, 0, self.activity.get_app_hash()))
 
     def handle_click(
@@ -187,7 +197,8 @@ class MouseCollector:
         dt_ms = 0.0
         if self._last_pos is not None and self._last_move_perf is not None:
             dist_px = math.hypot(x - self._last_pos[0], y - self._last_pos[1])
-            dt_ms = max(0.0, (t_perf - self._last_move_perf) * 1000.0)
+            raw_dt = max(0.0, (t_perf - self._last_move_perf) * 1000.0)
+            dt_ms = raw_dt if raw_dt <= CLICK_LATENCY_MAX_MS else 0.0
         self._last_pos = (x, y)
         self._last_move_perf = t_perf
         self.writer.enqueue("raw_mouse", (t_wall, dist_px, dt_ms, 1, self.activity.get_app_hash()))
@@ -305,10 +316,11 @@ class WindowFocusCollector:
             return
 
         if app_hash != self._current_app_hash or is_idle != self._current_is_idle:
-            self.writer.enqueue(
-                "raw_windows",
-                (self._segment_start, t, self._current_app_hash, int(bool(self._current_is_idle))),
-            )
+            if self._current_is_idle or (t - self._segment_start) >= MIN_FOCUS_SEGMENT_S:
+                self.writer.enqueue(
+                    "raw_windows",
+                    (self._segment_start, t, self._current_app_hash, int(bool(self._current_is_idle))),
+                )
             self._current_app_hash = app_hash
             self._current_is_idle = is_idle
             self._segment_start = t

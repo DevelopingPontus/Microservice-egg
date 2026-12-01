@@ -98,17 +98,17 @@
 
       <article class="node final">
         <div class="node-top">
-          <span class="ver">v0.5 · Nov 30 (Beta)</span>
-          <h2>Live macOS WindowServer Tracking</h2>
+          <span class="ver">v0.5 · Nov 30 – Dec 1 (Beta)</span>
+          <h2>Live macOS WindowServer Tracking &amp; Collector-Side Filtering</h2>
         </div>
         <div class="cols">
           <div class="col">
             <h4>What Was Built</h4>
-            <p>Switched macOS active-window detection to query WindowServer directly via <code>Quartz.CGWindowListCopyWindowInfo</code> (with <code>NSWorkspace</code> as fallback), so app switches are captured live from a background CLI thread.</p>
+            <p>Switched macOS active-window detection to query WindowServer directly via <code>Quartz.CGWindowListCopyWindowInfo</code> so app switches are captured live from a background CLI thread. Moved all single-event validity checks into the collectors (dropping impossible key holds, stale mouse moves, and <code>&lt; 3s</code> Cmd+Tab pass-throughs before they ever hit SQLite).</p>
           </div>
           <div class="col win">
             <h4>Why This Meets the Goal</h4>
-            <p>Runs quietly in the background all day on any major desktop OS, genuinely separates habits per app without storing app names or typed text, and automatically purges old data after 14 days.</p>
+            <p>Runs quietly in the background all day on any major desktop OS, separates habits per app without storing app names or typed text, keeps bad events out of the database, and auto-deletes raw data after 14 days.</p>
           </div>
         </div>
         <figure style="margin: 1rem 0 0;">

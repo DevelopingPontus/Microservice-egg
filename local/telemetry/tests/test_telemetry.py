@@ -274,18 +274,18 @@ def test_phase6_withholds_metrics_without_good_data(tmp_path) -> None:
     conn = init_db(db_path)
     now = 2_000_000.0
 
-    # Seed sparse / noisy data below peer-reviewed gates:
-    # - Only 5 keystrokes (needs >= 30) and a stuck-key 5000ms hold outlier
+    # Seed sparse data below sample-size gates:
+    # - Only 5 keystrokes (needs >= 50)
     # - Only 3 mouse moves (needs >= 20)
-    # - Only sub-second window flicker (needs >= 3 segments of >= 1s)
+    # - Only 2 window focus segments (needs >= 3)
     with conn:
         for i in range(5):
-            conn.execute("INSERT INTO raw_keystrokes VALUES (?, 5000.0, 120.0, 0, 'app')", (now - 60 + i,))
+            conn.execute("INSERT INTO raw_keystrokes VALUES (?, 80.0, 120.0, 0, 'app')", (now - 60 + i,))
         for i in range(3):
             conn.execute("INSERT INTO raw_mouse VALUES (?, 10.0, 50.0, 0, 'app')", (now - 60 + i,))
-        for i in range(5):
-            t0 = now - 60 + i
-            conn.execute("INSERT INTO raw_windows VALUES (?, ?, 'app', 0)", (t0, t0 + 0.2))
+        for i in range(2):
+            t0 = now - 60 + i * 10
+            conn.execute("INSERT INTO raw_windows VALUES (?, ?, 'app', 0)", (t0, t0 + 5.0))
 
     ev = evaluate_once(conn, now=now)
     assert ev.key_hold_ms is None
@@ -464,3 +464,83 @@ def test_get_active_app_name_darwin_quartz(monkeypatch) -> None:
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setitem(sys.modules, "Quartz", fake_quartz)
     assert get_active_app_name() == "Visual Studio Code"
+
+
+def test_collector_event_validity_gates(tmp_path) -> None:
+    import types
+
+    db_path = tmp_path / "gates.db"
+    writer = BatchWriter(db_path, flush_interval_s=60.0)
+    writer.start()
+    activity = ActivityTracker()
+    ks = KeystrokeCollector(writer, activity)
+    ms = MouseCollector(writer, activity)
+    wf = WindowFocusCollector(writer, activity, app_provider=lambda: "AppA")
+
+    # Reject < 10ms and > 1000ms holds
+    key_a = types.SimpleNamespace(name="a")
+    key_b = types.SimpleNamespace(name="b")
+    ks.handle_press(key_a, perf_now=1.000, wall_now=100.0)
+    ks.handle_release(key_a, perf_now=1.002, wall_now=100.0)
+    ks.handle_press(key_b, perf_now=2.000, wall_now=101.0)
+    ks.handle_release(key_b, perf_now=4.500, wall_now=103.5)
+
+    # Reject zero-distance and > 1000ms mouse moves
+    ms.handle_move(10, 10, perf_now=1.0, wall_now=100.0)
+    ms.handle_move(10, 10, perf_now=1.1, wall_now=100.1)
+    ms.handle_move(50, 50, perf_now=3.0, wall_now=102.0)
+
+    # Reject < 3.0s window pass-through, then flush_current on shutdown
+    wf.poll_once(now=100.0)
+    wf.app_provider = lambda: "AppB"
+    wf.poll_once(now=101.5)
+    wf.flush_current(now=105.0)
+
+    # Stale click latency (> 5000ms) still records click with dt_ms=0.0
+    ms.handle_click(50, 50, None, True, perf_now=12.0, wall_now=111.0)
+
+    writer.flush()
+    writer.stop()
+
+    conn = init_db(db_path)
+    assert conn.execute("SELECT COUNT(*) FROM raw_keystrokes").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM raw_mouse WHERE is_click = 0").fetchone()[0] == 0
+    assert conn.execute("SELECT dt_ms FROM raw_mouse WHERE is_click = 1").fetchone()[0] == 0.0
+    assert conn.execute("SELECT COUNT(*) FROM raw_windows").fetchone()[0] == 1
+    conn.close()
+
+
+def test_webcam_geometry_helpers() -> None:
+    from app.webcam import head_yaw_proxy, lid_tightening_ratio, mouth_aspect_ratio
+
+    pts = [(0.5, 0.5)] * 468
+    pts[33], pts[263], pts[1] = (0.3, 0.4), (0.7, 0.4), (0.5, 0.5)
+    pts[10], pts[152] = (0.5, 0.2), (0.5, 0.8)
+    pts[105], pts[159] = (0.35, 0.35), (0.35, 0.41)
+    pts[334], pts[386] = (0.65, 0.35), (0.65, 0.41)
+    assert head_yaw_proxy(pts) == 0.0
+    assert lid_tightening_ratio(pts) > 0.0
+    assert mouth_aspect_ratio([(0, 0), (1, 1), (2, 1), (3, 0), (2, -1), (1, -1)]) > 0.0
+
+
+def test_sync_weekly_clusters_from_prometheus(tmp_path, monkeypatch) -> None:
+    import io
+    import json
+    import urllib.request
+
+    db_path = tmp_path / "weekly.db"
+    conn = init_db(db_path)
+
+    def fake_urlopen(url: str, timeout: float = 2.0):
+        payload = {"status": "success", "data": {"result": [{"value": [1700000000, "12.34"]}]}}
+        return io.BytesIO(json.dumps(payload).encode("utf-8"))
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    ev = FatigueEvaluator(db_path, registry=CollectorRegistry())
+    vals = ev.sync_weekly_clusters_from_prometheus(conn, now=1796130000.0)
+    assert vals["mental_fatigue"] == 12.34
+    row = conn.execute(
+        "SELECT mental_fatigue, sleepiness, acute_stress, distraction FROM weekly_cluster_history"
+    ).fetchone()
+    assert row == (12.34, 12.34, 12.34, 12.34)
+    conn.close()

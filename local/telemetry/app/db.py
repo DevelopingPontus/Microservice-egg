@@ -99,13 +99,6 @@ CREATE TABLE IF NOT EXISTS app_anchors (
     webcam_rppg_hr_bpm REAL
 );
 
-CREATE TABLE IF NOT EXISTS app_iqrs (
-    app_hash TEXT NOT NULL,
-    metric TEXT NOT NULL,
-    iqr REAL NOT NULL,
-    PRIMARY KEY (app_hash, metric)
-);
-
 CREATE TABLE IF NOT EXISTS anchor_history (
     day TEXT NOT NULL,
     app_hash TEXT NOT NULL,
@@ -129,6 +122,15 @@ CREATE TABLE IF NOT EXISTS anchor_history (
     webcam_head_pitch_variance REAL,
     webcam_rppg_hr_bpm REAL,
     PRIMARY KEY (day, app_hash)
+);
+
+CREATE TABLE IF NOT EXISTS weekly_cluster_history (
+    week TEXT PRIMARY KEY,
+    updated_ts REAL NOT NULL,
+    mental_fatigue REAL,
+    sleepiness REAL,
+    acute_stress REAL,
+    distraction REAL
 );
 """
 
