@@ -50,7 +50,7 @@
         </div>
         <h2>Interaction Data Collector</h2>
         <p class="delivers">
-          <strong>What it delivers:</strong> Records how you type, use the mouse and swap between applications. Defines what good data for measurments is and discards the rest.
+          <strong>What it delivers:</strong> Records how you type, use the mouse and swap between applications. Defines what good data for measurements is and discards the rest.
         </p>
         <div class="card-footer">
           <span class="iters">5 iterations</span>
@@ -95,7 +95,7 @@
         </div>
         <h2>Live Dashboards &amp; System Health Monitoring</h2>
         <p class="delivers">
-          <strong>What it delivers:</strong> Read-only local dashboards that shows your personal fatigue state and tracking app health.
+          <strong>What it delivers:</strong> Read-only local dashboards that show your personal fatigue state and tracking app health.
         </p>
         <a href="grafana-dashboard.png" target="_blank" rel="noopener" style="display: block; margin-bottom: 0.9rem;">
           <img src="grafana-dashboard.png" alt="Live Local Fatigue Telemetry Grafana Dashboard" style="width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block;" />
@@ -113,7 +113,7 @@
         </div>
         <h2>Easy Cross-Platform Setup &amp; Privacy Controls</h2>
         <p class="delivers">
-          <strong>What it delivers:</strong> A guided menu for macOS, Windows, and Linux that starts everything with one command. Explains in why each device permission is needed, sets up optional auto-start on login, and includes a reset option to remove everything cleanly.
+          <strong>What it delivers:</strong> A guided menu for macOS, Windows, and Linux that starts everything with one command. Explains why each device permission is needed, sets up optional auto-start on login, and includes a reset option to remove everything cleanly.
         </p>
         <a href="cli-menu.png" target="_blank" rel="noopener" style="display: block; margin-bottom: 0.9rem;">
           <img src="cli-menu.png" alt="Local Fatigue Telemetry Interactive CLI Menu" style="width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block;" />
@@ -141,7 +141,8 @@ flowchart LR
     PERM[("SQLite Permanent&lt;br/&gt;fatigue_log &amp; app_anchors")]
     PROM["Prometheus :9090&lt;br/&gt;Drift, Patterns &amp; Alerts"]
     GF1["Grafana&lt;br/&gt;Fatigue Dashboard"]
-    GF2["Grafana&lt;br/&gt;DevOps Health"]
+    GF2["Grafana&lt;br/&gt;Horizons (24h/7d/30d)"]
+    GF3["Grafana&lt;br/&gt;DevOps Health"]
 
     KS --&gt; BW
     MS --&gt; BW
@@ -155,6 +156,7 @@ flowchart LR
     EV --&gt;|"scrape :9105"| PROM
     PROM --&gt; GF1
     PROM --&gt; GF2
+    PROM --&gt; GF3
         </div>
       </div>
     </section>
