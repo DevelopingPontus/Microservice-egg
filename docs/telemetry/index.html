@@ -33,7 +33,7 @@
         </div>
       </div>
       <p class="subtitle" style="margin-top: 0.9rem;">
-        A 100% private desktop app that notices when you are getting tired, sleepy, distracted or stressed. Using background readings of only how you type, use the mouse, and optional brief camera checks. It never saves what you type or sends data to the cloud. Below are the five goals this project delivers, and the process to get each one right.
+        A 100% private desktop app that notices when you are getting tired, sleepy, distracted or stressed. Below are the five goals this project delivers, and the process to get each one right.
       </p>
       <div class="meta-row">
         <span class="pill">5 Active Goals · Beta</span>
@@ -48,9 +48,9 @@
           <span class="num">Goal 1 · Beta</span>
           <span class="dates">Nov 19 – Dec 1</span>
         </div>
-        <h2>Local Data Collector</h2>
+        <h2>Interaction Data Collector</h2>
         <p class="delivers">
-          <strong>What it delivers:</strong> Quietly records typing rhythm, mouse steadiness, and app switching in the background on macOS, Windows, and Linux—storing only timing numbers in a locked local file that auto-deletes after 14 days, with zero typed letters or screen positions ever saved.
+          <strong>What it delivers:</strong> Records how you type, use the mouse and swap between applications. Defines what good data for measurments is and discards the rest.
         </p>
         <div class="card-footer">
           <span class="iters">5 iterations</span>
@@ -63,9 +63,9 @@
           <span class="num">Goal 2 · Beta</span>
           <span class="dates">Nov 19 – Dec 1</span>
         </div>
-        <h2>Accurate, Personalized Fatigue Evaluation</h2>
+        <h2>Personalized Fatigue Evaluation</h2>
         <p class="delivers">
-          <strong>What it delivers:</strong> Tells the difference between tiredness, sleepiness, stress, and distraction by comparing your current values to your best. Separates behavior readings by application to compensate for different types of work. Staying quiet during your first 7 days so it mitigates false alarms.
+          <strong>What it delivers:</strong> Compares each metric to your rested values or fixed safety limits, depending on the metric.
         </p>
         <div class="card-footer">
           <span class="iters">6 iterations</span>
@@ -80,7 +80,7 @@
         </div>
         <h2>On-Demand Camera Tracking</h2>
         <p class="delivers">
-          <strong>What it delivers:</strong> Measures eye closure, blink rate, yawning, and subtle pulse. But only during brief 60-second check-ins when typing/mouse signals look tired or while silently reading. Keeping the camera off the rest of the time and pausing automatically if a second person walks into proximity of camera readings.
+          <strong>What it delivers:</strong> Measures eye closure, blink rate, yawning, and subtle pulse. But only during brief 60-second check-ins. Keeping the camera off the rest of the time and pausing automatically if a second person walks into proximity of camera readings.
         </p>
         <div class="card-footer">
           <span class="iters">5 iterations</span>
@@ -95,7 +95,7 @@
         </div>
         <h2>Live Dashboards &amp; System Health Monitoring</h2>
         <p class="delivers">
-          <strong>What it delivers:</strong> Two clean, read-only local dashboards that survive restarts for 35 days. One showing your personal fatigue state clusters, active alerts, and contributing signals, and a separate one tracking app speed, backlog, and errors so technical charts never clutter your personal view.
+          <strong>What it delivers:</strong> Read-only local dashboards that shows your personal fatigue state and tracking app health.
         </p>
         <a href="grafana-dashboard.png" target="_blank" rel="noopener" style="display: block; margin-bottom: 0.9rem;">
           <img src="grafana-dashboard.png" alt="Live Local Fatigue Telemetry Grafana Dashboard" style="width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block;" />
@@ -113,7 +113,7 @@
         </div>
         <h2>Easy Cross-Platform Setup &amp; Privacy Controls</h2>
         <p class="delivers">
-          <strong>What it delivers:</strong> A guided menu for macOS, Windows, and Linux that starts everything with one command (using locked <code>uv</code> environments with automatic <code>venv</code> fallback), explains in plain English why each permission is needed, sets up optional auto-start on login, and includes a 1-click Reset option to remove everything cleanly.
+          <strong>What it delivers:</strong> A guided menu for macOS, Windows, and Linux that starts everything with one command. Explains in why each device permission is needed, sets up optional auto-start on login, and includes a reset option to remove everything cleanly.
         </p>
         <a href="cli-menu.png" target="_blank" rel="noopener" style="display: block; margin-bottom: 0.9rem;">
           <img src="cli-menu.png" alt="Local Fatigue Telemetry Interactive CLI Menu" style="width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block;" />

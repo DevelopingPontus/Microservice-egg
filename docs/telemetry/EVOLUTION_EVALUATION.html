@@ -15,7 +15,7 @@
     <header>
       <h1>Evolution: How Fatigue Is Measured</h1>
       <p class="goal">
-        <strong>Goal:</strong> Tell when a user is genuinely tired, sleepy, or stressed using only normal laptop activity. Without needing manual check-ins, hiding slow multi-week burnout and firing false alarms in week one before learning the normal valuse of the user.
+        <strong>Goal:</strong> Tracking when a user is genuinely tired, sleepy, or stressed. Without hiding slow multi-week burnout and learning the normal valuse of the user.
       </p>
     </header>
 
@@ -94,7 +94,7 @@
           </div>
           <div class="col flaw">
             <h4>What Went Wrong</h4>
-            <p>Recalculating 30 days of history every minute used too much CPU, mixing coding with email blurred the baseline, and a fixed "25% slower" rule didn't fit everyone's natural rhythm.</p>
+            <p>Recalculating 30 days of history every minute used too much CPU, mixing coding with email blurred the baseline.</p>
           </div>
         </div>
       </article>
@@ -113,7 +113,7 @@
           </div>
           <div class="col flaw">
             <h4>What Went Wrong</h4>
-            <p>Still used fixed percentage cutoffs (like "25% slower"), which are too strict for variable typists and too loose for very steady typists.</p>
+            <p>Used fixed percentage cutoffs (like "25% worse"), which are too strict for variable typists and too loose for very steady typists.</p>
           </div>
         </div>
       </article>
@@ -128,35 +128,35 @@
         <div class="cols">
           <div class="col">
             <h4>What Was Built</h4>
-            <p>Measures how far you've drifted relative to your own normal day-to-day spread, groups matching signals into 4 clear states (Mental Fatigue, Sleepiness, Acute Stress, Distraction), filters out noisy or dim camera frames, and keeps alerts quiet for the first 7 days while learning your habits.</p>
+            <p>Measures how far you've drifted relative to your own normal day-to-day spread. Groups matching metrics into 4 clear states (Mental Fatigue, Sleepiness, Acute Stress, Distraction). Filters out noisy or dim camera frames. Keeps fatigue alerts quiet for the first 7 days while learning your habits.</p>
           </div>
           <div class="col flaw">
             <h4>What Went Wrong</h4>
-            <p>A 19-metric audit of 8 days of live data caught a subtle bug: combining a 5-minute span check with <code>LIMIT 150</code> accidentally threw away fast typing bursts. Also, all-time anchors never aged out old hardware or pre-fix data.</p>
+            <p>A full review of 8 days of live data caught a subtle bug: combining a 5-minute span check with a 150-key cap accidentally threw away fast typing bursts. Also, all-time personal-best baselines never aged out old keyboards or pre-fix data.</p>
           </div>
         </div>
       </article>
 
-      <div class="arrow">↓ Fixed fast-typing gate &amp; added 90-day rolling anchors with daily trend history</div>
+      <div class="arrow">↓ Fixed fast-typing gate &amp; simplified to 90-day personal-best % drift</div>
 
       <article class="node final">
         <div class="node-top">
           <span class="ver">v0.6 · Nov 30 – Dec 1 (Beta)</span>
-          <h2>Simple % Drift, 50-Key Gate &amp; 90-Day Anchors</h2>
+          <h2>Simple % Drift, 50-Key Gate &amp; 90-Day Baselines</h2>
         </div>
         <div class="cols">
           <div class="col win">
             <h4>Current Beta Solution</h4>
-            <p>Simplified the whole math layer. Dropped IQR scaling, Tukey trimming, and <code>max_rel_se</code> in favor of plain medians and simple <code>%</code> drift from your 90-day personal-best anchor (<code>0%</code> = best, <code>+</code> = worse). Kept only sample-size gates in <code>metrics.py</code> (50 keys minimum), and made anchors refresh every 5 new entries while warming up, then once per day.</p>
+            <p>Simplified the whole math layer. Dropped complex statistical scaling and extra spread filters in favor of plain middle values (medians) and simple <code>%</code> drift from your 90-day personal best (<code>0%</code> = best, <code>+</code> = worse). Kept only the gates that defines what good data is. Baselines refresh frequently while learning the users patterns, then once per day.</p>
           </div>
           <div class="col win">
             <h4>Result</h4>
-            <p>Easy to understand at a glance, adapts to each app, resists multi-week burnout while aging out old setups over 90 days, and tracks daily anchor history over time.</p>
+            <p>Easy to understand at a glance and adapts to each app. Resists multi-week burnout while aging out old baselines over 90 days. Tracks baseline history over time to analyze pattern at a larger time scale.</p>
           </div>
         </div>
         <figure style="margin: 1rem 0 0;">
           <div class="diagram-box">
-            <svg viewBox="0 0 760 155" width="100%" style="display: block; height: auto;" role="img" aria-label="Single 0-100 score vs 4 personal IQR drift states">
+            <svg viewBox="0 0 760 155" width="100%" style="display: block; height: auto;" role="img" aria-label="Single 0-100 score vs 4 personal % drift states">
               <!-- Left: v0.1 Single Score -->
               <rect x="16" y="16" width="230" height="122" rx="10" fill="#1e293b" stroke="#f87171" stroke-width="1.5" />
               <text x="131" y="40" text-anchor="middle" fill="#f87171" font-size="12" font-weight="700">v0.1 · Single Score</text>

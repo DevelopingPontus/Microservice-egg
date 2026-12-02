@@ -15,7 +15,7 @@
     <header>
       <h1>Evolution: Privacy-First Camera Tracking</h1>
       <p class="goal">
-        <strong>Goal:</strong> Detect physical signs of sleepiness (heavy eyelids, slow blinks, yawning, and subtle pulse changes) with zero video ever saved, without leaving the webcam light on all day, and without recording anyone else in the room.
+        <strong>Goal:</strong> Detect physical signs of sleepiness (heavy eyelids, slow blinks, yawning, and subtle pulse changes) with zero video ever saved. Without leaving the webcam on all day and without recording anyone else in the room.
       </p>
     </header>
 
@@ -47,11 +47,11 @@
         <div class="cols">
           <div class="col">
             <h4>What Was Built</h4>
-            <p>Fixed two measurement flaws found during review: eye-closure percentage was previously estimated from 1-second snapshots (which missed quick droops), and blink rate was divided by 15 minutes even if the camera only saw your face for 2 minutes. Updated both to measure across all 20 frames per second and only the minutes your face was actually visible.</p>
+            <p>Fixed two measurement flaws found during review: eye-closure percentage was previously estimated from 1-second snapshots which missed quick droops. Blink rate was divided by 15 minutes even if the camera only saw your face for 2 minutes. Updated both to measurements across all 20 frames per second and only the minutes your face was actually visible.</p>
           </div>
           <div class="col flaw">
             <h4>What Went Wrong</h4>
-            <p>Keeping the webcam light on all day felt intrusive and drained laptop battery, and dim rooms or looking away at a second monitor still produced noisy readings.</p>
+            <p>Keeping the webcam on all day felt intrusive and drained laptop battery. Dim rooms or looking away at a second monitor still produced noisy readings.</p>
           </div>
         </div>
       </article>
@@ -66,11 +66,11 @@
         <div class="cols">
           <div class="col">
             <h4>What Was Built</h4>
-            <p>Changed the camera to stay completely off by default. It now wakes up for a brief 60-second check (with a 10-minute cooldown) only when typing/mouse patterns already look tired, or when you have been silently reading without touching the keyboard. Also added filters to ignore dim lighting or when your head is turned away.</p>
+            <p>Changed the camera to stay completely off by default. It now wakes up for a brief 60-second check when needed. Also added filters to ignore dim lighting or when your head is turned away.</p>
           </div>
           <div class="col flaw">
             <h4>What Went Wrong</h4>
-            <p>Flickering room lights could still fool the camera-based pulse reading, and if a coworker or family member walked behind the desk, their face could enter the frame.</p>
+            <p>Flickering room lights could still fool the camera-based pulse reading. If a coworker or family member walked behind the desk, their face could enter the frame.</p>
           </div>
         </div>
       </article>
@@ -85,30 +85,30 @@
         <div class="cols">
           <div class="col">
             <h4>What Was Built</h4>
-            <p>Added a signal-clarity check that rejects pulse readings when room lighting flickers, limited tracking to roughly 1.5 meters (desk range), and added a bystander privacy guard that immediately skips any frame where two or more faces are within range.</p>
+            <p>Added a signal-clarity check that rejects pulse readings when room lighting flickers. Limited tracking to roughly 1.5 meters, and added a bystander privacy guard that immediately skips any frame where two or more faces are within range.</p>
           </div>
           <div class="col flaw">
             <h4>What Went Wrong</h4>
-            <p>Live 8-day data showed blinks almost never registered (only 1 closed frame out of 7,665) because MediaPipe's normalized coordinates stretched vertical eye height by 16:9, making open EAR read ~0.52 instead of ~0.30. Heart rate also piled up at the 45 BPM floor due to slow screen-brightness drift.</p>
+            <p>Live 8-day data showed blinks almost never registered (only 1 closed-eye frame out of 7,665) because the face-tracking library stretched vertical eye height on widescreen (16:9) cameras, making open eyes read much taller than they really were. Pulse readings also piled up at the 45 beats-per-minute floor.</p>
           </div>
         </div>
       </article>
 
-      <div class="arrow">↓ Fixed 16:9 landmark aspect ratio &amp; raised rPPG floor to 52 BPM</div>
+      <div class="arrow">↓ Fixed widescreen eye proportions &amp; raised pulse floor to 52 BPM</div>
 
       <article class="node final">
         <div class="node-top">
           <span class="ver">v0.5 · Nov 30 (Beta)</span>
-          <h2>Aspect-Ratio-Accurate Blinks &amp; Cleaner Pulse Band</h2>
+          <h2>Widescreen-Accurate Blinks &amp; Cleaner Pulse Band</h2>
         </div>
         <div class="cols">
           <div class="col">
             <h4>What Was Built</h4>
-            <p>Scaled MediaPipe landmarks to pixel aspect ratio before computing EAR, MAR, and lid tightening so blinks and PERCLOS trigger accurately on widescreen webcams. Raised the rPPG lower cutoff from 45 to 52 BPM to reject slow brightness drift.</p>
+            <p>Scaled eye and mouth measurements to match real camera proportions so blinks and eyelid closure register accurately on widescreen webcams. Raised the minimum pulse cutoff from 45 to 52 beats per minute.</p>
           </div>
           <div class="col win">
             <h4>Why This Meets the Goal</h4>
-            <p>The camera stays off most of the day, zero images or video are ever written to disk, blinks and drowsiness register accurately on any webcam aspect ratio, and anyone walking by is never measured.</p>
+            <p>The camera stays off most of the day. Zero images or video are ever written to disk. Blinks and drowsiness register accurately on any webcam aspect ratio, and anyone walking by is never measured.</p>
           </div>
         </div>
         <figure style="margin: 1.25rem 0 0;">

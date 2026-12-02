@@ -46,23 +46,14 @@ flowchart TD
     metrics["metrics.py<br/>class FatigueEvaluation<br/>evaluate_once()"]
     observability["observability.py<br/>class DaemonObservability"]
     webcam["webcam.py<br/>eye_aspect_ratio()<br/>mouth_aspect_ratio()<br/>head_pitch_proxy()<br/>lid_tightening_ratio()<br/>head_yaw_proxy()<br/>estimate_rppg_hr_bpm()<br/>class WebcamOculometricsCollector"]
-    collectors --> db
-    daemon --> collectors
-    daemon --> db
-    daemon --> evaluator
-    daemon --> observability
-    daemon --> webcam
-    evaluator --> anchors
-    evaluator --> db
-    evaluator --> metrics
-    webcam --> db
 ```
 
 ## 3. SQLite Database Schema (Auto-Extracted from `SCHEMA_SQL`)
 
 ```mermaid
 erDiagram
-    app_anchors {
+    anchor_history {
+        TEXT day PK
         TEXT app_hash PK
         REAL updated_ts
         INTEGER sample_count
@@ -84,10 +75,27 @@ erDiagram
         REAL webcam_head_pitch_variance
         REAL webcam_rppg_hr_bpm
     }
-    app_iqrs {
+    app_anchors {
         TEXT app_hash PK
-        TEXT metric PK
-        REAL iqr
+        REAL updated_ts
+        INTEGER sample_count
+        REAL key_flight_ms
+        REAL key_hold_ms
+        REAL backspace_rate
+        REAL key_pause_rate
+        REAL mouse_velocity_px_per_sec
+        REAL mouse_acceleration_px_per_sec2
+        REAL mouse_clicks_per_min
+        REAL mouse_click_latency_ms
+        REAL window_focus_duration_s
+        REAL window_switches_per_min
+        REAL webcam_ear_variance
+        REAL webcam_blink_duration_ms
+        REAL webcam_blink_rate_per_min
+        REAL webcam_mar
+        REAL webcam_lid_tightening
+        REAL webcam_head_pitch_variance
+        REAL webcam_rppg_hr_bpm
     }
     fatigue_log {
         REAL ts
@@ -144,6 +152,14 @@ erDiagram
         TEXT app_hash
         INTEGER is_idle
     }
+    weekly_cluster_history {
+        TEXT week PK
+        REAL updated_ts
+        REAL mental_fatigue
+        REAL sleepiness
+        REAL acute_stress
+        REAL distraction
+    }
     raw_keystrokes }o--|| app_anchors : "app_hash"
     raw_mouse }o--|| app_anchors : "app_hash"
     raw_windows }o--|| app_anchors : "app_hash"
@@ -158,23 +174,6 @@ erDiagram
     PROM_BEHAVIORAL_METRICS {
         gauge telemetry_backspace_rate
         gauge telemetry_baseline_days_collected
-        gauge telemetry_iqr_backspace_rate
-        gauge telemetry_iqr_key_flight_ms
-        gauge telemetry_iqr_key_hold_ms
-        gauge telemetry_iqr_key_pause_rate
-        gauge telemetry_iqr_mouse_acceleration_px_per_sec2
-        gauge telemetry_iqr_mouse_click_latency_ms
-        gauge telemetry_iqr_mouse_clicks_per_min
-        gauge telemetry_iqr_mouse_velocity_px_per_sec
-        gauge telemetry_iqr_webcam_blink_duration_ms
-        gauge telemetry_iqr_webcam_blink_rate_per_min
-        gauge telemetry_iqr_webcam_ear_variance
-        gauge telemetry_iqr_webcam_head_pitch_variance
-        gauge telemetry_iqr_webcam_lid_tightening
-        gauge telemetry_iqr_webcam_mar
-        gauge telemetry_iqr_webcam_rppg_hr_bpm
-        gauge telemetry_iqr_window_focus_duration_seconds
-        gauge telemetry_iqr_window_switches_per_min
         gauge telemetry_key_flight_ms
         gauge telemetry_key_hold_ms
         gauge telemetry_key_pause_rate
@@ -236,16 +235,13 @@ erDiagram
         rule telemetry_drift_key_flight
         rule telemetry_drift_backspace
         rule telemetry_drift_mouse_velocity
-        rule telemetry_drift_window_focus
-        rule telemetry_drift_window_switches
-        rule telemetry_live_drift_key_flight
-        rule telemetry_live_drift_backspace
-        rule telemetry_live_drift_mouse_velocity
         rule telemetry_drift_key_hold
         rule telemetry_drift_key_pause
         rule telemetry_drift_mouse_acceleration
         rule telemetry_drift_mouse_clicks
         rule telemetry_drift_mouse_click_latency
+        rule telemetry_drift_window_focus
+        rule telemetry_drift_window_switches
         rule telemetry_drift_webcam_ear_variance
         rule telemetry_drift_webcam_blink_duration
         rule telemetry_drift_webcam_blink_rate
@@ -253,10 +249,18 @@ erDiagram
         rule telemetry_drift_webcam_lid_tightening
         rule telemetry_drift_webcam_head_pitch_variance
         rule telemetry_drift_webcam_rppg_hr
+        rule telemetry_anchor_trend_7d_key_flight_pct
+        rule telemetry_anchor_trend_7d_mouse_velocity_pct
+        rule telemetry_anchor_trend_7d_window_focus_pct
+        rule telemetry_anchor_trend_7d_rppg_hr_pct
         rule telemetry_cluster_mental_fatigue
         rule telemetry_cluster_sleepiness
         rule telemetry_cluster_acute_stress
         rule telemetry_cluster_distraction
+        rule telemetry_cluster_weekly_avg_mental_fatigue
+        rule telemetry_cluster_weekly_avg_sleepiness
+        rule telemetry_cluster_weekly_avg_acute_stress
+        rule telemetry_cluster_weekly_avg_distraction
     }
     PROM_ALERTS {
         alert DrowsinessAlert

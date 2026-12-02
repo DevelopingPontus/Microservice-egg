@@ -73,7 +73,7 @@ docker compose up -d
 ## Dashboards & Local Storage
 
 - **Grafana Dashboards**: `http://127.0.0.1:3000` (*Local Fatigue Telemetry* & *DevOps & System Health*)
-- **Prometheus**: `http://127.0.0.1:9090` (keeps 35 days of chart history and runs the fatigue alerts)
+- **Prometheus**: `http://127.0.0.1:9090` (keeps 65 days of chart history and runs the fatigue alerts)
 - **Live Metrics Feed**: `http://127.0.0.1:9105/metrics`
 - **Local Database**: `data/telemetry.db` (owner-only file; raw timing data auto-deletes after 14 days while keeping your personal baselines)
 

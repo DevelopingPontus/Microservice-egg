@@ -51,7 +51,7 @@
           </div>
           <div class="col flaw">
             <h4>What Went Wrong</h4>
-            <p>macOS still silently blocked keyboard and camera access until three separate system settings were toggled, and triggering the camera prompt from a background thread caused macOS to reject it.</p>
+            <p>macOS still silently blocked keyboard and camera access until three separate system settings were toggled and triggering the camera prompt from a background thread caused macOS to reject it.</p>
           </div>
         </div>
       </article>
@@ -70,7 +70,7 @@
           </div>
           <div class="col flaw">
             <h4>What Went Wrong</h4>
-            <p>A shell script couldn't run natively on Windows, didn't support starting automatically on login, and didn't give users a clear 1-click way to undo changes or wipe local data.</p>
+            <p>A shell script couldn't run natively on Windows, didn't support starting automatically on login and didn't give users a clear way to undo changes or wipe local data.</p>
           </div>
         </div>
       </article>
@@ -85,7 +85,7 @@
         <div class="cols">
           <div class="col">
             <h4>What Was Built</h4>
-            <p>Replaced the shell script with a cross-platform Python menu (<code>cli.py</code>) that works on macOS, Windows, and Linux. Migrated dependency setup to <code>uv</code> with a pinned Python 3.12 lockfile (<code>uv.lock</code>) and automatic <code>venv</code> fallback, plus native auto-start on login, plain-English permission explanations, and a Reset menu.</p>
+            <p>Replaced the shell script with a cross-platform Python menu (<code>cli.py</code>) that works on macOS, Windows, and Linux. Migrated dependency setup to <code>uv</code> with a pinned Python 3.12 lockfile (<code>uv.lock</code>) and automatic <code>venv</code> fallback, plus native auto-start on login, permission explanations, and a Reset menu.</p>
           </div>
           <div class="col flaw">
             <h4>What Went Wrong</h4>
@@ -104,11 +104,11 @@
         <div class="cols">
           <div class="col">
             <h4>What Was Built</h4>
-            <p>Split the Reset menu into two clear options: resetting anchors/IQRs/history while keeping logs, or wiping all local database files (<code>telemetry.db*</code>) — guarded by a warning requiring you to type <code>DELETE</code> to confirm.</p>
+            <p>Split the Reset menu into two clear options. One resets your personal-best baselines and history while keeping logs. The other wipes all local database files, guarded by a warning requiring you to type <code>DELETE</code> to confirm.</p>
           </div>
           <div class="col win">
             <h4>Why This Meets the Goal</h4>
-            <p>One simple menu handles reproducible setup, daily use, transparency, and safe removal on any major desktop operating system without risking accidental data loss.</p>
+            <p>One simple menu handles reproducible setup, daily use, transparency and safe removal on any major desktop operating system without risking accidental data loss.</p>
           </div>
         </div>
         <figure style="margin: 1.25rem 0 0; text-align: center;">
