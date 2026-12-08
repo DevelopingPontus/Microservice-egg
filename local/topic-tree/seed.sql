@@ -49,18 +49,3 @@ INSERT INTO concept_parameters (concept_id, parameter_type_id, value) VALUES
     (1, 1, 'Intermediate'),
     (1, 2, '30'),
     (1, 3, 'Speeds up SELECT queries at the cost of slower INSERT/UPDATE/DELETE and extra disk space.');
-
--- Seed Demo User, Context, Hook-in, and Mastery Peak
-INSERT INTO users (username, plan) VALUES ('pontus', 'PRO');
-
-INSERT INTO user_contexts (user_id, title, objective, private_who, private_where, due_date, private_notes) VALUES
-    (1, 'DB Course Project', 'Design a normalized MySQL schema and Spring Boot API for topic-tree.',
-     'Me', 'University DB Course (MySQL + DBeaver)', '2026-12-20 23:59:00',
-     'Focus on 3NF, composite PKs, and recursive CTEs.');
-
-INSERT INTO user_context_concepts (user_context_id, concept_id, added_by) VALUES
-    (1, 1, 'MANUAL');
-
--- Mark "Index Key" as already mastered ("Peak")
-INSERT INTO user_mastery (user_id, concept_id) VALUES
-    (1, 3);
