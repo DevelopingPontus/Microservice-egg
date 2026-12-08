@@ -53,10 +53,9 @@ CREATE TABLE concepts (
 
 -- 4. Concept Components (M:N DAG — what child concepts make up a parent concept)
 CREATE TABLE concept_components (
-    id INT AUTO_INCREMENT PRIMARY KEY,
     parent_concept_id INT NOT NULL,
     child_concept_id INT NOT NULL,
-    UNIQUE KEY uq_cc_parent_child (parent_concept_id, child_concept_id),
+    PRIMARY KEY (parent_concept_id, child_concept_id),
     CONSTRAINT chk_no_self_loop CHECK (parent_concept_id <> child_concept_id),
     CONSTRAINT fk_cc_parent
         FOREIGN KEY (parent_concept_id) REFERENCES concepts(id)
@@ -77,12 +76,14 @@ CREATE TABLE purpose_tags (
 
 -- 6. Relation Purposes (Optional M:N explanations linking a concept_component edge to purpose_tags)
 CREATE TABLE relation_purposes (
-    concept_component_id INT NOT NULL,
+    parent_concept_id INT NOT NULL,
+    child_concept_id INT NOT NULL,
     purpose_tag_id INT NOT NULL,
     explanation TEXT NULL,
-    PRIMARY KEY (concept_component_id, purpose_tag_id),
+    PRIMARY KEY (parent_concept_id, child_concept_id, purpose_tag_id),
     CONSTRAINT fk_rp_component
-        FOREIGN KEY (concept_component_id) REFERENCES concept_components(id)
+        FOREIGN KEY (parent_concept_id, child_concept_id)
+        REFERENCES concept_components(parent_concept_id, child_concept_id)
         ON DELETE CASCADE,
     CONSTRAINT fk_rp_tag
         FOREIGN KEY (purpose_tag_id) REFERENCES purpose_tags(id)

@@ -21,5 +21,9 @@ See [schema.sql](../schema.sql) for the full DDL and [ER_DIAGRAM.md](../ER_DIAGR
    - **Why**: In a compositional DAG, hierarchy depth already expresses dependency; sibling components are an unordered set.
 
 5. **Added `purpose_tags` and `relation_purposes` (`149963c`)**
-   - **What**: Added a surrogate `id` to `concept_components` (keeping `UNIQUE(parent_concept_id, child_concept_id)`), a `purpose_tags` lookup table (e.g., *Faster*, *Robust*, *Scalable*), and `relation_purposes` (`concept_component_id`, `purpose_tag_id`, `explanation`).
+   - **What**: Added a `purpose_tags` lookup table (e.g., *Faster*, *Robust*, *Scalable*) and `relation_purposes` linking `concept_components` edges to `purpose_tags` with an optional `explanation`.
    - **Why**: Allows a single parent→child relationship to document multiple tagged reasons why it exists, while keeping explanations in a separate optional table so normal DAG traversals stay fast.
+
+6. **Switched `concept_components` to a composite primary key**
+   - **What**: Removed the surrogate `id` from `concept_components` in favor of `PRIMARY KEY (parent_concept_id, child_concept_id)`, and updated `relation_purposes` to use a composite FK `(parent_concept_id, child_concept_id)` with `PRIMARY KEY (parent_concept_id, child_concept_id, purpose_tag_id)`.
+   - **Why**: Eliminates the redundant surrogate key and extra unique index, aligns with InnoDB's clustered primary key, and makes queries/inserts on `relation_purposes` directly readable without looking up an edge ID.

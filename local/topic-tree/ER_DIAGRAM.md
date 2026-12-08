@@ -31,9 +31,8 @@ erDiagram
     }
 
     concept_components {
-        INT id PK
-        INT parent_concept_id FK
-        INT child_concept_id FK
+        INT parent_concept_id PK,FK
+        INT child_concept_id PK,FK
     }
 
     purpose_tags {
@@ -43,7 +42,8 @@ erDiagram
     }
 
     relation_purposes {
-        INT concept_component_id PK,FK
+        INT parent_concept_id PK,FK
+        INT child_concept_id PK,FK
         INT purpose_tag_id PK,FK
         TEXT explanation
     }
