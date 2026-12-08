@@ -39,10 +39,10 @@ INSERT INTO concepts (subject_id, slug, name, definition, purpose, expansion_sta
         'UNEXPANDED');
 
 -- Link Concept Components (Database Index -> B-Tree, Index Key, Row Pointer)
-INSERT INTO concept_components (parent_concept_id, child_concept_id, sort_order) VALUES
-    (1, 2, 1),
-    (1, 3, 2),
-    (1, 4, 3);
+INSERT INTO concept_components (parent_concept_id, child_concept_id) VALUES
+    (1, 2),
+    (1, 3),
+    (1, 4);
 
 -- Seed Concept Parameters
 INSERT INTO concept_parameters (concept_id, parameter_type_id, value) VALUES

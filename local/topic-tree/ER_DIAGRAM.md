@@ -33,7 +33,6 @@ erDiagram
     concept_components {
         INT parent_concept_id PK,FK
         INT child_concept_id PK,FK
-        INT sort_order
     }
 
     parameter_types {

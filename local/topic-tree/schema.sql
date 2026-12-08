@@ -55,7 +55,6 @@ CREATE TABLE concepts (
 CREATE TABLE concept_components (
     parent_concept_id INT NOT NULL,
     child_concept_id INT NOT NULL,
-    sort_order INT NOT NULL DEFAULT 0,
     PRIMARY KEY (parent_concept_id, child_concept_id),
     CONSTRAINT chk_no_self_loop CHECK (parent_concept_id <> child_concept_id),
     CONSTRAINT fk_cc_parent
