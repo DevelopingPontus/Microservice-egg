@@ -1,6 +1,6 @@
 # Topic Tree — ER Diagram
 
-This diagram reflects all 6 tables defined in [schema.sql](./schema.sql).
+This diagram reflects all 8 tables defined in [schema.sql](./schema.sql).
 
 > **Viewing in VS Code:** Install the **Markdown Preview Mermaid Support** extension (`bierner.markdown-mermaid`), then open this file and press `Cmd+Shift+V` (macOS) to preview.
 
@@ -31,8 +31,21 @@ erDiagram
     }
 
     concept_components {
-        INT parent_concept_id PK,FK
-        INT child_concept_id PK,FK
+        INT id PK
+        INT parent_concept_id FK
+        INT child_concept_id FK
+    }
+
+    purpose_tags {
+        INT id PK
+        VARCHAR slug UK
+        VARCHAR name
+    }
+
+    relation_purposes {
+        INT concept_component_id PK,FK
+        INT purpose_tag_id PK,FK
+        TEXT explanation
     }
 
     parameter_types {
@@ -54,6 +67,8 @@ erDiagram
     subjects ||--o{ concepts : "groups"
     concepts ||--o{ concept_components : "parent_of"
     concepts ||--o{ concept_components : "child_of"
+    concept_components ||--o{ relation_purposes : "explained_by"
+    purpose_tags ||--o{ relation_purposes : "categorizes"
     concepts ||--o{ concept_parameters : "has"
     parameter_types ||--o{ concept_parameters : "defines"
 ```

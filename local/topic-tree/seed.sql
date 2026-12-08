@@ -44,6 +44,19 @@ INSERT INTO concept_components (parent_concept_id, child_concept_id) VALUES
     (1, 3),
     (1, 4);
 
+-- Seed Purpose Tags
+INSERT INTO purpose_tags (slug, name) VALUES
+    ('faster', 'Faster'),
+    ('robust', 'Robust'),
+    ('scalable', 'Scalable'),
+    ('accurate', 'Accurate');
+
+-- Seed Relation Purposes (Optional explanations on specific edges)
+INSERT INTO relation_purposes (concept_component_id, purpose_tag_id, explanation) VALUES
+    (1, 1, 'Enables O(log n) lookups instead of full table scans.'),
+    (1, 3, 'Stays balanced automatically as millions of rows are inserted.'),
+    (3, 1, 'Allows direct lookup of the physical row once a key matches.');
+
 -- Seed Concept Parameters
 INSERT INTO concept_parameters (concept_id, parameter_type_id, value) VALUES
     (1, 1, 'Intermediate'),
