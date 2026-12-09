@@ -19,6 +19,8 @@ CREATE TABLE categories (
     id INT AUTO_INCREMENT PRIMARY KEY,
     slug VARCHAR(120) NOT NULL UNIQUE,
     name VARCHAR(120) NOT NULL,
+    -- REGEXP_LIKE(value, pattern, 'c'): checks regex match; 'c' forces case-sensitive matching
+    -- Pattern: ^[a-z0-9]+ (starts with lowercase letters/digits) + (-[a-z0-9]+)*$ (optional hyphenated words to end)
     CONSTRAINT check_categories_slug
         CHECK (REGEXP_LIKE(slug, '^[a-z0-9]+(-[a-z0-9]+)*$', 'c'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -30,6 +32,7 @@ CREATE TABLE subjects (
     slug VARCHAR(120) NOT NULL,
     name VARCHAR(120) NOT NULL,
     UNIQUE KEY unique_subjects_category_slug (category_id, slug),
+    -- Enforces lowercase kebab-case slug (same REGEXP_LIKE rule as categories)
     CONSTRAINT check_subjects_slug
         CHECK (REGEXP_LIKE(slug, '^[a-z0-9]+(-[a-z0-9]+)*$', 'c')),
     CONSTRAINT fk_subjects_category
@@ -48,9 +51,11 @@ CREATE TABLE concepts (
     purpose TEXT NULL,
     expansion_status ENUM('UNEXPANDED', 'EXPANDING', 'EXPANDED', 'LEAF')
         NOT NULL DEFAULT 'UNEXPANDED',
+    -- CURRENT_TIMESTAMP: built-in function returning the current date & time on row insert
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY unique_concepts_subject_slug (subject_id, slug),
     FULLTEXT KEY fulltext_concepts_name_definition (name, definition),
+    -- Enforces lowercase kebab-case slug (case-sensitive 'c' mode)
     CONSTRAINT check_concepts_slug
         CHECK (REGEXP_LIKE(slug, '^[a-z0-9]+(-[a-z0-9]+)*$', 'c')),
     CONSTRAINT fk_concepts_subject
@@ -65,6 +70,7 @@ CREATE TABLE concept_components (
     child_concept_id INT NOT NULL,
     PRIMARY KEY (parent_concept_id, child_concept_id),
     INDEX index_concept_components_child_parent (child_concept_id, parent_concept_id),
+    -- <> is the standard SQL "not equal to" operator; prevents a concept from linking to itself
     CONSTRAINT check_concept_components_no_self_loop CHECK (parent_concept_id <> child_concept_id),
     CONSTRAINT fk_concept_components_parent
         FOREIGN KEY (parent_concept_id) REFERENCES concepts(id)
@@ -81,6 +87,7 @@ CREATE TABLE purpose_tags (
     id INT AUTO_INCREMENT PRIMARY KEY,
     slug VARCHAR(80) NOT NULL UNIQUE,
     name VARCHAR(100) NOT NULL,
+    -- Enforces lowercase kebab-case slug (case-sensitive 'c' mode)
     CONSTRAINT check_purpose_tags_slug
         CHECK (REGEXP_LIKE(slug, '^[a-z0-9]+(-[a-z0-9]+)*$', 'c'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -109,6 +116,7 @@ CREATE TABLE parameter_types (
     slug VARCHAR(80) NOT NULL UNIQUE,
     name VARCHAR(100) NOT NULL,
     description VARCHAR(255) NULL,
+    -- Enforces lowercase kebab-case slug (case-sensitive 'c' mode)
     CONSTRAINT check_parameter_types_slug
         CHECK (REGEXP_LIKE(slug, '^[a-z0-9]+(-[a-z0-9]+)*$', 'c'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -119,6 +127,7 @@ CREATE TABLE concept_parameters (
     concept_id INT NOT NULL,
     parameter_type_id INT NOT NULL,
     value TEXT NOT NULL,
+    -- CURRENT_TIMESTAMP: built-in function returning the current date & time on row insert
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX index_concept_parameters_concept_type (concept_id, parameter_type_id),
     CONSTRAINT fk_concept_parameters_concept
@@ -139,6 +148,7 @@ CREATE TABLE concept_parameters (
 CREATE OR REPLACE VIEW v_concept_catalog AS
 SELECT
     c.id AS concept_id,
+    -- CONCAT_WS(sep, a, b, c): "Concatenate With Separator"; joins values with '/' and skips NULLs
     CONCAT_WS('/', cat.slug, s.slug, c.slug) AS full_slug,
     c.slug AS concept_slug,
     c.name AS concept_name,
