@@ -28,6 +28,10 @@ See [schema.sql](../schema.sql) for the full DDL and [ER_DIAGRAM.md](../ER_DIAGR
    - **What**: Removed the surrogate `id` from `concept_components` in favor of `PRIMARY KEY (parent_concept_id, child_concept_id)`, and updated `relation_purposes` to use a composite FK `(parent_concept_id, child_concept_id)` with `PRIMARY KEY (parent_concept_id, child_concept_id, purpose_tag_id)`.
    - **Why**: Eliminates the redundant surrogate key and extra unique index, aligns with InnoDB's clustered primary key, and makes queries/inserts on `relation_purposes` directly readable without looking up an edge ID.
 
-7. **Added reverse index `idx_cc_child_parent` and 3 `VIEW`s**
+7. **Added reverse index `idx_cc_child_parent` and 3 `VIEW`s (`33dfa90`)**
    - **What**: Added `INDEX idx_cc_child_parent (child_concept_id, parent_concept_id)` on `concept_components` and created `v_concept_catalog` (with `CONCAT_WS('/', ...)` `full_slug`), `v_concept_relations`, and `v_concept_parameters`.
    - **Why**: Supports the focal-node ("hourglass") UI that traverses both upward (parents) and downward (children) from a selected concept, while keeping `full_slug` computed dynamically in 3NF and avoiding repeated multi-table joins.
+
+8. **Made MySQL defaults explicit in `schema.sql`**
+   - **What**: Added explicit `ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci` to every table and explicit `ON UPDATE RESTRICT` alongside every `ON DELETE` foreign key rule.
+   - **Why**: Avoids relying on implicit server defaults so the schema behaves identically across any MySQL environment.
