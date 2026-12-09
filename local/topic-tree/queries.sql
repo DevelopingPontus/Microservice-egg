@@ -45,7 +45,7 @@ LIMIT 5 OFFSET 0;
 SELECT * FROM v_concept_catalog WHERE concept_id = 2;
 SELECT * FROM v_concept_parameters WHERE concept_id = 2;
 
--- Above (Parents: what is "Index" a part of?) — uses idx_cc_child_parent
+-- Above (Parents: what is "Index" a part of?) — uses index_concept_components_child_parent
 SELECT parent_concept_id, parent_name, purpose_tag_name, explanation
 FROM v_concept_relations
 WHERE child_concept_id = 2

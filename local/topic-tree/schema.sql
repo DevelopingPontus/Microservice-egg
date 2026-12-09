@@ -19,7 +19,7 @@ CREATE TABLE categories (
     id INT AUTO_INCREMENT PRIMARY KEY,
     slug VARCHAR(120) NOT NULL UNIQUE,
     name VARCHAR(120) NOT NULL,
-    CONSTRAINT chk_categories_slug
+    CONSTRAINT check_categories_slug
         CHECK (REGEXP_LIKE(slug, '^[a-z0-9]+(-[a-z0-9]+)*$', 'c'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -29,8 +29,8 @@ CREATE TABLE subjects (
     category_id INT NOT NULL,
     slug VARCHAR(120) NOT NULL,
     name VARCHAR(120) NOT NULL,
-    UNIQUE KEY uq_subject_category_slug (category_id, slug),
-    CONSTRAINT chk_subjects_slug
+    UNIQUE KEY unique_subjects_category_slug (category_id, slug),
+    CONSTRAINT check_subjects_slug
         CHECK (REGEXP_LIKE(slug, '^[a-z0-9]+(-[a-z0-9]+)*$', 'c')),
     CONSTRAINT fk_subjects_category
         FOREIGN KEY (category_id) REFERENCES categories(id)
@@ -49,9 +49,9 @@ CREATE TABLE concepts (
     expansion_status ENUM('UNEXPANDED', 'EXPANDING', 'EXPANDED', 'LEAF')
         NOT NULL DEFAULT 'UNEXPANDED',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_concept_subject_slug (subject_id, slug),
-    FULLTEXT KEY ft_concepts_name_def (name, definition),
-    CONSTRAINT chk_concepts_slug
+    UNIQUE KEY unique_concepts_subject_slug (subject_id, slug),
+    FULLTEXT KEY fulltext_concepts_name_definition (name, definition),
+    CONSTRAINT check_concepts_slug
         CHECK (REGEXP_LIKE(slug, '^[a-z0-9]+(-[a-z0-9]+)*$', 'c')),
     CONSTRAINT fk_concepts_subject
         FOREIGN KEY (subject_id) REFERENCES subjects(id)
@@ -64,13 +64,13 @@ CREATE TABLE concept_components (
     parent_concept_id INT NOT NULL,
     child_concept_id INT NOT NULL,
     PRIMARY KEY (parent_concept_id, child_concept_id),
-    INDEX idx_cc_child_parent (child_concept_id, parent_concept_id),
-    CONSTRAINT chk_no_self_loop CHECK (parent_concept_id <> child_concept_id),
-    CONSTRAINT fk_cc_parent
+    INDEX index_concept_components_child_parent (child_concept_id, parent_concept_id),
+    CONSTRAINT check_concept_components_no_self_loop CHECK (parent_concept_id <> child_concept_id),
+    CONSTRAINT fk_concept_components_parent
         FOREIGN KEY (parent_concept_id) REFERENCES concepts(id)
         ON DELETE CASCADE
         ON UPDATE RESTRICT,
-    CONSTRAINT fk_cc_child
+    CONSTRAINT fk_concept_components_child
         FOREIGN KEY (child_concept_id) REFERENCES concepts(id)
         ON DELETE CASCADE
         ON UPDATE RESTRICT
@@ -81,7 +81,7 @@ CREATE TABLE purpose_tags (
     id INT AUTO_INCREMENT PRIMARY KEY,
     slug VARCHAR(80) NOT NULL UNIQUE,
     name VARCHAR(100) NOT NULL,
-    CONSTRAINT chk_purpose_tags_slug
+    CONSTRAINT check_purpose_tags_slug
         CHECK (REGEXP_LIKE(slug, '^[a-z0-9]+(-[a-z0-9]+)*$', 'c'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -92,12 +92,12 @@ CREATE TABLE relation_purposes (
     purpose_tag_id INT NOT NULL,
     explanation TEXT NULL,
     PRIMARY KEY (parent_concept_id, child_concept_id, purpose_tag_id),
-    CONSTRAINT fk_rp_component
+    CONSTRAINT fk_relation_purposes_component
         FOREIGN KEY (parent_concept_id, child_concept_id)
         REFERENCES concept_components(parent_concept_id, child_concept_id)
         ON DELETE CASCADE
         ON UPDATE RESTRICT,
-    CONSTRAINT fk_rp_tag
+    CONSTRAINT fk_relation_purposes_tag
         FOREIGN KEY (purpose_tag_id) REFERENCES purpose_tags(id)
         ON DELETE RESTRICT
         ON UPDATE RESTRICT
@@ -109,7 +109,7 @@ CREATE TABLE parameter_types (
     slug VARCHAR(80) NOT NULL UNIQUE,
     name VARCHAR(100) NOT NULL,
     description VARCHAR(255) NULL,
-    CONSTRAINT chk_parameter_types_slug
+    CONSTRAINT check_parameter_types_slug
         CHECK (REGEXP_LIKE(slug, '^[a-z0-9]+(-[a-z0-9]+)*$', 'c'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -120,12 +120,12 @@ CREATE TABLE concept_parameters (
     parameter_type_id INT NOT NULL,
     value TEXT NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    INDEX idx_cp_concept_type (concept_id, parameter_type_id),
-    CONSTRAINT fk_cp_concept
+    INDEX index_concept_parameters_concept_type (concept_id, parameter_type_id),
+    CONSTRAINT fk_concept_parameters_concept
         FOREIGN KEY (concept_id) REFERENCES concepts(id)
         ON DELETE CASCADE
         ON UPDATE RESTRICT,
-    CONSTRAINT fk_cp_parameter_type
+    CONSTRAINT fk_concept_parameters_parameter_type
         FOREIGN KEY (parameter_type_id) REFERENCES parameter_types(id)
         ON DELETE RESTRICT
         ON UPDATE RESTRICT
