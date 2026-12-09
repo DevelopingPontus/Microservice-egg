@@ -24,6 +24,10 @@ See [schema.sql](../schema.sql) for the full DDL and [ER_DIAGRAM.md](../ER_DIAGR
    - **What**: Added a `purpose_tags` lookup table (e.g., *Faster*, *Robust*, *Scalable*) and `relation_purposes` linking `concept_components` edges to `purpose_tags` with an optional `explanation`.
    - **Why**: Allows a single parent→child relationship to document multiple tagged reasons why it exists, while keeping explanations in a separate optional table so normal DAG traversals stay fast.
 
-6. **Switched `concept_components` to a composite primary key**
+6. **Switched `concept_components` to a composite primary key (`ed4e656`)**
    - **What**: Removed the surrogate `id` from `concept_components` in favor of `PRIMARY KEY (parent_concept_id, child_concept_id)`, and updated `relation_purposes` to use a composite FK `(parent_concept_id, child_concept_id)` with `PRIMARY KEY (parent_concept_id, child_concept_id, purpose_tag_id)`.
    - **Why**: Eliminates the redundant surrogate key and extra unique index, aligns with InnoDB's clustered primary key, and makes queries/inserts on `relation_purposes` directly readable without looking up an edge ID.
+
+7. **Added reverse index `idx_cc_child_parent` and 3 `VIEW`s**
+   - **What**: Added `INDEX idx_cc_child_parent (child_concept_id, parent_concept_id)` on `concept_components` and created `v_concept_catalog` (with `CONCAT_WS('/', ...)` `full_slug`), `v_concept_relations`, and `v_concept_parameters`.
+   - **Why**: Supports the focal-node ("hourglass") UI that traverses both upward (parents) and downward (children) from a selected concept, while keeping `full_slug` computed dynamically in 3NF and avoiding repeated multi-table joins.

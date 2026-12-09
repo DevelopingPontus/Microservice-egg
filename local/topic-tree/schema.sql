@@ -56,6 +56,7 @@ CREATE TABLE concept_components (
     parent_concept_id INT NOT NULL,
     child_concept_id INT NOT NULL,
     PRIMARY KEY (parent_concept_id, child_concept_id),
+    INDEX idx_cc_child_parent (child_concept_id, parent_concept_id),
     CONSTRAINT chk_no_self_loop CHECK (parent_concept_id <> child_concept_id),
     CONSTRAINT fk_cc_parent
         FOREIGN KEY (parent_concept_id) REFERENCES concepts(id)
@@ -115,3 +116,62 @@ CREATE TABLE concept_parameters (
         FOREIGN KEY (parameter_type_id) REFERENCES parameter_types(id)
         ON DELETE RESTRICT
 );
+
+-- ============================================================
+-- VIEWS: Application Read Patterns
+-- ============================================================
+
+-- 1. Flattened concept catalog with dynamically computed full_slug (3NF)
+CREATE OR REPLACE VIEW v_concept_catalog AS
+SELECT
+    c.id AS concept_id,
+    CONCAT_WS('/', cat.slug, s.slug, c.slug) AS full_slug,
+    c.slug AS concept_slug,
+    c.name AS concept_name,
+    c.definition,
+    c.purpose,
+    c.expansion_status,
+    c.created_at,
+    s.id AS subject_id,
+    s.slug AS subject_slug,
+    s.name AS subject_name,
+    cat.id AS category_id,
+    cat.slug AS category_slug,
+    cat.name AS category_name
+FROM concepts c
+JOIN subjects s ON c.subject_id = s.id
+JOIN categories cat ON s.category_id = cat.id;
+
+-- 2. Bidirectional DAG edges with optional purpose tags & explanations
+CREATE OR REPLACE VIEW v_concept_relations AS
+SELECT
+    cc.parent_concept_id,
+    p.name AS parent_name,
+    p.slug AS parent_slug,
+    cc.child_concept_id,
+    ch.name AS child_name,
+    ch.slug AS child_slug,
+    pt.slug AS purpose_tag_slug,
+    pt.name AS purpose_tag_name,
+    rp.explanation
+FROM concept_components cc
+JOIN concepts p ON cc.parent_concept_id = p.id
+JOIN concepts ch ON cc.child_concept_id = ch.id
+LEFT JOIN relation_purposes rp
+    ON rp.parent_concept_id = cc.parent_concept_id
+   AND rp.child_concept_id = cc.child_concept_id
+LEFT JOIN purpose_tags pt ON rp.purpose_tag_id = pt.id;
+
+-- 3. Crystallized parameters for each concept
+CREATE OR REPLACE VIEW v_concept_parameters AS
+SELECT
+    cp.id AS parameter_id,
+    cp.concept_id,
+    c.name AS concept_name,
+    pt.slug AS parameter_type_slug,
+    pt.name AS parameter_type_name,
+    cp.value,
+    cp.created_at
+FROM concept_parameters cp
+JOIN concepts c ON cp.concept_id = c.id
+JOIN parameter_types pt ON cp.parameter_type_id = pt.id;
