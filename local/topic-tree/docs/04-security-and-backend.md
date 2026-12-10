@@ -18,6 +18,10 @@ See [security.sql](../security.sql) for MySQL user roles and privileges.
    - Database passwords are supplied via environment variables (`.env` in `.gitignore`), never hardcoded or committed.
 
 ## Change Log (What & Why)
-1. **Created `security.sql`**
+1. **Created `security.sql` (`09fb93e`)**
    - **What**: Added least-privilege MySQL users (`topic_tree_app` and `topic_tree_readonly`) with scoped `GRANT`s on `topic_tree.*`.
    - **Why**: Ensures the Spring Boot application never connects as `root`, limiting the blast radius of any bug or breach while keeping schema DDL under admin control.
+
+2. **Scaffolded Java 26 + Spring Boot 4.0 Maven backend with `JdbcClient`**
+   - **What**: Added `pom.xml`, `.gitignore`, `.env.example`, `application.properties`, `ConceptModels`, `ConceptRepository` (explicit parameterized SQL), and `ConceptController` (search, focal-node view, CRUD, lookup tables, and `GROUP BY` reports).
+   - **Why**: Establishes a clean SQL-first backend where every user input is parameterized via `JdbcClient`, `ORDER BY` uses a strict allowlist, and credentials/API keys are injected via environment variables (ready for Gemini's OpenAI-compatible endpoint).
