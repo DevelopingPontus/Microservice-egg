@@ -1,6 +1,23 @@
 # 04 — Backend & Security
 
-*Updated as the Java 26 + Spring Boot 4.x backend and MySQL security configuration are implemented.*
+See [security.sql](../security.sql) for MySQL user roles and privileges.
+
+## Security Architecture (Defense in Depth)
+1. **Least-Privilege DB Roles (`security.sql`)**:
+   - `'topic_tree_app'@'localhost'` has only `SELECT, INSERT, UPDATE, DELETE` on `topic_tree.*` (no `DROP`, `ALTER`, `CREATE`, or cross-database access).
+   - `'topic_tree_readonly'@'localhost'` has `SELECT` only for safe reporting/browsing.
+   - Schema changes (`schema.sql`) are run by an admin account, never by the running application.
+2. **SQL Injection Prevention**:
+   - All user input is bound via parameterized queries (`JdbcClient` named parameters `:param`), never concatenated into SQL strings.
+   - Dynamic `ORDER BY` columns use a strict Java allowlist.
+3. **Referential Integrity & Structural Validation**:
+   - Enforced at the MySQL boundary via `FOREIGN KEY` (`ON DELETE RESTRICT` / `CASCADE`, `ON UPDATE RESTRICT`), `CHECK` constraints (`REGEXP_LIKE` for lowercase slugs, `<>` for no self-loops), `UNIQUE`, `NOT NULL`, and `ENUM`.
+4. **Semantic Filtering**:
+   - MySQL validates *structure*; the Spring Boot + LLM gatekeeper validates *meaning* (e.g., rejecting nonsensical concept proposals before they reach the database).
+5. **Credential Hygiene**:
+   - Database passwords are supplied via environment variables (`.env` in `.gitignore`), never hardcoded or committed.
 
 ## Change Log (What & Why)
-*(Not started yet — planned: Spring Boot 4 + `JdbcClient` parameterized SQL, least-privilege MySQL user `GRANT`s, and referential integrity verification.)*
+1. **Created `security.sql`**
+   - **What**: Added least-privilege MySQL users (`topic_tree_app` and `topic_tree_readonly`) with scoped `GRANT`s on `topic_tree.*`.
+   - **Why**: Ensures the Spring Boot application never connects as `root`, limiting the blast radius of any bug or breach while keeping schema DDL under admin control.
