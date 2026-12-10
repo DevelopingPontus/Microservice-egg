@@ -1,0 +1,48 @@
+package com.egg.topictree.ai;
+
+import java.util.List;
+
+public final class AiDtos {
+
+    private AiDtos() {}
+
+    public record DiscoveredConcept(
+            String name,
+            String categorySlug,
+            String subjectSlug
+    ) {}
+
+    public record DiscoverComponentsResult(
+            boolean isValidConcept,
+            boolean isLeaf,
+            List<DiscoveredConcept> composedOf
+    ) {}
+
+    public record DefineConceptResult(
+            String definition,
+            String purpose
+    ) {}
+
+    public record TaggedExplanation(
+            String purposeTagSlug,
+            String explanation
+    ) {}
+
+    public record ExplainRelationResult(
+            List<TaggedExplanation> purposes
+    ) {}
+
+    public record CrystallizeParameterResult(
+            String value
+    ) {}
+
+    public record ResolveConceptResult(
+            boolean isValidConcept,
+            Integer matchedConceptId,
+            String name,
+            String categorySlug,
+            String subjectSlug
+    ) {}
+
+    public record ResolveConceptRequest(String query) {}
+}

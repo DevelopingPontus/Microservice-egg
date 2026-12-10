@@ -22,6 +22,10 @@ See [security.sql](../security.sql) for MySQL user roles and privileges.
    - **What**: Added least-privilege MySQL users (`topic_tree_app` and `topic_tree_readonly`) with scoped `GRANT`s on `topic_tree.*`.
    - **Why**: Ensures the Spring Boot application never connects as `root`, limiting the blast radius of any bug or breach while keeping schema DDL under admin control.
 
-2. **Scaffolded Java 26 + Spring Boot 4.0 Maven backend with `JdbcClient`**
+2. **Scaffolded Java 26 + Spring Boot 4.0 Maven backend with `JdbcClient` (`a3eb305`)**
    - **What**: Added `pom.xml`, `.gitignore`, `.env.example`, `application.properties`, `ConceptModels`, `ConceptRepository` (explicit parameterized SQL), and `ConceptController` (search, focal-node view, CRUD, lookup tables, and `GROUP BY` reports).
    - **Why**: Establishes a clean SQL-first backend where every user input is parameterized via `JdbcClient`, `ORDER BY` uses a strict allowlist, and credentials/API keys are injected via environment variables (ready for Gemini's OpenAI-compatible endpoint).
+
+3. **Added 3-stage Gemini structured-output service**
+   - **What**: Added `GeminiClient` (OpenAI-compatible `json_schema` structured output with retry backoff), `AiDtos`, `ConceptAiService`, and 5 REST endpoints (`/resolve`, `/expand`, `/define`, `/relations/{childId}/explain`, `/parameters/{slug}`).
+   - **Why**: Keeps each LLM call laser-focused on one atomic job (discover components by name/category/subject, define on demand, explain relations on demand, crystallize parameters on demand) and caches every result in MySQL so nothing is generated twice.

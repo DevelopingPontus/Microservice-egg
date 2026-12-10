@@ -1,0 +1,343 @@
+package com.egg.topictree.service;
+
+import com.egg.topictree.ai.AiDtos.*;
+import com.egg.topictree.ai.GeminiClient;
+import com.egg.topictree.model.ConceptModels.*;
+import com.egg.topictree.repository.ConceptRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+@Service
+public class ConceptAiService {
+
+    private final ConceptRepository repo;
+    private final GeminiClient gemini;
+
+    public ConceptAiService(ConceptRepository repo, GeminiClient gemini) {
+        this.repo = repo;
+        this.gemini = gemini;
+    }
+
+    /**
+     * Resolves a user's search query that wasn't picked from existing suggestions:
+     * Gemini checks if it matches an existing concept, rejects nonsense, or returns
+     * a canonical (categorySlug, subjectSlug, name) to insert as an UNEXPANDED stub.
+     */
+    @Transactional
+    public ConceptView resolveOrCreateConcept(String rawQuery) {
+        if (rawQuery == null || rawQuery.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Query must not be blank");
+        }
+
+        List<ConceptView> candidates = repo.searchConcepts(rawQuery, "name", 10, 0);
+        String candidateList = candidates.stream()
+                .map(c -> c.conceptId() + ": " + c.fullSlug() + " (" + c.conceptName() + ")")
+                .collect(Collectors.joining("\n"));
+        String categoriesList = repo.findAllCategories().stream()
+                .map(LookupItem::slug)
+                .collect(Collectors.joining(", "));
+        String subjectsList = repo.findAllSubjects().stream()
+                .map(SubjectItem::slug)
+                .collect(Collectors.joining(", "));
+
+        String systemPrompt = """
+                You are a factual knowledge-graph gatekeeper.
+                Given a user term, decide if it is a valid, context-free factual concept (NOT a personal note, task, or nonsense).
+                - If it matches one of the existing concepts, set matchedConceptId to its ID.
+                - Otherwise set matchedConceptId to null and provide a clean canonical name (no redundant subject prefix, e.g. 'Index' under 'databases'), plus lowercase kebab-case categorySlug and subjectSlug (reuse existing ones when appropriate).
+                """;
+        String userPrompt = """
+                Requested term: %s
+                Existing categories: %s
+                Existing subjects: %s
+                Closest existing concepts:
+                %s
+                """.formatted(rawQuery.trim(), categoriesList, subjectsList, candidateList.isEmpty() ? "(none)" : candidateList);
+
+        Map<String, Object> schema = Map.of(
+                "type", "object",
+                "additionalProperties", false,
+                "required", List.of("isValidConcept", "matchedConceptId", "name", "categorySlug", "subjectSlug"),
+                "properties", Map.of(
+                        "isValidConcept", Map.of("type", "boolean"),
+                        "matchedConceptId", Map.of("type", List.of("integer", "null")),
+                        "name", Map.of("type", "string"),
+                        "categorySlug", Map.of("type", "string"),
+                        "subjectSlug", Map.of("type", "string")
+                )
+        );
+
+        ResolveConceptResult result = gemini.callStructured(
+                systemPrompt, userPrompt, "resolve_concept", schema, ResolveConceptResult.class);
+
+        if (!result.isValidConcept()) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Input was not recognized as a valid factual concept.");
+        }
+
+        if (result.matchedConceptId() != null) {
+            return repo.findById(result.matchedConceptId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Matched concept not found"));
+        }
+
+        String catSlug = toSlug(result.categorySlug());
+        String subSlug = toSlug(result.subjectSlug());
+        String conceptSlug = toSlug(result.name());
+
+        int catId = repo.findOrCreateCategory(catSlug, toTitle(catSlug));
+        int subId = repo.findOrCreateSubject(catId, subSlug, toTitle(subSlug));
+        int conceptId = repo.findOrCreateConceptStub(subId, conceptSlug, result.name().trim());
+
+        return repo.findById(conceptId).orElseThrow();
+    }
+
+    /**
+     * Stage 1 — Discover child concepts by name, category, and subject (fast DAG expansion).
+     */
+    @Transactional
+    public FocalConceptResponse expandConcept(int conceptId) {
+        ConceptView concept = repo.findById(conceptId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));
+
+        if (!repo.tryLockForExpansion(conceptId)) {
+            return buildFocal(conceptId);
+        }
+
+        try {
+            String categoriesList = repo.findAllCategories().stream()
+                    .map(LookupItem::slug)
+                    .collect(Collectors.joining(", "));
+            String subjectsList = repo.findAllSubjects().stream()
+                    .map(SubjectItem::slug)
+                    .collect(Collectors.joining(", "));
+
+            String systemPrompt = """
+                    You decompose a single factual concept into the core constituent concepts that make it up.
+                    - Only list factual building-block concepts (nouns/ideas), never procedural steps or essay sections.
+                    - Do NOT repeat the subject name as a prefix if redundant.
+                    - Reuse existing categorySlug and subjectSlug values whenever possible.
+                    - If the concept is atomic and cannot be meaningfully broken down further, set isLeaf = true and composedOf = [].
+                    """;
+            String userPrompt = """
+                    Concept: %s
+                    Category: %s
+                    Subject: %s
+                    Existing categories: %s
+                    Existing subjects: %s
+                    """.formatted(concept.conceptName(), concept.categorySlug(), concept.subjectSlug(), categoriesList, subjectsList);
+
+            Map<String, Object> schema = Map.of(
+                    "type", "object",
+                    "additionalProperties", false,
+                    "required", List.of("isValidConcept", "isLeaf", "composedOf"),
+                    "properties", Map.of(
+                            "isValidConcept", Map.of("type", "boolean"),
+                            "isLeaf", Map.of("type", "boolean"),
+                            "composedOf", Map.of(
+                                    "type", "array",
+                                    "items", Map.of(
+                                            "type", "object",
+                                            "additionalProperties", false,
+                                            "required", List.of("name", "categorySlug", "subjectSlug"),
+                                            "properties", Map.of(
+                                                    "name", Map.of("type", "string"),
+                                                    "categorySlug", Map.of("type", "string"),
+                                                    "subjectSlug", Map.of("type", "string")
+                                            )
+                                    )
+                            )
+                    )
+            );
+
+            DiscoverComponentsResult result = gemini.callStructured(
+                    systemPrompt, userPrompt, "discover_components", schema, DiscoverComponentsResult.class);
+
+            if (result.isLeaf() || result.composedOf() == null || result.composedOf().isEmpty()) {
+                repo.updateExpansionStatus(conceptId, "LEAF");
+            } else {
+                for (DiscoveredConcept child : result.composedOf()) {
+                    String catSlug = toSlug(child.categorySlug());
+                    String subSlug = toSlug(child.subjectSlug());
+                    String childSlug = toSlug(child.name());
+                    if (childSlug.isEmpty()) continue;
+
+                    int catId = repo.findOrCreateCategory(catSlug, toTitle(catSlug));
+                    int subId = repo.findOrCreateSubject(catId, subSlug, toTitle(subSlug));
+                    int childId = repo.findOrCreateConceptStub(subId, childSlug, child.name().trim());
+                    if (childId != conceptId) {
+                        repo.linkComponent(conceptId, childId);
+                    }
+                }
+                repo.updateExpansionStatus(conceptId, "EXPANDED");
+            }
+            return buildFocal(conceptId);
+        } catch (RuntimeException e) {
+            repo.updateExpansionStatus(conceptId, "UNEXPANDED");
+            throw e;
+        }
+    }
+
+    /**
+     * Stage 2 — Define a single concept (definition + purpose) on demand.
+     */
+    @Transactional
+    public ConceptView defineConcept(int conceptId) {
+        ConceptView concept = repo.findById(conceptId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));
+
+        if (concept.definition() != null && !concept.definition().isBlank()) {
+            return concept;
+        }
+
+        String systemPrompt = """
+                Provide a concise, objective, context-free definition (what it is) and purpose (why it exists / what problem it solves) for the given concept.
+                Keep each to 1-2 clear sentences.
+                """;
+        String userPrompt = "Concept: %s (Category: %s, Subject: %s)"
+                .formatted(concept.conceptName(), concept.categoryName(), concept.subjectName());
+
+        Map<String, Object> schema = Map.of(
+                "type", "object",
+                "additionalProperties", false,
+                "required", List.of("definition", "purpose"),
+                "properties", Map.of(
+                        "definition", Map.of("type", "string"),
+                        "purpose", Map.of("type", "string")
+                )
+        );
+
+        DefineConceptResult result = gemini.callStructured(
+                systemPrompt, userPrompt, "define_concept", schema, DefineConceptResult.class);
+
+        repo.updateDefinition(conceptId, result.definition().trim(), result.purpose().trim());
+        return repo.findById(conceptId).orElseThrow();
+    }
+
+    /**
+     * Stage 3 — Explain a parent -> child relationship using predefined purpose_tags on demand.
+     */
+    @Transactional
+    public List<ConceptRelationView> explainRelation(int parentConceptId, int childConceptId) {
+        ConceptView parent = repo.findById(parentConceptId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Parent concept not found"));
+        ConceptView child = repo.findById(childConceptId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Child concept not found"));
+
+        List<LookupItem> tags = repo.findAllPurposeTags();
+        Map<String, Integer> tagIdsBySlug = tags.stream()
+                .collect(Collectors.toMap(LookupItem::slug, LookupItem::id));
+        String allowedTags = String.join(", ", tagIdsBySlug.keySet());
+
+        String systemPrompt = """
+                Explain why the child concept is a component of the parent concept.
+                Pick 1 to 2 matching purposeTagSlug values ONLY from the allowed list, with a concise 1-sentence explanation for each.
+                """;
+        String userPrompt = """
+                Parent concept: %s (%s)
+                Child concept: %s (%s)
+                Allowed purposeTagSlug values: %s
+                """.formatted(parent.conceptName(), parent.subjectName(), child.conceptName(), child.subjectName(), allowedTags);
+
+        Map<String, Object> schema = Map.of(
+                "type", "object",
+                "additionalProperties", false,
+                "required", List.of("purposes"),
+                "properties", Map.of(
+                        "purposes", Map.of(
+                                "type", "array",
+                                "items", Map.of(
+                                        "type", "object",
+                                        "additionalProperties", false,
+                                        "required", List.of("purposeTagSlug", "explanation"),
+                                        "properties", Map.of(
+                                                "purposeTagSlug", Map.of("type", "string"),
+                                                "explanation", Map.of("type", "string")
+                                        )
+                                )
+                        )
+                )
+        );
+
+        ExplainRelationResult result = gemini.callStructured(
+                systemPrompt, userPrompt, "explain_relation", schema, ExplainRelationResult.class);
+
+        if (result.purposes() != null) {
+            for (TaggedExplanation item : result.purposes()) {
+                Integer tagId = tagIdsBySlug.get(toSlug(item.purposeTagSlug()));
+                if (tagId != null) {
+                    repo.addRelationPurpose(parentConceptId, childConceptId, tagId, item.explanation().trim());
+                }
+            }
+        }
+        return repo.findChildrenOf(parentConceptId).stream()
+                .filter(r -> r.childConceptId() == childConceptId)
+                .toList();
+    }
+
+    /**
+     * Crystallizes a predefined parameter_type onto a concept on demand.
+     */
+    @Transactional
+    public List<ConceptParameterView> crystallizeParameter(int conceptId, String parameterTypeSlug) {
+        ConceptView concept = repo.findById(conceptId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));
+        ParameterTypeItem paramType = repo.findParameterTypeBySlug(parameterTypeSlug)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Parameter type not found"));
+
+        String systemPrompt = "Provide a concise, factual value for the requested parameter of the given concept.";
+        String userPrompt = """
+                Concept: %s (Subject: %s)
+                Parameter: %s — %s
+                """.formatted(concept.conceptName(), concept.subjectName(), paramType.name(), paramType.description());
+
+        Map<String, Object> schema = Map.of(
+                "type", "object",
+                "additionalProperties", false,
+                "required", List.of("value"),
+                "properties", Map.of("value", Map.of("type", "string"))
+        );
+
+        CrystallizeParameterResult result = gemini.callStructured(
+                systemPrompt, userPrompt, "crystallize_parameter", schema, CrystallizeParameterResult.class);
+
+        repo.addConceptParameter(conceptId, paramType.id(), result.value().trim());
+        return repo.findParametersOf(conceptId);
+    }
+
+    private FocalConceptResponse buildFocal(int conceptId) {
+        ConceptView concept = repo.findById(conceptId).orElseThrow();
+        return new FocalConceptResponse(
+                concept,
+                repo.findParentsOf(conceptId),
+                repo.findChildrenOf(conceptId),
+                repo.findParametersOf(conceptId)
+        );
+    }
+
+    private static String toSlug(String input) {
+        if (input == null) return "";
+        String slug = input.toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("^-+|-+$", "");
+        return slug;
+    }
+
+    private static String toTitle(String slug) {
+        if (slug == null || slug.isBlank()) return "";
+        String[] parts = slug.split("-");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < parts.length; i++) {
+            if (parts[i].isEmpty()) continue;
+            if (sb.length() > 0) sb.append(' ');
+            sb.append(Character.toUpperCase(parts[i].charAt(0))).append(parts[i].substring(1));
+        }
+        return sb.toString();
+    }
+}

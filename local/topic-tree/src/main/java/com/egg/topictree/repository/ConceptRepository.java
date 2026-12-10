@@ -139,6 +139,47 @@ public class ConceptRepository {
                 .list();
     }
 
+    public Optional<ParameterTypeItem> findParameterTypeBySlug(String slug) {
+        return jdbc.sql("SELECT id, slug, name, description FROM parameter_types WHERE slug = :slug")
+                .param("slug", slug)
+                .query(ParameterTypeItem.class)
+                .optional();
+    }
+
+    public int findOrCreateCategory(String slug, String name) {
+        Optional<Integer> existing = jdbc.sql("SELECT id FROM categories WHERE slug = :slug")
+                .param("slug", slug)
+                .query(Integer.class)
+                .optional();
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbc.sql("INSERT INTO categories (slug, name) VALUES (:slug, :name)")
+                .param("slug", slug)
+                .param("name", name)
+                .update(keyHolder);
+        return keyHolder.getKey().intValue();
+    }
+
+    public int findOrCreateSubject(int categoryId, String slug, String name) {
+        Optional<Integer> existing = jdbc.sql("SELECT id FROM subjects WHERE category_id = :categoryId AND slug = :slug")
+                .param("categoryId", categoryId)
+                .param("slug", slug)
+                .query(Integer.class)
+                .optional();
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbc.sql("INSERT INTO subjects (category_id, slug, name) VALUES (:categoryId, :slug, :name)")
+                .param("categoryId", categoryId)
+                .param("slug", slug)
+                .param("name", name)
+                .update(keyHolder);
+        return keyHolder.getKey().intValue();
+    }
+
     // ============================================================
     // CRUD & DAG WRITE HELPERS (Parameterized SQL)
     // ============================================================

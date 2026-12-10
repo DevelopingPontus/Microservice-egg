@@ -1,7 +1,9 @@
 package com.egg.topictree.controller;
 
+import com.egg.topictree.ai.AiDtos.ResolveConceptRequest;
 import com.egg.topictree.model.ConceptModels.*;
 import com.egg.topictree.repository.ConceptRepository;
+import com.egg.topictree.service.ConceptAiService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -13,9 +15,11 @@ import java.util.List;
 public class ConceptController {
 
     private final ConceptRepository repo;
+    private final ConceptAiService aiService;
 
-    public ConceptController(ConceptRepository repo) {
+    public ConceptController(ConceptRepository repo, ConceptAiService aiService) {
         this.repo = repo;
+        this.aiService = aiService;
     }
 
     @GetMapping("/concepts/search")
@@ -93,5 +97,36 @@ public class ConceptController {
     @GetMapping("/reports/reused")
     public List<ReusedConceptReport> reportReused() {
         return repo.reportMostReusedConcepts();
+    }
+
+    // ============================================================
+    // GEMINI AI ENDPOINTS (3-Stage Pipeline + Parameter Crystallization)
+    // ============================================================
+
+    @PostMapping("/concepts/resolve")
+    public ConceptView resolve(@RequestBody ResolveConceptRequest req) {
+        return aiService.resolveOrCreateConcept(req.query());
+    }
+
+    @PostMapping("/concepts/{id}/expand")
+    public FocalConceptResponse expand(@PathVariable int id) {
+        return aiService.expandConcept(id);
+    }
+
+    @PostMapping("/concepts/{id}/define")
+    public ConceptView define(@PathVariable int id) {
+        return aiService.defineConcept(id);
+    }
+
+    @PostMapping("/concepts/{parentId}/relations/{childId}/explain")
+    public List<ConceptRelationView> explainRelation(@PathVariable int parentId, @PathVariable int childId) {
+        return aiService.explainRelation(parentId, childId);
+    }
+
+    @PostMapping("/concepts/{id}/parameters/{parameterTypeSlug}")
+    public List<ConceptParameterView> crystallizeParameter(
+            @PathVariable int id,
+            @PathVariable String parameterTypeSlug) {
+        return aiService.crystallizeParameter(id, parameterTypeSlug);
     }
 }
