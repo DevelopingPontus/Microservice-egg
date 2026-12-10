@@ -30,6 +30,10 @@ See [security.sql](../security.sql) for MySQL user roles and privileges.
    - **What**: Added `GeminiClient` (OpenAI-compatible `json_schema` structured output with retry backoff), `AiDtos`, `ConceptAiService`, and 5 REST endpoints (`/resolve`, `/expand`, `/define`, `/relations/{childId}/explain`, `/parameters/{slug}`).
    - **Why**: Keeps each LLM call laser-focused on one atomic job (discover components by name/category/subject, define on demand, explain relations on demand, crystallize parameters on demand) and caches every result in MySQL so nothing is generated twice.
 
-4. **Added focal-node ("hourglass") DAG UI**
+4. **Added focal-node ("hourglass") DAG UI (`5c96689`)**
    - **What**: Added `src/main/resources/static/index.html` served directly by Spring Boot with a live search-before-LLM bar, parents above, focused concept in the center (with Define, Expand, and predefined parameter buttons), and children below (with Explain relation buttons).
    - **Why**: Lets users traverse the DAG by clicking any parent or child to re-center, while keeping MySQL search ahead of any Gemini call.
+
+5. **Added Docker Compose for MySQL 8.4**
+   - **What**: Added `docker-compose.yml` running `mysql:8.4` with a persistent volume, healthcheck, and auto-initialization mounting `schema.sql` and `seed.sql` into `/docker-entrypoint-initdb.d/`.
+   - **Why**: Gives a reproducible one-command local MySQL instance ready for DBeaver and Spring Boot.
