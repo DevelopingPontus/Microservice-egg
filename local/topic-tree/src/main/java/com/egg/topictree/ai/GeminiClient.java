@@ -83,7 +83,7 @@ public class GeminiClient {
             }
 
             JsonNode root = objectMapper.readTree(response.body());
-            String content = root.path("choices").get(0).path("message").path("content").asText();
+            String content = root.path("choices").get(0).path("message").path("content").asString();
             return objectMapper.readValue(content, responseType);
         } catch (IOException e) {
             throw new IllegalStateException("Failed to call Gemini API", e);
