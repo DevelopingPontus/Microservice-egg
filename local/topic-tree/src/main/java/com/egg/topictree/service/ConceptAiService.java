@@ -54,7 +54,10 @@ public class ConceptAiService {
                 - If the query contains no valid factual concepts, set isValidQuery = false and concepts = [].
                 - For each concept:
                   * If it matches one of the existing concepts, set matchedConceptId to its ID and set name, categorySlug, subjectSlug to null.
-                  * Otherwise set matchedConceptId to null and ALWAYS provide non-null name, categorySlug, and subjectSlug (lowercase kebab-case; reuse existing ones when appropriate, or invent clean ones like 'computer-science' / 'databases' if none exist yet).
+                  * Otherwise set matchedConceptId to null and ALWAYS provide non-null name, categorySlug, and subjectSlug:
+                    - name: Singular, Title Case noun (e.g., 'Table', 'Primary Key', 'SQL' — NEVER plural like 'Tables' or lowercase like 'table', and no redundant subject prefix).
+                    - categorySlug: Broad field (e.g., 'computer-science', 'mathematics').
+                    - subjectSlug: Specific sub-domain inside that category (e.g., 'databases', 'networking'). NEVER repeat the same slug for both categorySlug and subjectSlug.
                 """;
         String userPrompt = """
                 Requested query: %s
@@ -153,8 +156,9 @@ public class ConceptAiService {
             String systemPrompt = """
                     You decompose a single factual concept into the core constituent concepts that make it up.
                     - Only list factual building-block concepts (nouns/ideas), never procedural steps or essay sections.
+                    - Always use singular, Title Case names (e.g., 'Table', 'Row', 'Column', 'Constraint' — NEVER plural like 'Tables' or 'Rows').
                     - Do NOT repeat the subject name as a prefix if redundant.
-                    - Reuse existing categorySlug and subjectSlug values whenever possible.
+                    - categorySlug must be the broad field (e.g., 'computer-science') and subjectSlug the specific sub-domain (e.g., 'databases'); NEVER repeat the same slug for both. Reuse existing ones when appropriate.
                     - If the concept is atomic and cannot be meaningfully broken down further, set isLeaf = true and composedOf = [].
                     """;
             String userPrompt = """
@@ -239,8 +243,9 @@ public class ConceptAiService {
             String systemPrompt = """
                     Identify 2 to 5 larger factual concepts that the given concept is a direct, core component of.
                     - Only list factual parent concepts (nouns/systems/ideas), never vague categories or tasks.
+                    - Always use singular, Title Case names (e.g., 'Relational Database', 'Storage Engine' — NEVER plural).
                     - Do NOT repeat the subject name as a prefix if redundant.
-                    - Reuse existing categorySlug and subjectSlug values whenever possible.
+                    - categorySlug must be the broad field (e.g., 'computer-science') and subjectSlug the specific sub-domain (e.g., 'databases'); NEVER repeat the same slug for both. Reuse existing ones when appropriate.
                     - If this concept is already a broad top-level root concept, set isRoot = true and partOf = [].
                     """;
             String userPrompt = """
