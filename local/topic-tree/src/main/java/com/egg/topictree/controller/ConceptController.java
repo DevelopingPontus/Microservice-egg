@@ -104,8 +104,8 @@ public class ConceptController {
     // ============================================================
 
     @PostMapping("/concepts/resolve")
-    public ConceptView resolve(@RequestBody ResolveConceptRequest req) {
-        return aiService.resolveOrCreateConcept(req.query());
+    public List<ConceptView> resolve(@RequestBody ResolveConceptRequest req) {
+        return aiService.resolveOrCreateConcepts(req.query());
     }
 
     @PostMapping("/concepts/{id}/expand")

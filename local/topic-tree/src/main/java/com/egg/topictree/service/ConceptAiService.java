@@ -27,11 +27,12 @@ public class ConceptAiService {
 
     /**
      * Resolves a user's search query that wasn't picked from existing suggestions:
-     * Gemini checks if it matches an existing concept, rejects nonsense, or returns
-     * a canonical (categorySlug, subjectSlug, name) to insert as an UNEXPANDED stub.
+     * Supports 1 or more concepts in a single query. For each concept:
+     * - If it matches an existing concept, only matchedConceptId is returned (name/category/subject are null).
+     * - Otherwise creates a canonical UNEXPANDED stub.
      */
     @Transactional
-    public ConceptView resolveOrCreateConcept(String rawQuery) {
+    public List<ConceptView> resolveOrCreateConcepts(String rawQuery) {
         if (rawQuery == null || rawQuery.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Query must not be blank");
         }
@@ -49,12 +50,14 @@ public class ConceptAiService {
 
         String systemPrompt = """
                 You are a factual knowledge-graph gatekeeper.
-                Given a user term, decide if it is a valid, context-free factual concept (NOT a personal note, task, or nonsense).
-                - If it matches one of the existing concepts, set matchedConceptId to its ID.
-                - Otherwise set matchedConceptId to null and provide a clean canonical name (no redundant subject prefix, e.g. 'Index' under 'databases'), plus lowercase kebab-case categorySlug and subjectSlug (reuse existing ones when appropriate).
+                Given a user query, extract 1 or more valid, context-free factual concepts (NOT personal notes, tasks, or nonsense).
+                - If the query contains no valid factual concepts, set isValidQuery = false and concepts = [].
+                - For each concept:
+                  * If it matches one of the existing concepts, set matchedConceptId to its ID and set name, categorySlug, subjectSlug to null.
+                  * Otherwise set matchedConceptId to null and provide a clean canonical name (no redundant subject prefix, e.g. 'Index' under 'databases'), plus lowercase kebab-case categorySlug and subjectSlug (reuse existing ones when appropriate).
                 """;
         String userPrompt = """
-                Requested term: %s
+                Requested query: %s
                 Existing categories: %s
                 Existing subjects: %s
                 Closest existing concepts:
@@ -64,38 +67,58 @@ public class ConceptAiService {
         Map<String, Object> schema = Map.of(
                 "type", "object",
                 "additionalProperties", false,
-                "required", List.of("isValidConcept", "matchedConceptId", "name", "categorySlug", "subjectSlug"),
+                "required", List.of("isValidQuery", "concepts"),
                 "properties", Map.of(
-                        "isValidConcept", Map.of("type", "boolean"),
-                        "matchedConceptId", Map.of("type", List.of("integer", "null")),
-                        "name", Map.of("type", "string"),
-                        "categorySlug", Map.of("type", "string"),
-                        "subjectSlug", Map.of("type", "string")
+                        "isValidQuery", Map.of("type", "boolean"),
+                        "concepts", Map.of(
+                                "type", "array",
+                                "items", Map.of(
+                                        "type", "object",
+                                        "additionalProperties", false,
+                                        "required", List.of("matchedConceptId", "name", "categorySlug", "subjectSlug"),
+                                        "properties", Map.of(
+                                                "matchedConceptId", Map.of("type", List.of("integer", "null")),
+                                                "name", Map.of("type", List.of("string", "null")),
+                                                "categorySlug", Map.of("type", List.of("string", "null")),
+                                                "subjectSlug", Map.of("type", List.of("string", "null"))
+                                        )
+                                )
+                        )
                 )
         );
 
-        ResolveConceptResult result = gemini.callStructured(
-                systemPrompt, userPrompt, "resolve_concept", schema, ResolveConceptResult.class);
+        ResolveConceptsResult result = gemini.callStructured(
+                systemPrompt, userPrompt, "resolve_concepts", schema, ResolveConceptsResult.class);
 
-        if (!result.isValidConcept()) {
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+        if (!result.isValidQuery() || result.concepts() == null || result.concepts().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
                     "Input was not recognized as a valid factual concept.");
         }
 
-        if (result.matchedConceptId() != null) {
-            return repo.findById(result.matchedConceptId())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Matched concept not found"));
+        java.util.List<ConceptView> resolved = new java.util.ArrayList<>();
+        for (ResolvedConceptItem item : result.concepts()) {
+            if (item.matchedConceptId() != null) {
+                repo.findById(item.matchedConceptId()).ifPresent(resolved::add);
+                continue;
+            }
+            if (item.name() == null || item.name().isBlank()) continue;
+
+            String catSlug = toSlug(item.categorySlug());
+            String subSlug = toSlug(item.subjectSlug());
+            String conceptSlug = toSlug(item.name());
+            if (catSlug.isEmpty() || subSlug.isEmpty() || conceptSlug.isEmpty()) continue;
+
+            int catId = repo.findOrCreateCategory(catSlug, toTitle(catSlug));
+            int subId = repo.findOrCreateSubject(catId, subSlug, toTitle(subSlug));
+            int conceptId = repo.findOrCreateConceptStub(subId, conceptSlug, item.name().trim());
+            repo.findById(conceptId).ifPresent(resolved::add);
         }
 
-        String catSlug = toSlug(result.categorySlug());
-        String subSlug = toSlug(result.subjectSlug());
-        String conceptSlug = toSlug(result.name());
-
-        int catId = repo.findOrCreateCategory(catSlug, toTitle(catSlug));
-        int subId = repo.findOrCreateSubject(catId, subSlug, toTitle(subSlug));
-        int conceptId = repo.findOrCreateConceptStub(subId, conceptSlug, result.name().trim());
-
-        return repo.findById(conceptId).orElseThrow();
+        if (resolved.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
+                    "No valid concepts could be resolved from the query.");
+        }
+        return resolved;
     }
 
     /**

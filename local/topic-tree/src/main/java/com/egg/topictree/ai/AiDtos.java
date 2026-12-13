@@ -36,12 +36,16 @@ public final class AiDtos {
             String value
     ) {}
 
-    public record ResolveConceptResult(
-            boolean isValidConcept,
+    public record ResolvedConceptItem(
             Integer matchedConceptId,
             String name,
             String categorySlug,
             String subjectSlug
+    ) {}
+
+    public record ResolveConceptsResult(
+            boolean isValidQuery,
+            List<ResolvedConceptItem> concepts
     ) {}
 
     public record ResolveConceptRequest(String query) {}
