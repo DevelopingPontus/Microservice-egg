@@ -76,7 +76,7 @@ public class GeminiClient {
             String requestJson = objectMapper.writeValueAsString(body);
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(baseUrl + "/chat/completions"))
-                    .timeout(Duration.ofSeconds(60))
+                    .timeout(Duration.ofSeconds(120))
                     .header("Content-Type", "application/json")
                     .header("Authorization", "Bearer " + apiKey)
                     .POST(HttpRequest.BodyPublishers.ofString(requestJson))
@@ -99,12 +99,18 @@ public class GeminiClient {
     }
 
     private HttpResponse<String> sendWithRetry(HttpRequest request) throws IOException, InterruptedException {
-        int maxRetries = 4;
+        int maxRetries = 3;
         long baseBackoffMs = 500;
         for (int attempt = 1; attempt <= maxRetries; attempt++) {
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            if (!RETRYABLE_STATUS.contains(response.statusCode()) || attempt == maxRetries) {
-                return response;
+            try {
+                HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+                if (!RETRYABLE_STATUS.contains(response.statusCode()) || attempt == maxRetries) {
+                    return response;
+                }
+            } catch (java.net.http.HttpTimeoutException e) {
+                if (attempt == maxRetries) {
+                    throw e;
+                }
             }
             long jitter = ThreadLocalRandom.current().nextLong(0, 250);
             Thread.sleep((baseBackoffMs * (1L << (attempt - 1))) + jitter);
