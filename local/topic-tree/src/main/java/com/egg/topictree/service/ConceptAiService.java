@@ -355,7 +355,7 @@ public class ConceptAiService {
                 .collect(Collectors.joining(", "));
 
         String systemPrompt = """
-                Suggest 3 to 5 factual parameter types that would be most useful to know about the given concept.
+                Suggest the genuinely relevant factual parameter types that would be useful to know about the given concept (include as many or as few as truly fit).
                 Prefer reusing existing parameter types from the list when they fit; if a domain-specific attribute is clearly useful (e.g., 'time-complexity', 'formula'), propose a new lowercase kebab-case slug with a clean name and short description.
                 """;
         String userPrompt = """
