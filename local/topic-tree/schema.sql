@@ -117,6 +117,7 @@ CREATE TABLE parameter_types (
     id INT AUTO_INCREMENT PRIMARY KEY,
     slug VARCHAR(80) NOT NULL UNIQUE,
     name VARCHAR(100) NOT NULL,
+    parameter_group ENUM('LEARN', 'APPLY', 'METRIC') NOT NULL DEFAULT 'APPLY',
     description VARCHAR(255) NULL,
     -- Enforces lowercase kebab-case slug (case-sensitive 'c' mode)
     CONSTRAINT check_parameter_types_slug
@@ -210,6 +211,7 @@ SELECT
     c.name AS concept_name,
     pt.slug AS parameter_type_slug,
     pt.name AS parameter_type_name,
+    pt.parameter_group,
     cp.value,
     cp.created_at
 FROM concept_parameters cp

@@ -27,6 +27,7 @@ public final class AiDtos {
     public record SuggestedParameterType(
             String slug,
             String name,
+            String parameterGroup,
             String description
     ) {}
 

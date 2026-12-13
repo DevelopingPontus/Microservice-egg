@@ -40,6 +40,10 @@ See [schema.sql](../schema.sql) for the full DDL and [ER_DIAGRAM.md](../ER_DIAGR
    - **What**: Added `concept_aliases` (1:N from `concepts`) populated during Stage 2 (`defineConcept`) with zero extra LLM calls, and updated search/resolve to match aliases and MySQL `FULLTEXT`.
    - **Why**: Lets abbreviations like `"DB"` or `"FK"` match existing concepts immediately in MySQL without calling Gemini.
 
-10. **Added separate upward expansion tracking (`parent_expansion_status`)**
+10. **Added separate upward expansion tracking (`parent_expansion_status`) (`5a2c235`)**
     - **What**: Added `parent_expansion_status ENUM('UNEXPANDED', 'EXPANDING', 'EXPANDED', 'ROOT')` to `concepts` and `v_concept_catalog`, plus `POST /api/concepts/{id}/expand-up` and the **Expand Parents** button in the UI.
     - **Why**: Keeps upward (*"what is this a part of?"*) and downward (*"what makes this up?"*) expansions independent so navigating from one direction never wastes LLM tokens on the other.
+
+11. **Grouped `parameter_types` into 3 lenses (`LEARN | APPLY | METRIC`)**
+    - **What**: Added `parameter_group ENUM('LEARN', 'APPLY', 'METRIC')` to `parameter_types` and `v_concept_parameters`, enforced the enum in `suggestParameters`, and grouped parameters in the UI.
+    - **Why**: Separates study metadata, practical usage (tradeoffs/pitfalls), and objective metrics so Gemini doesn't confuse architectural sub-concepts with parameters.

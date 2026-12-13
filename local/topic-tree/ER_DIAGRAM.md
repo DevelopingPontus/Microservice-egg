@@ -53,6 +53,7 @@ erDiagram
         INT id PK
         VARCHAR slug UK
         VARCHAR name
+        ENUM parameter_group
         VARCHAR description
     }
 

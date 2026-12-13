@@ -351,14 +351,16 @@ public class ConceptAiService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));
 
         String existingParamTypes = repo.findAllParameterTypes().stream()
-                .map(pt -> pt.slug() + " (" + pt.name() + ")")
+                .map(pt -> pt.slug() + " [" + pt.parameterGroup() + "] (" + pt.name() + ")")
                 .collect(Collectors.joining(", "));
 
         String systemPrompt = """
-                Suggest the genuinely relevant factual parameter types that would be useful to know about the given concept (include as many or as few as truly fit).
-                - Parameters must be properties, metrics, tradeoffs, constraints, or metadata attributes (e.g., 'difficulty', 'key-tradeoff', 'time-complexity', 'common-pitfall', 'memory-overhead').
-                - Do NOT suggest sub-components, sub-systems, or child concepts that make up this concept (e.g., do NOT suggest 'Cost Model' as a parameter of 'Query Optimizer' — that is a child concept, not a parameter).
-                - Prefer reusing existing parameter types from the list when they fit; if a domain-specific attribute is clearly useful, propose a new lowercase kebab-case slug with a clean name and short description.
+                Suggest the genuinely relevant factual attributes for the given concept, classified into 3 strict lenses:
+                - LEARN: how to study/understand it (e.g., 'difficulty', 'estimated-study-minutes', 'mental-model', 'analogy').
+                - APPLY: how to use it well in practice (e.g., 'key-tradeoff', 'common-pitfall', 'when-to-use', 'best-practice').
+                - METRIC: objective measurable values, formulas, or limits (e.g., 'time-complexity', 'space-complexity', 'formula', 'typical-latency').
+                Do NOT suggest sub-components, sub-systems, or child concepts (e.g., do NOT suggest 'Storage Engine Architecture' for 'Database' or 'Cost Model' for 'Query Optimizer').
+                Prefer reusing existing parameter types from the list when they fit; otherwise propose a new concise lowercase kebab-case slug with a clean name and short description.
                 """;
         String userPrompt = """
                 Concept: %s (Category: %s, Subject: %s)
@@ -375,10 +377,11 @@ public class ConceptAiService {
                                 "items", Map.of(
                                         "type", "object",
                                         "additionalProperties", false,
-                                        "required", List.of("slug", "name", "description"),
+                                        "required", List.of("slug", "name", "parameterGroup", "description"),
                                         "properties", Map.of(
                                                 "slug", Map.of("type", "string"),
                                                 "name", Map.of("type", "string"),
+                                                "parameterGroup", Map.of("type", "string", "enum", List.of("LEARN", "APPLY", "METRIC")),
                                                 "description", Map.of("type", "string")
                                         )
                                 )
@@ -395,9 +398,10 @@ public class ConceptAiService {
                 String slug = toSlug(item.slug());
                 if (slug.isEmpty()) continue;
                 String name = (item.name() == null || item.name().isBlank()) ? toTitle(slug) : item.name().trim();
+                String group = item.parameterGroup() == null ? "APPLY" : item.parameterGroup().trim().toUpperCase(Locale.ROOT);
                 String desc = (item.description() == null || item.description().isBlank()) ? null : item.description().trim();
-                int id = repo.findOrCreateParameterType(slug, name, desc);
-                suggested.add(new ParameterTypeItem(id, slug, name, desc));
+                int id = repo.findOrCreateParameterType(slug, name, group, desc);
+                suggested.add(new ParameterTypeItem(id, slug, name, group, desc));
             }
         }
         return suggested;

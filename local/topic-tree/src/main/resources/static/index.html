@@ -248,10 +248,25 @@
                 </div>`).join('')}</div>`;
 
         const suggestedForThis = suggestedParamsByConcept.get(concept.conceptId) || [];
-        const missingParamButtons = suggestedForThis
-            .filter(pt => !existingParamSlugs.has(pt.slug))
-            .map(pt => `<button class="small" title="${escapeAttr(pt.description || '')}" onclick="crystallizeParam(this, ${concept.conceptId}, '${pt.slug}')">+ ${escapeHtml(pt.name)}</button>`)
-            .join('');
+        const groups = [
+            { key: 'LEARN', label: 'Learn' },
+            { key: 'APPLY', label: 'Apply' },
+            { key: 'METRIC', label: 'Metrics' }
+        ];
+        const groupedParamsHtml = groups.map(g => {
+            const items = parameters.filter(p => (p.parameterGroup || 'APPLY') === g.key);
+            const buttons = suggestedForThis
+                .filter(pt => (pt.parameterGroup || 'APPLY') === g.key && !existingParamSlugs.has(pt.slug))
+                .map(pt => `<button class="small" title="${escapeAttr(pt.description || '')}" onclick="crystallizeParam(this, ${concept.conceptId}, '${pt.slug}')">+ ${escapeHtml(pt.name)}</button>`)
+                .join('');
+            if (!items.length && !buttons) return '';
+            return `
+                <div style="margin-bottom:10px;">
+                    <div style="font-size:0.7rem; font-weight:700; text-transform:uppercase; color:var(--purple); margin-bottom:4px;">${g.label}</div>
+                    ${items.map(p => `<div class="param-row"><strong>${escapeHtml(p.parameterTypeName)}:</strong> ${escapeHtml(p.value)}</div>`).join('')}
+                    ${buttons ? `<div class="actions" style="margin-top:4px;">${buttons}</div>` : ''}
+                </div>`;
+        }).join('');
 
         dagRoot.innerHTML = `
             <div class="tier-label">Part Of (Parent Concepts)</div>
@@ -296,14 +311,10 @@
                     </div>
                     ${paramsExpanded ? `
                     <div style="margin-top:10px;">
-                        ${parameters.map(p => `
-                            <div class="param-row"><strong>${escapeHtml(p.parameterTypeName)}:</strong> ${escapeHtml(p.value)}</div>
-                        `).join('') || '<div style="font-size:0.82rem;color:var(--muted);margin-bottom:6px;">None crystallized yet.</div>'}
-                        <div class="actions" style="margin-top:6px;">
-                            ${suggestedForThis.length === 0
-                                ? `<button class="small" onclick="suggestParams(this, ${concept.conceptId})">Suggest Relevant Parameters (Gemini)</button>`
-                                : missingParamButtons}
-                        </div>
+                        ${groupedParamsHtml || '<div style="font-size:0.82rem;color:var(--muted);margin-bottom:6px;">None crystallized yet.</div>'}
+                        ${suggestedForThis.length === 0
+                            ? `<div class="actions" style="margin-top:6px;"><button class="small" onclick="suggestParams(this, ${concept.conceptId})">Suggest Relevant Properties (Gemini)</button></div>`
+                            : ''}
                     </div>` : ''}
                 </div>` : ''}
             </div>

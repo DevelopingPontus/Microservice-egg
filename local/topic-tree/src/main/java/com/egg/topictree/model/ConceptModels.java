@@ -43,6 +43,7 @@ public final class ConceptModels {
             String conceptName,
             String parameterTypeSlug,
             String parameterTypeName,
+            String parameterGroup,
             String value,
             Instant createdAt
     ) {}
@@ -62,7 +63,7 @@ public final class ConceptModels {
 
     public record SubjectItem(int id, int categoryId, String slug, String name) {}
 
-    public record ParameterTypeItem(int id, String slug, String name, String description) {}
+    public record ParameterTypeItem(int id, String slug, String name, String parameterGroup, String description) {}
 
     public record CreateConceptRequest(int subjectId, String slug, String name) {}
 

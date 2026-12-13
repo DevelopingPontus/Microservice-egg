@@ -132,10 +132,10 @@ public class ConceptRepository {
     public List<ConceptParameterView> findParametersOf(int conceptId) {
         String sql = """
                 SELECT parameter_id, concept_id, concept_name,
-                       parameter_type_slug, parameter_type_name, value, created_at
+                       parameter_type_slug, parameter_type_name, parameter_group, value, created_at
                 FROM v_concept_parameters
                 WHERE concept_id = :conceptId
-                ORDER BY parameter_type_name ASC
+                ORDER BY parameter_group ASC, parameter_type_name ASC
                 """;
         return jdbc.sql(sql)
                 .param("conceptId", conceptId)
@@ -160,7 +160,7 @@ public class ConceptRepository {
     }
 
     public List<ParameterTypeItem> findAllParameterTypes() {
-        return jdbc.sql("SELECT id, slug, name, description FROM parameter_types ORDER BY name ASC")
+        return jdbc.sql("SELECT id, slug, name, parameter_group, description FROM parameter_types ORDER BY parameter_group ASC, name ASC")
                 .query(ParameterTypeItem.class)
                 .list();
     }
@@ -188,13 +188,13 @@ public class ConceptRepository {
     }
 
     public Optional<ParameterTypeItem> findParameterTypeBySlug(String slug) {
-        return jdbc.sql("SELECT id, slug, name, description FROM parameter_types WHERE slug = :slug")
+        return jdbc.sql("SELECT id, slug, name, parameter_group, description FROM parameter_types WHERE slug = :slug")
                 .param("slug", slug)
                 .query(ParameterTypeItem.class)
                 .optional();
     }
 
-    public int findOrCreateParameterType(String slug, String name, String description) {
+    public int findOrCreateParameterType(String slug, String name, String parameterGroup, String description) {
         Optional<Integer> existing = jdbc.sql("SELECT id FROM parameter_types WHERE slug = :slug")
                 .param("slug", slug)
                 .query(Integer.class)
@@ -202,10 +202,13 @@ public class ConceptRepository {
         if (existing.isPresent()) {
             return existing.get();
         }
+        String group = ("LEARN".equals(parameterGroup) || "APPLY".equals(parameterGroup) || "METRIC".equals(parameterGroup))
+                ? parameterGroup : "APPLY";
         KeyHolder keyHolder = new GeneratedKeyHolder();
-        jdbc.sql("INSERT INTO parameter_types (slug, name, description) VALUES (:slug, :name, :description)")
+        jdbc.sql("INSERT INTO parameter_types (slug, name, parameter_group, description) VALUES (:slug, :name, :parameterGroup, :description)")
                 .param("slug", slug)
                 .param("name", name)
+                .param("parameterGroup", group)
                 .param("description", description)
                 .update(keyHolder);
         return keyHolder.getKey().intValue();
