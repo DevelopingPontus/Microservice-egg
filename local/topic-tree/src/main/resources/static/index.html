@@ -156,7 +156,7 @@
 <div id="toast" class="toast"></div>
 
 <script>
-    let currentConceptId = 2; // Default to "Index" from seed.sql
+    let currentConceptId = null;
     let suggestedParamsByConcept = new Map();
     let paramsExpanded = false;
     let searchTimer = null;
@@ -474,8 +474,21 @@
         return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     }
 
-    // Init
-    loadFocal(currentConceptId);
+    // Init: load first existing concept if any, otherwise prompt user to search/create one
+    (async () => {
+        try {
+            const first = await api('/api/concepts/search?q=&limit=1');
+            if (first.length > 0) {
+                await loadFocal(first[0].conceptId);
+            } else {
+                dagRoot.innerHTML = `<div class="empty-hint" style="margin-top:40px; font-size:0.95rem;">
+                    Your concept DAG is empty.<br>Type any concept in the search bar above and ask Gemini to add it!
+                </div>`;
+            }
+        } catch (err) {
+            dagRoot.innerHTML = `<div class="empty-hint">Could not connect to backend.</div>`;
+        }
+    })();
 </script>
 </body>
 </html>
