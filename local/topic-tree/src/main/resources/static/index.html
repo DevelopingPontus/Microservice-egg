@@ -291,13 +291,13 @@
 
                 <div class="actions">
                     ${concept.parentExpansionStatus === 'UNEXPANDED'
-                        ? `<button onclick="expandParentsCurrent(this, ${concept.conceptId})">&uarr; Expand Parents (Gemini)</button>`
+                        ? `<button onclick="expandParentsCurrent(this, ${concept.conceptId})">&uarr; Expand Parents (AI)</button>`
                         : ''}
                     ${concept.expansionStatus === 'UNEXPANDED'
-                        ? `<button class="primary" onclick="expandCurrent(this, ${concept.conceptId})">&darr; Expand Components (Gemini)</button>`
+                        ? `<button class="primary" onclick="expandCurrent(this, ${concept.conceptId})">&darr; Expand Components (AI)</button>`
                         : ''}
                     ${!concept.definition
-                        ? `<button onclick="defineCurrent(this, ${concept.conceptId})">Define Concept (Gemini)</button>`
+                        ? `<button onclick="defineCurrent(this, ${concept.conceptId})">Define Concept (AI)</button>`
                         : ''}
                 </div>
 
@@ -313,7 +313,7 @@
                     <div style="margin-top:10px;">
                         ${groupedParamsHtml || '<div style="font-size:0.82rem;color:var(--muted);margin-bottom:6px;">None crystallized yet.</div>'}
                         ${suggestedForThis.length === 0
-                            ? `<div class="actions" style="margin-top:6px;"><button class="small" onclick="suggestParams(this, ${concept.conceptId})">Suggest Relevant Properties (Gemini)</button></div>`
+                            ? `<div class="actions" style="margin-top:6px;"><button class="small" onclick="suggestParams(this, ${concept.conceptId})">Suggest Relevant Properties (AI)</button></div>`
                             : ''}
                     </div>` : ''}
                 </div>` : ''}
@@ -340,7 +340,7 @@
             showToast('Expanded parent concepts.');
         } catch (err) {
             showToast('Expand parents failed: ' + err.message);
-            btn.disabled = false; btn.textContent = '↑ Expand Parents (Gemini)';
+            btn.disabled = false; btn.textContent = '↑ Expand Parents (AI)';
         }
     }
 
@@ -352,7 +352,7 @@
             showToast('Expanded concept components.');
         } catch (err) {
             showToast('Expand failed: ' + err.message);
-            btn.disabled = false; btn.textContent = 'Expand Components (Gemini)';
+            btn.disabled = false; btn.textContent = 'Expand Components (AI)';
         }
     }
 
@@ -367,7 +367,7 @@
             showToast(`Concept defined with ${suggested.length} suggested properties.`);
         } catch (err) {
             showToast('Define failed: ' + err.message);
-            btn.disabled = false; btn.textContent = 'Define Concept (Gemini)';
+            btn.disabled = false; btn.textContent = 'Define Concept (AI)';
         }
     }
 
@@ -380,7 +380,7 @@
             showToast(`Suggested ${suggested.length} relevant parameters — click any to crystallize.`);
         } catch (err) {
             showToast('Suggest failed: ' + err.message);
-            btn.disabled = false; btn.textContent = 'Suggest Relevant Parameters (Gemini)';
+            btn.disabled = false; btn.textContent = 'Suggest Relevant Properties (AI)';
         }
     }
 
@@ -423,7 +423,7 @@
                     </div>
                 `).join('') + `
                     <div class="suggestion-item ask-llm-item" onclick="askGeminiResolve('${escapeAttr(q)}')">
-                        <span>+ Not listed? Ask Gemini to resolve "${escapeHtml(q)}"</span>
+                        <span>+ Not listed? Ask AI to resolve "${escapeHtml(q)}"</span>
                     </div>
                 `;
                 suggestionsEl.classList.add('open');
@@ -441,7 +441,7 @@
 
     async function askGeminiResolve(query) {
         suggestionsEl.classList.remove('open');
-        showToast(`Asking Gemini to resolve "${query}"...`);
+        showToast(`Asking AI to resolve "${query}"...`);
         try {
             const concepts = await api('/api/concepts/resolve', {
                 method: 'POST',
@@ -496,7 +496,7 @@
                 await loadFocal(first[0].conceptId);
             } else {
                 dagRoot.innerHTML = `<div class="empty-hint" style="margin-top:40px; font-size:0.95rem;">
-                    Your concept DAG is empty.<br>Type any concept in the search bar above and ask Gemini to add it!
+                    Your concept DAG is empty.<br>Type any concept in the search bar above and ask AI to add it!
                 </div>`;
             }
         } catch (err) {
