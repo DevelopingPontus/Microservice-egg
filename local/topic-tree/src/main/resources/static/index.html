@@ -360,8 +360,11 @@
         btn.disabled = true; btn.textContent = 'Defining...';
         try {
             await api(`/api/concepts/${id}/define`, { method: 'POST' });
+            btn.textContent = 'Suggesting properties...';
+            const suggested = await api(`/api/concepts/${id}/parameters/suggest`, { method: 'POST' });
+            suggestedParamsByConcept.set(id, suggested);
             await loadFocal(id);
-            showToast('Concept defined and saved.');
+            showToast(`Concept defined with ${suggested.length} suggested properties.`);
         } catch (err) {
             showToast('Define failed: ' + err.message);
             btn.disabled = false; btn.textContent = 'Define Concept (Gemini)';
