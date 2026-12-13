@@ -276,13 +276,14 @@
                         : ''}
                 </div>
 
+                ${concept.definition ? `
                 <div class="params-box">
                     <div class="tier-label" style="text-align:left;">Crystallized Parameters</div>
                     ${parameters.map(p => `
                         <div class="param-row"><strong>${escapeHtml(p.parameterTypeName)}:</strong> ${escapeHtml(p.value)}</div>
                     `).join('') || '<div style="font-size:0.82rem;color:var(--muted);margin-bottom:6px;">None crystallized yet.</div>'}
-                    <div class="actions" style="margin-top:6px;">${missingParamButtons}</div>
-                </div>
+                    ${missingParamButtons ? `<div class="actions" style="margin-top:6px;">${missingParamButtons}</div>` : ''}
+                </div>` : ''}
             </div>
 
             <div class="connector">&darr;</div>
@@ -326,8 +327,9 @@
         btn.disabled = true; btn.textContent = 'Defining...';
         try {
             await api(`/api/concepts/${id}/define`, { method: 'POST' });
+            allParameterTypes = await api('/api/parameter-types');
             await loadFocal(id);
-            showToast('Concept defined and saved.');
+            showToast('Concept defined and parameters crystallized.');
         } catch (err) {
             showToast('Define failed: ' + err.message);
             btn.disabled = false; btn.textContent = 'Define Concept (Gemini)';
