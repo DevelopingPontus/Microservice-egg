@@ -24,6 +24,7 @@ public class GeminiClient {
     private final String baseUrl;
     private final String apiKey;
     private final String model;
+    private final String reasoningEffort;
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
 
@@ -31,10 +32,12 @@ public class GeminiClient {
             @Value("${app.ai.base-url}") String baseUrl,
             @Value("${app.ai.api-key}") String apiKey,
             @Value("${app.ai.model}") String model,
+            @Value("${app.ai.reasoning-effort:low}") String reasoningEffort,
             ObjectMapper objectMapper) {
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
         this.apiKey = apiKey;
         this.model = model;
+        this.reasoningEffort = reasoningEffort;
         this.objectMapper = objectMapper;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(15))
@@ -51,21 +54,23 @@ public class GeminiClient {
             throw new IllegalStateException("GEMINI_API_KEY is not configured.");
         }
 
-        Map<String, Object> body = Map.of(
-                "model", model,
-                "messages", List.of(
-                        Map.of("role", "system", "content", systemPrompt),
-                        Map.of("role", "user", "content", userPrompt)
-                ),
-                "response_format", Map.of(
-                        "type", "json_schema",
-                        "json_schema", Map.of(
-                                "name", schemaName,
-                                "strict", true,
-                                "schema", jsonSchema
-                        )
+        java.util.LinkedHashMap<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("model", model);
+        if (reasoningEffort != null && !reasoningEffort.isBlank()) {
+            body.put("reasoning_effort", reasoningEffort);
+        }
+        body.put("messages", List.of(
+                Map.of("role", "system", "content", systemPrompt),
+                Map.of("role", "user", "content", userPrompt)
+        ));
+        body.put("response_format", Map.of(
+                "type", "json_schema",
+                "json_schema", Map.of(
+                        "name", schemaName,
+                        "strict", true,
+                        "schema", jsonSchema
                 )
-        );
+        ));
 
         try {
             String requestJson = objectMapper.writeValueAsString(body);
