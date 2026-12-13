@@ -54,7 +54,7 @@ public class ConceptAiService {
                 - If the query contains no valid factual concepts, set isValidQuery = false and concepts = [].
                 - For each concept:
                   * If it matches one of the existing concepts, set matchedConceptId to its ID and set name, categorySlug, subjectSlug to null.
-                  * Otherwise set matchedConceptId to null and provide a clean canonical name (no redundant subject prefix, e.g. 'Index' under 'databases'), plus lowercase kebab-case categorySlug and subjectSlug (reuse existing ones when appropriate).
+                  * Otherwise set matchedConceptId to null and ALWAYS provide non-null name, categorySlug, and subjectSlug (lowercase kebab-case; reuse existing ones when appropriate, or invent clean ones like 'computer-science' / 'databases' if none exist yet).
                 """;
         String userPrompt = """
                 Requested query: %s
@@ -62,7 +62,11 @@ public class ConceptAiService {
                 Existing subjects: %s
                 Closest existing concepts:
                 %s
-                """.formatted(rawQuery.trim(), categoriesList, subjectsList, candidateList.isEmpty() ? "(none)" : candidateList);
+                """.formatted(
+                rawQuery.trim(),
+                categoriesList.isEmpty() ? "(none yet - create a clean broad categorySlug)" : categoriesList,
+                subjectsList.isEmpty() ? "(none yet - create a clean subjectSlug)" : subjectsList,
+                candidateList.isEmpty() ? "(none)" : candidateList);
 
         Map<String, Object> schema = Map.of(
                 "type", "object",
@@ -109,7 +113,9 @@ public class ConceptAiService {
             String catSlug = toSlug(item.categorySlug());
             String subSlug = toSlug(item.subjectSlug());
             String conceptSlug = toSlug(item.name());
-            if (catSlug.isEmpty() || subSlug.isEmpty() || conceptSlug.isEmpty()) continue;
+            if (conceptSlug.isEmpty()) continue;
+            if (catSlug.isEmpty()) catSlug = "general";
+            if (subSlug.isEmpty()) subSlug = "general";
 
             int catId = repo.findOrCreateCategory(catSlug, toTitle(catSlug));
             int subId = repo.findOrCreateSubject(catId, subSlug, toTitle(subSlug));
