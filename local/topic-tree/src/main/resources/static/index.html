@@ -157,7 +157,7 @@
 
 <script>
     let currentConceptId = 2; // Default to "Index" from seed.sql
-    let allParameterTypes = [];
+    let suggestedParamsByConcept = new Map();
     let searchTimer = null;
 
     const searchInput = document.getElementById('searchInput');
@@ -238,9 +238,10 @@
                         : ''}
                 </div>`).join('')}</div>`;
 
-        const missingParamButtons = allParameterTypes
+        const suggestedForThis = suggestedParamsByConcept.get(concept.conceptId) || [];
+        const missingParamButtons = suggestedForThis
             .filter(pt => !existingParamSlugs.has(pt.slug))
-            .map(pt => `<button class="small" onclick="crystallizeParam(this, ${concept.conceptId}, '${pt.slug}')">+ ${escapeHtml(pt.name)}</button>`)
+            .map(pt => `<button class="small" title="${escapeAttr(pt.description || '')}" onclick="crystallizeParam(this, ${concept.conceptId}, '${pt.slug}')">+ ${escapeHtml(pt.name)}</button>`)
             .join('');
 
         dagRoot.innerHTML = `
@@ -282,7 +283,11 @@
                     ${parameters.map(p => `
                         <div class="param-row"><strong>${escapeHtml(p.parameterTypeName)}:</strong> ${escapeHtml(p.value)}</div>
                     `).join('') || '<div style="font-size:0.82rem;color:var(--muted);margin-bottom:6px;">None crystallized yet.</div>'}
-                    ${missingParamButtons ? `<div class="actions" style="margin-top:6px;">${missingParamButtons}</div>` : ''}
+                    <div class="actions" style="margin-top:6px;">
+                        ${suggestedForThis.length === 0
+                            ? `<button class="small" onclick="suggestParams(this, ${concept.conceptId})">Suggest Relevant Parameters (Gemini)</button>`
+                            : missingParamButtons}
+                    </div>
                 </div>` : ''}
             </div>
 
@@ -327,12 +332,24 @@
         btn.disabled = true; btn.textContent = 'Defining...';
         try {
             await api(`/api/concepts/${id}/define`, { method: 'POST' });
-            allParameterTypes = await api('/api/parameter-types');
             await loadFocal(id);
-            showToast('Concept defined and parameters crystallized.');
+            showToast('Concept defined and saved.');
         } catch (err) {
             showToast('Define failed: ' + err.message);
             btn.disabled = false; btn.textContent = 'Define Concept (Gemini)';
+        }
+    }
+
+    async function suggestParams(btn, conceptId) {
+        btn.disabled = true; btn.textContent = 'Finding relevant parameters...';
+        try {
+            const suggested = await api(`/api/concepts/${conceptId}/parameters/suggest`, { method: 'POST' });
+            suggestedParamsByConcept.set(conceptId, suggested);
+            await loadFocal(conceptId);
+            showToast(`Suggested ${suggested.length} relevant parameters — click any to crystallize.`);
+        } catch (err) {
+            showToast('Suggest failed: ' + err.message);
+            btn.disabled = false; btn.textContent = 'Suggest Relevant Parameters (Gemini)';
         }
     }
 
@@ -441,12 +458,7 @@
     }
 
     // Init
-    (async () => {
-        try {
-            allParameterTypes = await api('/api/parameter-types');
-        } catch (_) {}
-        await loadFocal(currentConceptId);
-    })();
+    loadFocal(currentConceptId);
 </script>
 </body>
 </html>

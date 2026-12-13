@@ -128,6 +128,11 @@ public class ConceptController {
         return aiService.explainRelation(parentId, childId);
     }
 
+    @PostMapping("/concepts/{id}/parameters/suggest")
+    public List<ParameterTypeItem> suggestParameters(@PathVariable int id) {
+        return aiService.suggestParameters(id);
+    }
+
     @PostMapping("/concepts/{id}/parameters/{parameterTypeSlug}")
     public List<ConceptParameterView> crystallizeParameter(
             @PathVariable int id,

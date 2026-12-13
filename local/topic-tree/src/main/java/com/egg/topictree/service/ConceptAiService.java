@@ -305,44 +305,24 @@ public class ConceptAiService {
             return concept;
         }
 
-        String existingParamTypes = repo.findAllParameterTypes().stream()
-                .map(ParameterTypeItem::slug)
-                .collect(Collectors.joining(", "));
-
         String systemPrompt = """
                 Provide a concise, objective, context-free definition (what it is), purpose (why it exists / what problem it solves),
-                0 to 4 common abbreviations or alternate names (aliases, e.g. 'DB', 'RDBMS', 'FK'),
-                and 1 to 4 relevant factual parameters for the given concept.
-                For parameters, prefer reusing an existing parameterTypeSlug from the list when it fits; if a domain-specific attribute is clearly useful (e.g., 'time-complexity', 'formula'), propose a new concise lowercase kebab-case parameterTypeSlug.
+                and 0 to 4 common abbreviations or alternate names (aliases, e.g. 'DB', 'RDBMS', 'FK') for the given concept.
                 Keep definition and purpose to 1-2 clear sentences each.
                 """;
-        String userPrompt = """
-                Concept: %s (Category: %s, Subject: %s)
-                Existing parameterTypeSlug values: %s
-                """.formatted(concept.conceptName(), concept.categoryName(), concept.subjectName(), existingParamTypes);
+        String userPrompt = "Concept: %s (Category: %s, Subject: %s)"
+                .formatted(concept.conceptName(), concept.categoryName(), concept.subjectName());
 
         Map<String, Object> schema = Map.of(
                 "type", "object",
                 "additionalProperties", false,
-                "required", List.of("definition", "purpose", "aliases", "parameters"),
+                "required", List.of("definition", "purpose", "aliases"),
                 "properties", Map.of(
                         "definition", Map.of("type", "string"),
                         "purpose", Map.of("type", "string"),
                         "aliases", Map.of(
                                 "type", "array",
                                 "items", Map.of("type", "string")
-                        ),
-                        "parameters", Map.of(
-                                "type", "array",
-                                "items", Map.of(
-                                        "type", "object",
-                                        "additionalProperties", false,
-                                        "required", List.of("parameterTypeSlug", "value"),
-                                        "properties", Map.of(
-                                                "parameterTypeSlug", Map.of("type", "string"),
-                                                "value", Map.of("type", "string")
-                                        )
-                                )
                         )
                 )
         );
@@ -358,15 +338,67 @@ public class ConceptAiService {
                 }
             }
         }
-        if (result.parameters() != null) {
-            for (CrystallizedParam param : result.parameters()) {
-                String paramSlug = toSlug(param.parameterTypeSlug());
-                if (paramSlug.isEmpty() || param.value() == null || param.value().isBlank()) continue;
-                int paramTypeId = repo.findOrCreateParameterType(paramSlug, toTitle(paramSlug), null);
-                repo.addConceptParameter(conceptId, paramTypeId, param.value().trim());
+        return repo.findById(conceptId).orElseThrow();
+    }
+
+    /**
+     * Suggests 3 to 5 relevant parameter types a user might want to crystallize for this concept,
+     * reusing existing parameter_types when they fit or creating new domain-specific ones.
+     */
+    @Transactional
+    public List<ParameterTypeItem> suggestParameters(int conceptId) {
+        ConceptView concept = repo.findById(conceptId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));
+
+        String existingParamTypes = repo.findAllParameterTypes().stream()
+                .map(pt -> pt.slug() + " (" + pt.name() + ")")
+                .collect(Collectors.joining(", "));
+
+        String systemPrompt = """
+                Suggest 3 to 5 factual parameter types that would be most useful to know about the given concept.
+                Prefer reusing existing parameter types from the list when they fit; if a domain-specific attribute is clearly useful (e.g., 'time-complexity', 'formula'), propose a new lowercase kebab-case slug with a clean name and short description.
+                """;
+        String userPrompt = """
+                Concept: %s (Category: %s, Subject: %s)
+                Existing parameter types: %s
+                """.formatted(concept.conceptName(), concept.categoryName(), concept.subjectName(), existingParamTypes);
+
+        Map<String, Object> schema = Map.of(
+                "type", "object",
+                "additionalProperties", false,
+                "required", List.of("parameterTypes"),
+                "properties", Map.of(
+                        "parameterTypes", Map.of(
+                                "type", "array",
+                                "items", Map.of(
+                                        "type", "object",
+                                        "additionalProperties", false,
+                                        "required", List.of("slug", "name", "description"),
+                                        "properties", Map.of(
+                                                "slug", Map.of("type", "string"),
+                                                "name", Map.of("type", "string"),
+                                                "description", Map.of("type", "string")
+                                        )
+                                )
+                        )
+                )
+        );
+
+        SuggestParametersResult result = gemini.callStructured(
+                systemPrompt, userPrompt, "suggest_parameters", schema, SuggestParametersResult.class);
+
+        java.util.List<ParameterTypeItem> suggested = new java.util.ArrayList<>();
+        if (result.parameterTypes() != null) {
+            for (SuggestedParameterType item : result.parameterTypes()) {
+                String slug = toSlug(item.slug());
+                if (slug.isEmpty()) continue;
+                String name = (item.name() == null || item.name().isBlank()) ? toTitle(slug) : item.name().trim();
+                String desc = (item.description() == null || item.description().isBlank()) ? null : item.description().trim();
+                int id = repo.findOrCreateParameterType(slug, name, desc);
+                suggested.add(new ParameterTypeItem(id, slug, name, desc));
             }
         }
-        return repo.findById(conceptId).orElseThrow();
+        return suggested;
     }
 
     /**
