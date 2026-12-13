@@ -123,3 +123,11 @@ INSERT INTO concept_parameters (concept_id, parameter_type_id, value) VALUES
     (5, 2, '45'),
     (8, 1, 'Advanced'),
     (8, 2, '60');
+
+-- 9. Concept Aliases (Common abbreviations & alternate names for instant search)
+INSERT INTO concept_aliases (concept_id, alias) VALUES
+    (1, 'DB'),
+    (1, 'RDBMS'),
+    (2, 'DB Index'),
+    (6, 'FK'),
+    (8, 'Balanced Tree');

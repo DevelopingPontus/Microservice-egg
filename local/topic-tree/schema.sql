@@ -140,6 +140,19 @@ CREATE TABLE concept_parameters (
         ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- 9. Concept Aliases (1:N abbreviations & alternate names populated during Define)
+CREATE TABLE concept_aliases (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    concept_id INT NOT NULL,
+    alias VARCHAR(120) NOT NULL,
+    UNIQUE KEY unique_concept_aliases_concept_alias (concept_id, alias),
+    INDEX index_concept_aliases_alias (alias),
+    CONSTRAINT fk_concept_aliases_concept
+        FOREIGN KEY (concept_id) REFERENCES concepts(id)
+        ON DELETE CASCADE
+        ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ============================================================
 -- VIEWS: Application Read Patterns
 -- ============================================================

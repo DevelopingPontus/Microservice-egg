@@ -32,6 +32,10 @@ See [schema.sql](../schema.sql) for the full DDL and [ER_DIAGRAM.md](../ER_DIAGR
    - **What**: Added `INDEX idx_cc_child_parent (child_concept_id, parent_concept_id)` on `concept_components` and created `v_concept_catalog` (with `CONCAT_WS('/', ...)` `full_slug`), `v_concept_relations`, and `v_concept_parameters`.
    - **Why**: Supports the focal-node ("hourglass") UI that traverses both upward (parents) and downward (children) from a selected concept, while keeping `full_slug` computed dynamically in 3NF and avoiding repeated multi-table joins.
 
-8. **Made MySQL defaults explicit in `schema.sql`**
+8. **Made MySQL defaults explicit in `schema.sql` (`4f2595e`)**
    - **What**: Added explicit `ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci` to every table and explicit `ON UPDATE RESTRICT` alongside every `ON DELETE` foreign key rule.
    - **Why**: Avoids relying on implicit server defaults so the schema behaves identically across any MySQL environment.
+
+9. **Added `concept_aliases` table and `FULLTEXT` candidate search**
+   - **What**: Added `concept_aliases` (1:N from `concepts`) populated during Stage 2 (`defineConcept`) with zero extra LLM calls, and updated search/resolve to match aliases and MySQL `FULLTEXT`.
+   - **Why**: Lets abbreviations like `"DB"` or `"FK"` match existing concepts immediately in MySQL without calling Gemini.

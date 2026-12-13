@@ -37,7 +37,7 @@ public class ConceptAiService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Query must not be blank");
         }
 
-        List<ConceptView> candidates = repo.searchConcepts(rawQuery, "name", 10, 0);
+        List<ConceptView> candidates = repo.findCandidatesFullText(rawQuery, 10);
         String candidateList = candidates.stream()
                 .map(c -> c.conceptId() + ": " + c.fullSlug() + " (" + c.conceptName() + ")")
                 .collect(Collectors.joining("\n"));
@@ -220,8 +220,8 @@ public class ConceptAiService {
         }
 
         String systemPrompt = """
-                Provide a concise, objective, context-free definition (what it is) and purpose (why it exists / what problem it solves) for the given concept.
-                Keep each to 1-2 clear sentences.
+                Provide a concise, objective, context-free definition (what it is), purpose (why it exists / what problem it solves), and 0 to 4 common abbreviations or alternate names (aliases, e.g. 'DB', 'RDBMS', 'FK') for the given concept.
+                Keep definition and purpose to 1-2 clear sentences each.
                 """;
         String userPrompt = "Concept: %s (Category: %s, Subject: %s)"
                 .formatted(concept.conceptName(), concept.categoryName(), concept.subjectName());
@@ -229,10 +229,14 @@ public class ConceptAiService {
         Map<String, Object> schema = Map.of(
                 "type", "object",
                 "additionalProperties", false,
-                "required", List.of("definition", "purpose"),
+                "required", List.of("definition", "purpose", "aliases"),
                 "properties", Map.of(
                         "definition", Map.of("type", "string"),
-                        "purpose", Map.of("type", "string")
+                        "purpose", Map.of("type", "string"),
+                        "aliases", Map.of(
+                                "type", "array",
+                                "items", Map.of("type", "string")
+                        )
                 )
         );
 
@@ -240,6 +244,13 @@ public class ConceptAiService {
                 systemPrompt, userPrompt, "define_concept", schema, DefineConceptResult.class);
 
         repo.updateDefinition(conceptId, result.definition().trim(), result.purpose().trim());
+        if (result.aliases() != null) {
+            for (String alias : result.aliases()) {
+                if (alias != null && !alias.isBlank()) {
+                    repo.addConceptAlias(conceptId, alias.trim());
+                }
+            }
+        }
         return repo.findById(conceptId).orElseThrow();
     }
 

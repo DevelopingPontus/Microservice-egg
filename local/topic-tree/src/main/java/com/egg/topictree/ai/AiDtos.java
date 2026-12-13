@@ -20,7 +20,8 @@ public final class AiDtos {
 
     public record DefineConceptResult(
             String definition,
-            String purpose
+            String purpose,
+            List<String> aliases
     ) {}
 
     public record TaggedExplanation(

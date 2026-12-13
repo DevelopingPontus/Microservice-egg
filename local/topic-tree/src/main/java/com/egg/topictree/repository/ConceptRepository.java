@@ -46,13 +46,18 @@ public class ConceptRepository {
 
         String pattern = "%" + (query == null ? "" : query.trim()) + "%";
         String sql = """
-                SELECT concept_id, full_slug, concept_slug, concept_name, definition, purpose,
-                       expansion_status, created_at, subject_id, subject_slug, subject_name,
-                       category_id, category_slug, category_name
-                FROM v_concept_catalog
-                WHERE concept_name LIKE :pattern
-                   OR full_slug LIKE :pattern
-                   OR definition LIKE :pattern
+                SELECT v.concept_id, v.full_slug, v.concept_slug, v.concept_name, v.definition, v.purpose,
+                       v.expansion_status, v.created_at, v.subject_id, v.subject_slug, v.subject_name,
+                       v.category_id, v.category_slug, v.category_name
+                FROM v_concept_catalog v
+                WHERE v.concept_name LIKE :pattern
+                   OR v.full_slug LIKE :pattern
+                   OR v.definition LIKE :pattern
+                   OR EXISTS (
+                       SELECT 1 FROM concept_aliases ca
+                       WHERE ca.concept_id = v.concept_id
+                         AND ca.alias LIKE :pattern
+                   )
                 ORDER BY %s
                 LIMIT :limit OFFSET :offset
                 """.formatted(orderColumn);
@@ -63,6 +68,33 @@ public class ConceptRepository {
                 .param("offset", Math.max(offset, 0))
                 .query(ConceptView.class)
                 .list();
+    }
+
+    /**
+     * Multi-word candidate lookup using MySQL FULLTEXT index, falling back to LIKE + aliases
+     * for short terms (e.g., 2-letter abbreviations like "db").
+     */
+    public List<ConceptView> findCandidatesFullText(String query, int limit) {
+        String trimmed = query == null ? "" : query.trim();
+        if (trimmed.isEmpty()) {
+            return List.of();
+        }
+        String sql = """
+                SELECT v.concept_id, v.full_slug, v.concept_slug, v.concept_name, v.definition, v.purpose,
+                       v.expansion_status, v.created_at, v.subject_id, v.subject_slug, v.subject_name,
+                       v.category_id, v.category_slug, v.category_name
+                FROM v_concept_catalog v
+                JOIN concepts c ON c.id = v.concept_id
+                WHERE MATCH(c.name, c.definition) AGAINST (:query IN NATURAL LANGUAGE MODE)
+                LIMIT :limit
+                """;
+        List<ConceptView> fullTextMatches = jdbc.sql(sql)
+                .param("query", trimmed)
+                .param("limit", Math.clamp(limit, 1, 50))
+                .query(ConceptView.class)
+                .list();
+
+        return fullTextMatches.isEmpty() ? searchConcepts(trimmed, "name", limit, 0) : fullTextMatches;
     }
 
     /** Above the center node: concepts that this concept is a component of. */
@@ -291,6 +323,16 @@ public class ConceptRepository {
                 .param("conceptId", conceptId)
                 .param("parameterTypeId", parameterTypeId)
                 .param("value", value)
+                .update();
+    }
+
+    public int addConceptAlias(int conceptId, String alias) {
+        return jdbc.sql("""
+                INSERT IGNORE INTO concept_aliases (concept_id, alias)
+                VALUES (:conceptId, :alias)
+                """)
+                .param("conceptId", conceptId)
+                .param("alias", alias)
                 .update();
     }
 
