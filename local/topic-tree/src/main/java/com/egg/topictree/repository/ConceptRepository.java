@@ -139,6 +139,22 @@ public class ConceptRepository {
                 .list();
     }
 
+    public int findOrCreatePurposeTag(String slug, String name) {
+        Optional<Integer> existing = jdbc.sql("SELECT id FROM purpose_tags WHERE slug = :slug")
+                .param("slug", slug)
+                .query(Integer.class)
+                .optional();
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbc.sql("INSERT INTO purpose_tags (slug, name) VALUES (:slug, :name)")
+                .param("slug", slug)
+                .param("name", name)
+                .update(keyHolder);
+        return keyHolder.getKey().intValue();
+    }
+
     public Optional<ParameterTypeItem> findParameterTypeBySlug(String slug) {
         return jdbc.sql("SELECT id, slug, name, description FROM parameter_types WHERE slug = :slug")
                 .param("slug", slug)

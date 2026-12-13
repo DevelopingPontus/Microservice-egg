@@ -231,19 +231,20 @@ public class ConceptAiService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Child concept not found"));
 
         List<LookupItem> tags = repo.findAllPurposeTags();
-        Map<String, Integer> tagIdsBySlug = tags.stream()
-                .collect(Collectors.toMap(LookupItem::slug, LookupItem::id));
-        String allowedTags = String.join(", ", tagIdsBySlug.keySet());
+        String existingTags = tags.stream()
+                .map(LookupItem::slug)
+                .collect(Collectors.joining(", "));
 
         String systemPrompt = """
                 Explain why the child concept is a component of the parent concept.
-                Pick 1 to 2 matching purposeTagSlug values ONLY from the allowed list, with a concise 1-sentence explanation for each.
+                Return 1 to 2 items. Prefer reusing an existing purposeTagSlug from the list when one fits; if none fit well, propose a new concise single-word lowercase kebab-case purposeTagSlug (e.g., 'secure', 'modular').
+                Keep each explanation to 1 clear sentence.
                 """;
         String userPrompt = """
                 Parent concept: %s (%s)
                 Child concept: %s (%s)
-                Allowed purposeTagSlug values: %s
-                """.formatted(parent.conceptName(), parent.subjectName(), child.conceptName(), child.subjectName(), allowedTags);
+                Existing purposeTagSlug values: %s
+                """.formatted(parent.conceptName(), parent.subjectName(), child.conceptName(), child.subjectName(), existingTags);
 
         Map<String, Object> schema = Map.of(
                 "type", "object",
@@ -270,10 +271,10 @@ public class ConceptAiService {
 
         if (result.purposes() != null) {
             for (TaggedExplanation item : result.purposes()) {
-                Integer tagId = tagIdsBySlug.get(toSlug(item.purposeTagSlug()));
-                if (tagId != null) {
-                    repo.addRelationPurpose(parentConceptId, childConceptId, tagId, item.explanation().trim());
-                }
+                String tagSlug = toSlug(item.purposeTagSlug());
+                if (tagSlug.isEmpty()) continue;
+                int tagId = repo.findOrCreatePurposeTag(tagSlug, toTitle(tagSlug));
+                repo.addRelationPurpose(parentConceptId, childConceptId, tagId, item.explanation().trim());
             }
         }
         return repo.findChildrenOf(parentConceptId).stream()
