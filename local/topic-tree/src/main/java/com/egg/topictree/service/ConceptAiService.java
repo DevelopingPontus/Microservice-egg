@@ -97,9 +97,12 @@ public class ConceptAiService {
 
         java.util.List<ConceptView> resolved = new java.util.ArrayList<>();
         for (ResolvedConceptItem item : result.concepts()) {
-            if (item.matchedConceptId() != null) {
-                repo.findById(item.matchedConceptId()).ifPresent(resolved::add);
-                continue;
+            if (item.matchedConceptId() != null && item.matchedConceptId() > 0) {
+                var existing = repo.findById(item.matchedConceptId());
+                if (existing.isPresent()) {
+                    resolved.add(existing.get());
+                    continue;
+                }
             }
             if (item.name() == null || item.name().isBlank()) continue;
 
