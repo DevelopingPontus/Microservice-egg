@@ -34,6 +34,10 @@ See [security.sql](../security.sql) for MySQL user roles and privileges.
    - **What**: Added `src/main/resources/static/index.html` served directly by Spring Boot with a live search-before-LLM bar, parents above, focused concept in the center (with Define, Expand, and predefined parameter buttons), and children below (with Explain relation buttons).
    - **Why**: Lets users traverse the DAG by clicking any parent or child to re-center, while keeping MySQL search ahead of any Gemini call.
 
-5. **Added Docker Compose for MySQL 8.4**
+5. **Added Docker Compose for MySQL 8.4 (`5459e2f`)**
    - **What**: Added `docker-compose.yml` running `mysql:8.4` with a persistent volume, healthcheck, and auto-initialization mounting `schema.sql` and `seed.sql` into `/docker-entrypoint-initdb.d/`.
    - **Why**: Gives a reproducible one-command local MySQL instance ready for DBeaver and Spring Boot.
+
+6. **Dynamic `parameter_types` crystallization during Define**
+   - **What**: Extended `defineConcept` to pass existing `parameter_types` slugs and save 1–4 relevant factual parameters (reusing existing types or creating new ones via `findOrCreateParameterType`).
+   - **Why**: Lets domain-specific parameters (e.g., `time-complexity`, `formula`) grow organically like `purpose_tags` with zero extra LLM calls.

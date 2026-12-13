@@ -24,10 +24,16 @@ public final class AiDtos {
             List<DiscoveredConcept> partOf
     ) {}
 
+    public record CrystallizedParam(
+            String parameterTypeSlug,
+            String value
+    ) {}
+
     public record DefineConceptResult(
             String definition,
             String purpose,
-            List<String> aliases
+            List<String> aliases,
+            List<CrystallizedParam> parameters
     ) {}
 
     public record TaggedExplanation(

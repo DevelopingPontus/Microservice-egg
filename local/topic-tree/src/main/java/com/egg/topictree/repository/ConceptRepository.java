@@ -194,6 +194,23 @@ public class ConceptRepository {
                 .optional();
     }
 
+    public int findOrCreateParameterType(String slug, String name, String description) {
+        Optional<Integer> existing = jdbc.sql("SELECT id FROM parameter_types WHERE slug = :slug")
+                .param("slug", slug)
+                .query(Integer.class)
+                .optional();
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbc.sql("INSERT INTO parameter_types (slug, name, description) VALUES (:slug, :name, :description)")
+                .param("slug", slug)
+                .param("name", name)
+                .param("description", description)
+                .update(keyHolder);
+        return keyHolder.getKey().intValue();
+    }
+
     public int findOrCreateCategory(String slug, String name) {
         Optional<Integer> existing = jdbc.sql("SELECT id FROM categories WHERE slug = :slug")
                 .param("slug", slug)

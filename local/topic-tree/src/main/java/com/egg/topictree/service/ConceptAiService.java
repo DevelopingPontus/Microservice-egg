@@ -305,23 +305,44 @@ public class ConceptAiService {
             return concept;
         }
 
+        String existingParamTypes = repo.findAllParameterTypes().stream()
+                .map(ParameterTypeItem::slug)
+                .collect(Collectors.joining(", "));
+
         String systemPrompt = """
-                Provide a concise, objective, context-free definition (what it is), purpose (why it exists / what problem it solves), and 0 to 4 common abbreviations or alternate names (aliases, e.g. 'DB', 'RDBMS', 'FK') for the given concept.
+                Provide a concise, objective, context-free definition (what it is), purpose (why it exists / what problem it solves),
+                0 to 4 common abbreviations or alternate names (aliases, e.g. 'DB', 'RDBMS', 'FK'),
+                and 1 to 4 relevant factual parameters for the given concept.
+                For parameters, prefer reusing an existing parameterTypeSlug from the list when it fits; if a domain-specific attribute is clearly useful (e.g., 'time-complexity', 'formula'), propose a new concise lowercase kebab-case parameterTypeSlug.
                 Keep definition and purpose to 1-2 clear sentences each.
                 """;
-        String userPrompt = "Concept: %s (Category: %s, Subject: %s)"
-                .formatted(concept.conceptName(), concept.categoryName(), concept.subjectName());
+        String userPrompt = """
+                Concept: %s (Category: %s, Subject: %s)
+                Existing parameterTypeSlug values: %s
+                """.formatted(concept.conceptName(), concept.categoryName(), concept.subjectName(), existingParamTypes);
 
         Map<String, Object> schema = Map.of(
                 "type", "object",
                 "additionalProperties", false,
-                "required", List.of("definition", "purpose", "aliases"),
+                "required", List.of("definition", "purpose", "aliases", "parameters"),
                 "properties", Map.of(
                         "definition", Map.of("type", "string"),
                         "purpose", Map.of("type", "string"),
                         "aliases", Map.of(
                                 "type", "array",
                                 "items", Map.of("type", "string")
+                        ),
+                        "parameters", Map.of(
+                                "type", "array",
+                                "items", Map.of(
+                                        "type", "object",
+                                        "additionalProperties", false,
+                                        "required", List.of("parameterTypeSlug", "value"),
+                                        "properties", Map.of(
+                                                "parameterTypeSlug", Map.of("type", "string"),
+                                                "value", Map.of("type", "string")
+                                        )
+                                )
                         )
                 )
         );
@@ -335,6 +356,14 @@ public class ConceptAiService {
                 if (alias != null && !alias.isBlank()) {
                     repo.addConceptAlias(conceptId, alias.trim());
                 }
+            }
+        }
+        if (result.parameters() != null) {
+            for (CrystallizedParam param : result.parameters()) {
+                String paramSlug = toSlug(param.parameterTypeSlug());
+                if (paramSlug.isEmpty() || param.value() == null || param.value().isBlank()) continue;
+                int paramTypeId = repo.findOrCreateParameterType(paramSlug, toTitle(paramSlug), null);
+                repo.addConceptParameter(conceptId, paramTypeId, param.value().trim());
             }
         }
         return repo.findById(conceptId).orElseThrow();
