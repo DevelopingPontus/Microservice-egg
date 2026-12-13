@@ -18,6 +18,12 @@ public final class AiDtos {
             List<DiscoveredConcept> composedOf
     ) {}
 
+    public record DiscoverParentsResult(
+            boolean isValidConcept,
+            boolean isRoot,
+            List<DiscoveredConcept> partOf
+    ) {}
+
     public record DefineConceptResult(
             String definition,
             String purpose,

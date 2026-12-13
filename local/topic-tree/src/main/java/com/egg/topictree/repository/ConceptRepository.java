@@ -25,7 +25,7 @@ public class ConceptRepository {
     public Optional<ConceptView> findById(int conceptId) {
         String sql = """
                 SELECT concept_id, full_slug, concept_slug, concept_name, definition, purpose,
-                       expansion_status, created_at, subject_id, subject_slug, subject_name,
+                       expansion_status, parent_expansion_status, created_at, subject_id, subject_slug, subject_name,
                        category_id, category_slug, category_name
                 FROM v_concept_catalog
                 WHERE concept_id = :conceptId
@@ -47,7 +47,7 @@ public class ConceptRepository {
         String pattern = "%" + (query == null ? "" : query.trim()) + "%";
         String sql = """
                 SELECT v.concept_id, v.full_slug, v.concept_slug, v.concept_name, v.definition, v.purpose,
-                       v.expansion_status, v.created_at, v.subject_id, v.subject_slug, v.subject_name,
+                       v.expansion_status, v.parent_expansion_status, v.created_at, v.subject_id, v.subject_slug, v.subject_name,
                        v.category_id, v.category_slug, v.category_name
                 FROM v_concept_catalog v
                 WHERE v.concept_name LIKE :pattern
@@ -81,7 +81,7 @@ public class ConceptRepository {
         }
         String sql = """
                 SELECT v.concept_id, v.full_slug, v.concept_slug, v.concept_name, v.definition, v.purpose,
-                       v.expansion_status, v.created_at, v.subject_id, v.subject_slug, v.subject_name,
+                       v.expansion_status, v.parent_expansion_status, v.created_at, v.subject_id, v.subject_slug, v.subject_name,
                        v.category_id, v.category_slug, v.category_name
                 FROM v_concept_catalog v
                 JOIN concepts c ON c.id = v.concept_id
@@ -285,6 +285,28 @@ public class ConceptRepository {
         return jdbc.sql("""
                 UPDATE concepts
                 SET expansion_status = :status
+                WHERE id = :conceptId
+                """)
+                .param("status", status)
+                .param("conceptId", conceptId)
+                .update();
+    }
+
+    public boolean tryLockForParentExpansion(int conceptId) {
+        int rows = jdbc.sql("""
+                UPDATE concepts
+                SET parent_expansion_status = 'EXPANDING'
+                WHERE id = :conceptId AND parent_expansion_status = 'UNEXPANDED'
+                """)
+                .param("conceptId", conceptId)
+                .update();
+        return rows == 1;
+    }
+
+    public int updateParentExpansionStatus(int conceptId, String status) {
+        return jdbc.sql("""
+                UPDATE concepts
+                SET parent_expansion_status = :status
                 WHERE id = :conceptId
                 """)
                 .param("status", status)

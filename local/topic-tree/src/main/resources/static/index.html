@@ -265,8 +265,11 @@
                 </div>
 
                 <div class="actions">
+                    ${concept.parentExpansionStatus === 'UNEXPANDED'
+                        ? `<button onclick="expandParentsCurrent(this, ${concept.conceptId})">&uarr; Expand Parents (Gemini)</button>`
+                        : ''}
                     ${concept.expansionStatus === 'UNEXPANDED'
-                        ? `<button class="primary" onclick="expandCurrent(this, ${concept.conceptId})">Expand Components (Gemini)</button>`
+                        ? `<button class="primary" onclick="expandCurrent(this, ${concept.conceptId})">&darr; Expand Components (Gemini)</button>`
                         : ''}
                     ${!concept.definition
                         ? `<button onclick="defineCurrent(this, ${concept.conceptId})">Define Concept (Gemini)</button>`
@@ -293,6 +296,18 @@
         return `<div class="edge-meta">${purposes.map(p =>
             `<div><span class="tag">${escapeHtml(p.tag)}</span>${escapeHtml(p.explanation || '')}</div>`
         ).join('')}</div>`;
+    }
+
+    async function expandParentsCurrent(btn, id) {
+        btn.disabled = true; btn.textContent = 'Expanding parents...';
+        try {
+            const data = await api(`/api/concepts/${id}/expand-up`, { method: 'POST' });
+            renderFocal(data);
+            showToast('Expanded parent concepts.');
+        } catch (err) {
+            showToast('Expand parents failed: ' + err.message);
+            btn.disabled = false; btn.textContent = '↑ Expand Parents (Gemini)';
+        }
     }
 
     async function expandCurrent(btn, id) {

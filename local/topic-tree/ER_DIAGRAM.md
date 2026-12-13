@@ -27,6 +27,7 @@ erDiagram
         TEXT definition
         TEXT purpose
         ENUM expansion_status
+        ENUM parent_expansion_status
         TIMESTAMP created_at
     }
 

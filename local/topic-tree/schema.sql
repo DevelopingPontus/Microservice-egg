@@ -51,6 +51,8 @@ CREATE TABLE concepts (
     purpose TEXT NULL,
     expansion_status ENUM('UNEXPANDED', 'EXPANDING', 'EXPANDED', 'LEAF')
         NOT NULL DEFAULT 'UNEXPANDED',
+    parent_expansion_status ENUM('UNEXPANDED', 'EXPANDING', 'EXPANDED', 'ROOT')
+        NOT NULL DEFAULT 'UNEXPANDED',
     -- CURRENT_TIMESTAMP: built-in function returning the current date & time on row insert
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY unique_concepts_subject_slug (subject_id, slug),
@@ -168,6 +170,7 @@ SELECT
     c.definition,
     c.purpose,
     c.expansion_status,
+    c.parent_expansion_status,
     c.created_at,
     s.id AS subject_id,
     s.slug AS subject_slug,

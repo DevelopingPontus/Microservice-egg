@@ -15,6 +15,7 @@ public final class ConceptModels {
             String definition,
             String purpose,
             String expansionStatus,
+            String parentExpansionStatus,
             Instant createdAt,
             int subjectId,
             String subjectSlug,

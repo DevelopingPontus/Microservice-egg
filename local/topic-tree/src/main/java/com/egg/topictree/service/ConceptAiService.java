@@ -208,6 +208,92 @@ public class ConceptAiService {
     }
 
     /**
+     * Stage 1b — Discover parent concepts ("What larger concepts is this a key component of?").
+     */
+    @Transactional
+    public FocalConceptResponse expandParents(int conceptId) {
+        ConceptView concept = repo.findById(conceptId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));
+
+        if (!repo.tryLockForParentExpansion(conceptId)) {
+            return buildFocal(conceptId);
+        }
+
+        try {
+            String categoriesList = repo.findAllCategories().stream()
+                    .map(LookupItem::slug)
+                    .collect(Collectors.joining(", "));
+            String subjectsList = repo.findAllSubjects().stream()
+                    .map(SubjectItem::slug)
+                    .collect(Collectors.joining(", "));
+
+            String systemPrompt = """
+                    Identify 2 to 5 larger factual concepts that the given concept is a direct, core component of.
+                    - Only list factual parent concepts (nouns/systems/ideas), never vague categories or tasks.
+                    - Do NOT repeat the subject name as a prefix if redundant.
+                    - Reuse existing categorySlug and subjectSlug values whenever possible.
+                    - If this concept is already a broad top-level root concept, set isRoot = true and partOf = [].
+                    """;
+            String userPrompt = """
+                    Concept: %s
+                    Category: %s
+                    Subject: %s
+                    Existing categories: %s
+                    Existing subjects: %s
+                    """.formatted(concept.conceptName(), concept.categorySlug(), concept.subjectSlug(), categoriesList, subjectsList);
+
+            Map<String, Object> schema = Map.of(
+                    "type", "object",
+                    "additionalProperties", false,
+                    "required", List.of("isValidConcept", "isRoot", "partOf"),
+                    "properties", Map.of(
+                            "isValidConcept", Map.of("type", "boolean"),
+                            "isRoot", Map.of("type", "boolean"),
+                            "partOf", Map.of(
+                                    "type", "array",
+                                    "items", Map.of(
+                                            "type", "object",
+                                            "additionalProperties", false,
+                                            "required", List.of("name", "categorySlug", "subjectSlug"),
+                                            "properties", Map.of(
+                                                    "name", Map.of("type", "string"),
+                                                    "categorySlug", Map.of("type", "string"),
+                                                    "subjectSlug", Map.of("type", "string")
+                                            )
+                                    )
+                            )
+                    )
+            );
+
+            DiscoverParentsResult result = gemini.callStructured(
+                    systemPrompt, userPrompt, "discover_parents", schema, DiscoverParentsResult.class);
+
+            if (result.isRoot() || result.partOf() == null || result.partOf().isEmpty()) {
+                repo.updateParentExpansionStatus(conceptId, "ROOT");
+            } else {
+                for (DiscoveredConcept parent : result.partOf()) {
+                    String catSlug = toSlug(parent.categorySlug());
+                    String subSlug = toSlug(parent.subjectSlug());
+                    String parentSlug = toSlug(parent.name());
+                    if (parentSlug.isEmpty()) continue;
+
+                    int catId = repo.findOrCreateCategory(catSlug, toTitle(catSlug));
+                    int subId = repo.findOrCreateSubject(catId, subSlug, toTitle(subSlug));
+                    int parentId = repo.findOrCreateConceptStub(subId, parentSlug, parent.name().trim());
+                    if (parentId != conceptId) {
+                        repo.linkComponent(parentId, conceptId);
+                    }
+                }
+                repo.updateParentExpansionStatus(conceptId, "EXPANDED");
+            }
+            return buildFocal(conceptId);
+        } catch (RuntimeException e) {
+            repo.updateParentExpansionStatus(conceptId, "UNEXPANDED");
+            throw e;
+        }
+    }
+
+    /**
      * Stage 2 — Define a single concept (definition + purpose) on demand.
      */
     @Transactional

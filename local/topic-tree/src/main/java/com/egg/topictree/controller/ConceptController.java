@@ -113,6 +113,11 @@ public class ConceptController {
         return aiService.expandConcept(id);
     }
 
+    @PostMapping("/concepts/{id}/expand-up")
+    public FocalConceptResponse expandUp(@PathVariable int id) {
+        return aiService.expandParents(id);
+    }
+
     @PostMapping("/concepts/{id}/define")
     public ConceptView define(@PathVariable int id) {
         return aiService.defineConcept(id);
