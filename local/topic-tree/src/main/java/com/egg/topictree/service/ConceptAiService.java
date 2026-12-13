@@ -356,7 +356,9 @@ public class ConceptAiService {
 
         String systemPrompt = """
                 Suggest the genuinely relevant factual parameter types that would be useful to know about the given concept (include as many or as few as truly fit).
-                Prefer reusing existing parameter types from the list when they fit; if a domain-specific attribute is clearly useful (e.g., 'time-complexity', 'formula'), propose a new lowercase kebab-case slug with a clean name and short description.
+                - Parameters must be properties, metrics, tradeoffs, constraints, or metadata attributes (e.g., 'difficulty', 'key-tradeoff', 'time-complexity', 'common-pitfall', 'memory-overhead').
+                - Do NOT suggest sub-components, sub-systems, or child concepts that make up this concept (e.g., do NOT suggest 'Cost Model' as a parameter of 'Query Optimizer' — that is a child concept, not a parameter).
+                - Prefer reusing existing parameter types from the list when they fit; if a domain-specific attribute is clearly useful, propose a new lowercase kebab-case slug with a clean name and short description.
                 """;
         String userPrompt = """
                 Concept: %s (Category: %s, Subject: %s)
