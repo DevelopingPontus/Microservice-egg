@@ -5,7 +5,11 @@ Each slide isolates **only the tables, keys, indexes, constraints, and views** t
 ---
 
 ## Slide 1 — Taxonomy, Homonym Separation & `full_slug` View
-*SQL mechanisms: `1:N` hierarchy, `UNIQUE(subject_id, slug)`, case-sensitive `CHECK (REGEXP_LIKE(..., 'c'))`, and `v_concept_catalog` (`CONCAT_WS('/', ...)`).*
+
+- **`categories → subjects → concepts` (`1:N`)**: Normalized 3NF structure for organizing concepts without duplicating category/subject data, enabling deterministic paths like `computer-science/databases/index`.
+- **`UNIQUE(subject_id, slug)`**: Allows homonyms across different subjects (e.g., `finance/investing/index` does not conflict with `computer-science/databases/index`) while still blocking duplicates inside the same subject.
+- **`CHECK (REGEXP_LIKE(slug, '^[a-z0-9]+(-[a-z0-9]+)*$', 'c'))`** *(on all slug columns)*: Enforces lowercase kebab-case (`a-z`, `0-9`, single `-` between words) using case-sensitive `'c'` mode despite the table's `_ci` collation.
+- **`v_concept_catalog` (`CONCAT_WS('/', ...)`)**: Dynamically assembles `full_slug` from the live columns of all three tables—so if any category, subject, or concept slug changes, it is always up to date with zero duplicated path storage.
 
 ```mermaid
 erDiagram
@@ -41,7 +45,10 @@ erDiagram
 ---
 
 ## Slide 2 — Instant Search & Alias Lookup (0 AI Calls)
-*SQL mechanisms: `FULLTEXT(name, definition)` on `concepts`, `INDEX(alias)` on `concept_aliases`, and `WHERE LIKE` + `EXISTS` + `LIMIT/OFFSET`.*
+
+- **`concept_aliases` + `INDEX(alias)`**: Stores abbreviations and alternate names per concept (e.g., `"DB"` → *Database*) and indexes `alias` so live search finds matches instantly in MySQL without calling the LLM.
+- **`FULLTEXT(name, definition)` on `concepts`**: Splits multi-word queries and matches both concept names and definitions, ranking candidates by relevance so existing concepts are found before asking the LLM.
+- **`WHERE LIKE` + `ORDER BY` + `LIMIT/OFFSET`**: `LIKE` matches character sequences (substrings), `ORDER BY` sorts results deterministically (by name, subject, or newest), `LIMIT` caps the page size, and `OFFSET` controls pagination (`0` for page 1, `10` for page 2).
 
 ```mermaid
 erDiagram
@@ -64,7 +71,11 @@ erDiagram
 ---
 
 ## Slide 3 — Bidirectional Focal-Node DAG & Atomic Expansion Locks
-*SQL mechanisms: Composite `PK(parent_concept_id, child_concept_id)` (fast downward), reverse `INDEX(child_concept_id, parent_concept_id)` (fast upward), `CHECK (parent <> child)`, and atomic `ENUM` expansion locks.*
+
+- **Composite `PRIMARY KEY (parent_concept_id, child_concept_id)`**: Guarantees each parent→child edge is unique while serving as the clustered B-Tree index for fast downward lookups.
+- **Reverse `INDEX (child_concept_id, parent_concept_id)`**: Because a composite B-Tree indexes the leftmost column first, this mirrored index enables equally fast upward traversal (*"what is this a part of?"*).
+- **`CHECK (parent_concept_id <> child_concept_id)`**: Prevents self-loops (`A → A`, a concept referencing itself).
+- **Separate `expansion_status` & `parent_expansion_status` (`ENUM`s)**: Independently tracks whether downward (`LEAF`) and upward (`ROOT`) directions have been explored, while `EXPANDING` serves as an atomic lock so two concurrent requests never expand the same concept twice.
 
 ```mermaid
 erDiagram
@@ -86,7 +97,10 @@ erDiagram
 ---
 
 ## Slide 4 — Optional Tagged Relation Explanations
-*SQL mechanisms: Composite FK `(parent_concept_id, child_concept_id)`, 3-column composite PK, `purpose_tags` lookup table (`ON DELETE RESTRICT`), and `v_concept_relations` (`LEFT JOIN`).*
+
+- **Separate `relation_purposes` table + `LEFT JOIN` in `v_concept_relations`**: Keeps edge explanations optional so normal DAG traversal stays fast, and `LEFT JOIN` still returns connected concepts even when no purpose is defined yet.
+- **Composite FK `(parent_concept_id, child_concept_id)` + 3-column PK + `ON DELETE CASCADE`**: Allows multiple tagged purposes per edge (at most one per tag) without needing a surrogate edge ID, and automatically purges explanations if the edge is deleted.
+- **`purpose_tags` lookup table (`ON DELETE RESTRICT`)**: Normalizes tags, is sent with the LLM request so existing tags are reused instead of creating near-duplicates, and blocks deleting tags that are still in use.
 
 ```mermaid
 erDiagram
@@ -113,7 +127,10 @@ erDiagram
 ---
 
 ## Slide 5 — Grouped Crystallized Properties (`LEARN | APPLY | METRIC`)
-*SQL mechanisms: `parameter_types` lookup table with `ENUM('LEARN', 'APPLY', 'METRIC')`, `INDEX(concept_id, parameter_type_id)`, and `v_concept_parameters`.*
+
+- **`concept_parameters` (`1:N`)**: Allows multiple extensible parameters per concept without altering the `concepts` table schema.
+- **`parameter_types` lookup table + `ENUM('LEARN', 'APPLY', 'METRIC')`**: Keeps parameter names deterministic and normalized (preventing near-duplicate strings), while the 3-lens `ENUM` steers the LLM toward relevant attributes instead of sub-concepts.
+- **`v_concept_parameters` (`VIEW`)**: Saves the 3-table `SELECT` join for reuse across queries, ensuring consistency and following the DRY principle.
 
 ```mermaid
 erDiagram
@@ -143,7 +160,10 @@ erDiagram
 ---
 
 ## Slide 6 — Security & Access Control
-*SQL mechanisms: Least-privilege `GRANT`s (`security.sql`), parameterized `JdbcClient` queries (anti-SQLi), and DB-level constraints.*
+
+- **Least-privilege MySQL users (`security.sql`)**: `topic_tree_app` is granted only `SELECT, INSERT, UPDATE, DELETE` on `topic_tree.*` (no `DROP`, `ALTER`, or `CREATE`), while `topic_tree_readonly` is restricted to `SELECT` only—limiting blast radius and keeping DDL under admin control.
+- **Parameterized `JdbcClient` queries + `ORDER BY` allowlist**: Prevents SQL injection by binding all user values strictly as data (`:param`), and uses a hardcoded Java `switch` allowlist for `ORDER BY` since SQL cannot parameterize column names.
+- **DB-level constraints (`FOREIGN KEY`, `CHECK`, `UNIQUE`, `ENUM`)**: Defense in depth—MySQL itself enforces referential integrity and valid data formats even against application bugs or admin mistakes.
 
 ```mermaid
 flowchart LR
