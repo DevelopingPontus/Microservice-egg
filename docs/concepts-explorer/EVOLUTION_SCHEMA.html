@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Evolution: Schema &amp; 3NF Graph Modeling — Concepts Explorer</title>
+  <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
+  <link rel="stylesheet" href="../docs.css" />
+</head>
+<body>
+  <main class="container">
+    <div class="nav">← Back to <a href="index.html">Concepts Explorer Docs</a></div>
+
+    <header>
+      <h1>Evolution: Schema &amp; 3NF Graph Modeling</h1>
+      <p class="goal">
+        <strong>Goal:</strong> Build a clean, 3NF MySQL schema that crystallizes factual, context-free knowledge into a reusable Directed Acyclic Graph (DAG) without homonym collisions or redundant storage.
+      </p>
+    </header>
+
+    <section class="path">
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.1 · Dec 7</span>
+          <h2>Procedural Topic Tree + Private User Layer</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Started with an 11-table schema pairing a public <code>topics</code> + <code>topic_how</code> (ordered steps) graph with private <code>users</code>, <code>user_contexts</code>, <code>user_mastery</code>, and <code>concept_requests</code>.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>Procedural "how-to" steps depend heavily on personal context, and the word "topic" steered LLMs toward vague essay sections. Carrying all user tables upfront also diluted focus from the core knowledge graph.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Pivoted to compositional Concepts &amp; scoped v1 to the public DAG</div>
+
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.2 · Dec 8</span>
+          <h2>3-Level Taxonomy &amp; Core 6-Table Concept DAG</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Renamed <code>topics</code> to <code>concepts</code> (strictly *"what makes up X"*), added a <code>categories → subjects → concepts</code> hierarchy with <code>UNIQUE(subject_id, slug)</code>, added case-sensitive lowercase kebab-case <code>CHECK (REGEXP_LIKE(..., 'c'))</code> constraints, and deferred user tables.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p><code>concept_components</code> still had a <code>sort_order</code> column (redundant for unordered compositional parts) and no way to explain <em>why</em> a child concept contributes to its parent.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Dropped sort_order &amp; added optional tagged relation explanations</div>
+
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.3 · Dec 8</span>
+          <h2>Composite PK + Optional <code>relation_purposes</code></h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Made <code>concept_components</code> use a natural composite <code>PRIMARY KEY (parent_concept_id, child_concept_id)</code> with <code>CHECK (parent_concept_id &lt;&gt; child_concept_id)</code> to block self-loops, and added <code>purpose_tags</code> + <code>relation_purposes</code> (3-column PK + composite FK).</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>The focal-node UI needed fast upward lookups (<code>WHERE child_concept_id = ?</code>), which wasn't covered by the leftmost prefix of <code>(parent, child)</code>. Repeated 3-table joins also cluttered queries.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Added reverse B-Tree index, dynamic VIEWs &amp; explicit defaults</div>
+
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.4 · Dec 9</span>
+          <h2>Bidirectional Indexing &amp; 3 Read Views</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Added <code>INDEX index_concept_components_child_parent (child_concept_id, parent_concept_id)</code>, created <code>v_concept_catalog</code> (computing <code>full_slug</code> via <code>CONCAT_WS('/', ...)</code> in 3NF), <code>v_concept_relations</code>, and <code>v_concept_parameters</code>, and made <code>ENGINE=InnoDB</code>, <code>utf8mb4_unicode_ci</code>, and <code>ON UPDATE RESTRICT</code> explicit.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>Abbreviations like <code>"DB"</code> didn't match <code>"Database"</code> in search, upward expansion had no status tracking, and a flat <code>parameter_types</code> table caused the LLM to confuse sub-concepts with parameters.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Added concept_aliases, parent_expansion_status &amp; 3 parameter lenses</div>
+
+      <article class="node final">
+        <div class="node-top">
+          <span class="ver">v0.5 · Dec 13–14 (Beta)</span>
+          <h2>9-Table 3NF Concept DAG</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Added <code>concept_aliases</code> (indexed for instant abbreviation lookup), independent <code>parent_expansion_status</code> (<code>UNEXPANDED | EXPANDING | EXPANDED | ROOT</code>), and <code>parameter_group ENUM('LEARN', 'APPLY', 'METRIC')</code> on <code>parameter_types</code>.</p>
+          </div>
+          <div class="col win">
+            <h4>Why This Meets the Goal</h4>
+            <p>Every table is in strict 3NF, homonyms coexist cleanly across subjects, both directions of the hourglass DAG are B-Tree indexed, and all structural rules are enforced directly by MySQL InnoDB.</p>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>
