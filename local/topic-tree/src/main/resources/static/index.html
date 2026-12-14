@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Concepts Explorer — Focal Concept DAG</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --surface-hover: #26354d;
+            --border: #334155;
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --accent-bg: rgba(56, 189, 248, 0.12);
+            --green: #34d399;
+            --amber: #fbbf24;
+            --purple: #a78bfa;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding: 24px 16px 64px;
+        }
+        .container { max-width: 980px; margin: 0 auto; }
+        header { text-align: center; margin-bottom: 24px; }
+        header h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
+        header p { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+
+        /* Search Bar */
+        .search-wrap { position: relative; max-width: 620px; margin: 0 auto 32px; }
+        .search-input {
+            width: 100%; padding: 12px 16px; font-size: 1rem;
+            background: var(--surface); color: var(--text);
+            border: 1px solid var(--border); border-radius: 10px; outline: none;
+        }
+        .search-input:focus { border-color: var(--accent); }
+        .suggestions {
+            position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 20;
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 10px; overflow: hidden; box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+            display: none;
+        }
+        .suggestions.open { display: block; }
+        .suggestion-item {
+            padding: 10px 14px; cursor: pointer; display: flex;
+            justify-content: space-between; align-items: center;
+            border-bottom: 1px solid var(--border);
+        }
+        .suggestion-item:last-child { border-bottom: none; }
+        .suggestion-item:hover { background: var(--surface-hover); }
+        .suggestion-slug { color: var(--muted); font-size: 0.8rem; font-family: monospace; }
+        .ask-llm-item { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+
+        /* Hourglass DAG Layout */
+        .dag-section { margin: 0 auto; }
+        .tier-label {
+            text-align: center; font-size: 0.75rem; font-weight: 700;
+            text-transform: uppercase; letter-spacing: 0.08em;
+            color: var(--muted); margin-bottom: 10px;
+        }
+        .connector {
+            display: flex; justify-content: center; align-items: center;
+            height: 36px; color: var(--border); font-size: 1.2rem; user-select: none;
+        }
+        .node-grid {
+            display: flex; flex-wrap: wrap; justify-content: center; gap: 12px;
+        }
+        .node-card {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 10px; padding: 12px 16px; min-width: 210px; max-width: 290px;
+            transition: border-color 0.15s, transform 0.15s;
+        }
+        .node-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+        .node-title { font-weight: 600; cursor: pointer; color: var(--text); }
+        .node-title:hover { color: var(--accent); }
+        .edge-meta { margin-top: 8px; font-size: 0.8rem; color: var(--muted); line-height: 1.4; }
+        .tag {
+            display: inline-block; padding: 2px 7px; border-radius: 999px;
+            font-size: 0.7rem; font-weight: 600; margin-right: 4px; margin-bottom: 4px;
+            background: rgba(167, 139, 250, 0.16); color: var(--purple);
+        }
+
+        /* Center Focal Card */
+        .center-card {
+            background: linear-gradient(180deg, #1e293b 0%, #172033 100%);
+            border: 2px solid var(--accent); border-radius: 14px;
+            padding: 22px 24px; max-width: 680px; margin: 0 auto;
+            box-shadow: 0 0 0 4px var(--accent-bg);
+        }
+        .center-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+        .center-slug { font-family: monospace; font-size: 0.8rem; color: var(--accent); }
+        .center-name { font-size: 1.45rem; font-weight: 700; margin-top: 4px; }
+        .status-badge {
+            font-size: 0.7rem; font-weight: 700; padding: 4px 8px; border-radius: 6px;
+            background: var(--surface-hover); color: var(--muted); white-space: nowrap;
+        }
+        .status-EXPANDED { color: var(--green); }
+        .status-UNEXPANDED { color: var(--amber); }
+        .def-block { margin-top: 14px; font-size: 0.92rem; line-height: 1.5; color: #cbd5e1; }
+        .def-block strong { color: var(--text); }
+
+        .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+        button {
+            background: var(--surface-hover); color: var(--text);
+            border: 1px solid var(--border); border-radius: 8px;
+            padding: 7px 12px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+        }
+        button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+        button:disabled { opacity: 0.5; cursor: wait; }
+        button.primary { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+        button.primary:hover:not(:disabled) { opacity: 0.9; color: #0f172a; }
+        button.small { padding: 4px 8px; font-size: 0.74rem; margin-top: 6px; }
+
+        .params-box { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+        .param-row { font-size: 0.85rem; margin-bottom: 6px; color: #cbd5e1; }
+        .param-row strong { color: var(--accent); }
+        .empty-hint { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 8px; }
+        .toast {
+            position: fixed; bottom: 20px; right: 20px; background: #1e293b;
+            border: 1px solid var(--accent); color: var(--text); padding: 10px 16px;
+            border-radius: 8px; font-size: 0.85rem; display: none;
+        }
+        .toast.show { display: block; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>Concepts Explorer</h1>
+        <p>Parents above &bull; Focused concept in the center &bull; Components below</p>
+    </header>
+
+    <div class="search-wrap">
+        <input id="searchInput" class="search-input" type="text"
+               placeholder="Search existing concepts (e.g., Index, B-Tree, Normalization)..." autocomplete="off">
+        <div id="suggestions" class="suggestions"></div>
+        <div id="resolvedBar" style="display:none; margin-top:10px; padding:10px 12px; background:var(--surface); border:1px solid var(--border); border-radius:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <span style="font-size:0.75rem; font-weight:700; text-transform:uppercase; color:var(--muted);">Resolved Query Results</span>
+                <button class="small" style="margin:0;" onclick="clearResolvedBar()">Dismiss</button>
+            </div>
+            <div id="resolvedPills" class="actions" style="margin-top:0;"></div>
+        </div>
+    </div>
+
+    <main id="dagRoot" class="dag-section">
+        <div class="empty-hint">Loading concept...</div>
+    </main>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+    let currentConceptId = null;
+    let suggestedParamsByConcept = new Map();
+    let paramsExpanded = false;
+    let searchTimer = null;
+
+    const searchInput = document.getElementById('searchInput');
+    const suggestionsEl = document.getElementById('suggestions');
+    const dagRoot = document.getElementById('dagRoot');
+    const toastEl = document.getElementById('toast');
+
+    function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        setTimeout(() => toastEl.classList.remove('show'), 3200);
+    }
+
+    async function api(url, options = {}) {
+        const res = await fetch(url, {
+            headers: { 'Content-Type': 'application/json' },
+            ...options
+        });
+        if (!res.ok) {
+            let msg = `HTTP ${res.status}`;
+            try {
+                const errJson = await res.json();
+                msg = errJson.message || errJson.error || msg;
+            } catch (_) {
+                const text = await res.text();
+                if (text) msg = text;
+            }
+            throw new Error(msg);
+        }
+        return res.status === 204 ? null : res.json();
+    }
+
+    function groupRelations(rows, keyField) {
+        const map = new Map();
+        for (const r of rows) {
+            const key = r[keyField];
+            if (!map.has(key)) {
+                map.set(key, {
+                    id: key,
+                    name: keyField === 'parentConceptId' ? r.parentName : r.childName,
+                    purposes: []
+                });
+            }
+            if (r.purposeTagName) {
+                map.get(key).purposes.push({ tag: r.purposeTagName, explanation: r.explanation });
+            }
+        }
+        return [...map.values()];
+    }
+
+    let lastFocalData = null;
+
+    function toggleParams() {
+        paramsExpanded = !paramsExpanded;
+        if (lastFocalData) renderFocal(lastFocalData);
+    }
+
+    async function loadFocal(conceptId) {
+        currentConceptId = conceptId;
+        try {
+            const data = await api(`/api/concepts/${conceptId}/focal`);
+            lastFocalData = data;
+            renderFocal(data);
+        } catch (err) {
+            dagRoot.innerHTML = `<div class="empty-hint">Could not load concept #${conceptId}. Try searching above.</div>`;
+        }
+    }
+
+    function renderFocal(data) {
+        const { concept, parents, children, parameters } = data;
+        const groupedParents = groupRelations(parents, 'parentConceptId');
+        const groupedChildren = groupRelations(children, 'childConceptId');
+        const existingParamSlugs = new Set(parameters.map(p => p.parameterTypeSlug));
+
+        const parentsHtml = groupedParents.length === 0
+            ? `<div class="empty-hint">No parent concepts yet (top-level node).</div>`
+            : `<div class="node-grid">${groupedParents.map(p => `
+                <div class="node-card">
+                    <div class="node-title" onclick="loadFocal(${p.id})">${escapeHtml(p.name)}</div>
+                    ${renderEdgeMeta(p.purposes)}
+                </div>`).join('')}</div>`;
+
+        const childrenHtml = groupedChildren.length === 0
+            ? `<div class="empty-hint">${concept.expansionStatus === 'LEAF'
+                ? 'Atomic leaf concept (no further components).'
+                : 'No components yet. Click "Expand Components" above.'}</div>`
+            : `<div class="node-grid">${groupedChildren.map(ch => `
+                <div class="node-card">
+                    <div class="node-title" onclick="loadFocal(${ch.id})">${escapeHtml(ch.name)}</div>
+                    ${renderEdgeMeta(ch.purposes)}
+                    ${ch.purposes.length === 0
+                        ? `<button class="small" onclick="explainEdge(this, ${concept.conceptId}, ${ch.id})">Explain relation</button>`
+                        : ''}
+                </div>`).join('')}</div>`;
+
+        const suggestedForThis = suggestedParamsByConcept.get(concept.conceptId) || [];
+        const groups = [
+            { key: 'LEARN', label: 'Learn' },
+            { key: 'APPLY', label: 'Apply' },
+            { key: 'METRIC', label: 'Metrics' }
+        ];
+        const groupedParamsHtml = groups.map(g => {
+            const items = parameters.filter(p => (p.parameterGroup || 'APPLY') === g.key);
+            const buttons = suggestedForThis
+                .filter(pt => (pt.parameterGroup || 'APPLY') === g.key && !existingParamSlugs.has(pt.slug))
+                .map(pt => `<button class="small" title="${escapeAttr(pt.description || '')}" onclick="crystallizeParam(this, ${concept.conceptId}, '${pt.slug}')">+ ${escapeHtml(pt.name)}</button>`)
+                .join('');
+            if (!items.length && !buttons) return '';
+            return `
+                <div style="margin-bottom:10px;">
+                    <div style="font-size:0.7rem; font-weight:700; text-transform:uppercase; color:var(--purple); margin-bottom:4px;">${g.label}</div>
+                    ${items.map(p => `<div class="param-row"><strong>${escapeHtml(p.parameterTypeName)}:</strong> ${escapeHtml(p.value)}</div>`).join('')}
+                    ${buttons ? `<div class="actions" style="margin-top:4px;">${buttons}</div>` : ''}
+                </div>`;
+        }).join('');
+
+        dagRoot.innerHTML = `
+            <div class="tier-label">Part Of (Parent Concepts)</div>
+            ${parentsHtml}
+            <div class="connector">&darr;</div>
+
+            <div class="center-card">
+                <div class="center-top">
+                    <div>
+                        <div class="center-slug">${escapeHtml(concept.fullSlug)}</div>
+                        <div class="center-name">${escapeHtml(concept.conceptName)}</div>
+                    </div>
+                    <span class="status-badge status-${concept.expansionStatus}">${concept.expansionStatus}</span>
+                </div>
+
+                <div class="def-block">
+                    ${concept.definition
+                        ? `<div><strong>What:</strong> ${escapeHtml(concept.definition)}</div>
+                           <div style="margin-top:6px;"><strong>Why:</strong> ${escapeHtml(concept.purpose || '')}</div>`
+                        : `<span style="color:var(--muted);">Not defined yet.</span>`}
+                </div>
+
+                <div class="actions">
+                    ${concept.parentExpansionStatus === 'UNEXPANDED'
+                        ? `<button onclick="expandParentsCurrent(this, ${concept.conceptId})">&uarr; Expand Parents (AI)</button>`
+                        : ''}
+                    ${concept.expansionStatus === 'UNEXPANDED'
+                        ? `<button class="primary" onclick="expandCurrent(this, ${concept.conceptId})">&darr; Expand Components (AI)</button>`
+                        : ''}
+                    ${!concept.definition
+                        ? `<button onclick="defineCurrent(this, ${concept.conceptId})">Define Concept (AI)</button>`
+                        : ''}
+                </div>
+
+                ${concept.definition ? `
+                <div class="params-box">
+                    <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;" onclick="toggleParams()">
+                        <span class="tier-label" style="text-align:left; margin-bottom:0;">
+                            ${paramsExpanded ? '&#9662;' : '&#9656;'} Crystallized Parameters (${parameters.length})
+                        </span>
+                        <span style="font-size:0.75rem; color:var(--muted);">${paramsExpanded ? 'Hide' : 'Show'}</span>
+                    </div>
+                    ${paramsExpanded ? `
+                    <div style="margin-top:10px;">
+                        ${groupedParamsHtml || '<div style="font-size:0.82rem;color:var(--muted);margin-bottom:6px;">None crystallized yet.</div>'}
+                        ${suggestedForThis.length === 0
+                            ? `<div class="actions" style="margin-top:6px;"><button class="small" onclick="suggestParams(this, ${concept.conceptId})">Suggest Relevant Properties (AI)</button></div>`
+                            : ''}
+                    </div>` : ''}
+                </div>` : ''}
+            </div>
+
+            <div class="connector">&darr;</div>
+            <div class="tier-label">Composed Of (Child Concepts)</div>
+            ${childrenHtml}
+        `;
+    }
+
+    function renderEdgeMeta(purposes) {
+        if (!purposes.length) return '';
+        return `<div class="edge-meta">${purposes.map(p =>
+            `<div><span class="tag">${escapeHtml(p.tag)}</span>${escapeHtml(p.explanation || '')}</div>`
+        ).join('')}</div>`;
+    }
+
+    async function expandParentsCurrent(btn, id) {
+        btn.disabled = true; btn.textContent = 'Expanding parents...';
+        try {
+            const data = await api(`/api/concepts/${id}/expand-up`, { method: 'POST' });
+            renderFocal(data);
+            showToast('Expanded parent concepts.');
+        } catch (err) {
+            showToast('Expand parents failed: ' + err.message);
+            btn.disabled = false; btn.textContent = '↑ Expand Parents (AI)';
+        }
+    }
+
+    async function expandCurrent(btn, id) {
+        btn.disabled = true; btn.textContent = 'Expanding...';
+        try {
+            const data = await api(`/api/concepts/${id}/expand`, { method: 'POST' });
+            renderFocal(data);
+            showToast('Expanded concept components.');
+        } catch (err) {
+            showToast('Expand failed: ' + err.message);
+            btn.disabled = false; btn.textContent = 'Expand Components (AI)';
+        }
+    }
+
+    async function defineCurrent(btn, id) {
+        btn.disabled = true; btn.textContent = 'Defining...';
+        try {
+            await api(`/api/concepts/${id}/define`, { method: 'POST' });
+            btn.textContent = 'Suggesting properties...';
+            const suggested = await api(`/api/concepts/${id}/parameters/suggest`, { method: 'POST' });
+            suggestedParamsByConcept.set(id, suggested);
+            await loadFocal(id);
+            showToast(`Concept defined with ${suggested.length} suggested properties.`);
+        } catch (err) {
+            showToast('Define failed: ' + err.message);
+            btn.disabled = false; btn.textContent = 'Define Concept (AI)';
+        }
+    }
+
+    async function suggestParams(btn, conceptId) {
+        btn.disabled = true; btn.textContent = 'Finding relevant parameters...';
+        try {
+            const suggested = await api(`/api/concepts/${conceptId}/parameters/suggest`, { method: 'POST' });
+            suggestedParamsByConcept.set(conceptId, suggested);
+            await loadFocal(conceptId);
+            showToast(`Suggested ${suggested.length} relevant parameters — click any to crystallize.`);
+        } catch (err) {
+            showToast('Suggest failed: ' + err.message);
+            btn.disabled = false; btn.textContent = 'Suggest Relevant Properties (AI)';
+        }
+    }
+
+    async function explainEdge(btn, parentId, childId) {
+        btn.disabled = true; btn.textContent = 'Explaining...';
+        try {
+            await api(`/api/concepts/${parentId}/relations/${childId}/explain`, { method: 'POST' });
+            await loadFocal(currentConceptId);
+            showToast('Relation explained and saved.');
+        } catch (err) {
+            showToast('Explain failed: ' + err.message);
+            btn.disabled = false; btn.textContent = 'Explain relation';
+        }
+    }
+
+    async function crystallizeParam(btn, conceptId, slug) {
+        btn.disabled = true;
+        try {
+            await api(`/api/concepts/${conceptId}/parameters/${slug}`, { method: 'POST' });
+            await loadFocal(conceptId);
+            showToast('Parameter crystallized.');
+        } catch (err) {
+            showToast('Parameter failed: ' + err.message);
+            btn.disabled = false;
+        }
+    }
+
+    // Live Search-Before-LLM
+    searchInput.addEventListener('input', () => {
+        clearTimeout(searchTimer);
+        const q = searchInput.value.trim();
+        if (!q) { suggestionsEl.classList.remove('open'); return; }
+        searchTimer = setTimeout(async () => {
+            try {
+                const results = await api(`/api/concepts/search?q=${encodeURIComponent(q)}&limit=8`);
+                suggestionsEl.innerHTML = results.map(c => `
+                    <div class="suggestion-item" onclick="selectSuggestion(${c.conceptId})">
+                        <span>${escapeHtml(c.conceptName)}</span>
+                        <span class="suggestion-slug">${escapeHtml(c.fullSlug)}</span>
+                    </div>
+                `).join('') + `
+                    <div class="suggestion-item ask-llm-item" onclick="askGeminiResolve('${escapeAttr(q)}')">
+                        <span>+ Not listed? Ask AI to resolve "${escapeHtml(q)}"</span>
+                    </div>
+                `;
+                suggestionsEl.classList.add('open');
+            } catch (err) {
+                console.error(err);
+            }
+        }, 180);
+    });
+
+    function selectSuggestion(id) {
+        suggestionsEl.classList.remove('open');
+        searchInput.value = '';
+        loadFocal(id);
+    }
+
+    async function askGeminiResolve(query) {
+        suggestionsEl.classList.remove('open');
+        showToast(`Asking AI to resolve "${query}"...`);
+        try {
+            const concepts = await api('/api/concepts/resolve', {
+                method: 'POST',
+                body: JSON.stringify({ query })
+            });
+            searchInput.value = '';
+            if (concepts.length === 1) {
+                clearResolvedBar();
+                await loadFocal(concepts[0].conceptId);
+                showToast(`Loaded "${concepts[0].conceptName}"`);
+            } else if (concepts.length > 1) {
+                renderResolvedBar(concepts);
+                await loadFocal(concepts[0].conceptId);
+                showToast(`Resolved ${concepts.length} concepts — pick any above to explore.`);
+            }
+        } catch (err) {
+            showToast('Resolve failed: ' + err.message);
+        }
+    }
+
+    function renderResolvedBar(concepts) {
+        const bar = document.getElementById('resolvedBar');
+        const pills = document.getElementById('resolvedPills');
+        pills.innerHTML = concepts.map(c =>
+            `<button class="small" onclick="loadFocal(${c.conceptId})">${escapeHtml(c.conceptName)} <span style="color:var(--muted);">(${escapeHtml(c.subjectName)})</span></button>`
+        ).join('');
+        bar.style.display = 'block';
+    }
+
+    function clearResolvedBar() {
+        document.getElementById('resolvedBar').style.display = 'none';
+        document.getElementById('resolvedPills').innerHTML = '';
+    }
+
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.search-wrap')) suggestionsEl.classList.remove('open');
+    });
+
+    function escapeHtml(str) {
+        return String(str ?? '').replace(/[&<>"']/g, s =>
+            ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+    function escapeAttr(str) {
+        return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    // Init: load first existing concept if any, otherwise prompt user to search/create one
+    (async () => {
+        try {
+            const first = await api('/api/concepts/search?q=&limit=1');
+            if (first.length > 0) {
+                await loadFocal(first[0].conceptId);
+            } else {
+                dagRoot.innerHTML = `<div class="empty-hint" style="margin-top:40px; font-size:0.95rem;">
+                    Your concept DAG is empty.<br>Type any concept in the search bar above and ask AI to add it!
+                </div>`;
+            }
+        } catch (err) {
+            dagRoot.innerHTML = `<div class="empty-hint">Could not connect to backend.</div>`;
+        }
+    })();
+</script>
+</body>
+</html>

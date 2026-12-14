@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Evolution: Security, Concurrency &amp; Docker Setup — Concepts Explorer</title>
+  <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
+  <link rel="stylesheet" href="../docs.css" />
+</head>
+<body>
+  <main class="container">
+    <div class="nav">← Back to <a href="index.html">Concepts Explorer Docs</a></div>
+
+    <header>
+      <h1>Evolution: Security, Concurrency &amp; Docker Setup</h1>
+      <p class="goal">
+        <strong>Goal:</strong> Protect the database with Defense in Depth — least-privilege roles, SQL injection prevention, safe concurrency, and reproducible one-command Docker startup.
+      </p>
+    </header>
+
+    <section class="path">
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.1 · Dec 10</span>
+          <h2>Least-Privilege MySQL Roles &amp; Docker Compose</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Created <code>security.sql</code> with <code>topic_tree_app</code> (<code>SELECT, INSERT, UPDATE, DELETE</code> only — no <code>DROP</code>/<code>ALTER</code>/<code>CREATE</code>) and <code>topic_tree_readonly</code> (<code>SELECT</code> only), plus <code>docker-compose.yml</code> running MySQL 8.4 with auto-mounted <code>schema.sql</code> and <code>seed.sql</code>.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>An empty <code>DB_PASSWORD</code> fallback in <code>application.properties</code> caused <code>Access denied (using password: NO)</code> when running locally against Docker's default dev password.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Aligned local dev defaults &amp; kept secrets out of Git</div>
+
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.2 · Dec 11–13</span>
+          <h2>Parameterized SQL, Allowlists &amp; Environment Secrets</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Bound every user value via <code>JdbcClient</code> named parameters (<code>:param</code>), guarded dynamic <code>ORDER BY</code> with a hardcoded Java <code>switch</code> allowlist, and kept API keys and DB passwords in shell environment variables (<code>~/.zshrc</code>) with <code>.env</code> gitignored.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>A code review caught that <code>@Transactional</code> on outer AI service methods held HikariCP DB connections open during external HTTP calls (weakening the atomic <code>EXPANDING</code> lock), and unbounded LLM strings could trigger MySQL <code>VARCHAR</code> truncation errors.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Removed outer @Transactional, added truncation guards &amp; hid stack traces</div>
+
+      <article class="node final">
+        <div class="node-top">
+          <span class="ver">v0.3 · Dec 14 (Beta)</span>
+          <h2>Production-Ready Concurrency &amp; Clean Error Boundaries</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Removed <code>@Transactional</code> around external HTTP calls so <code>tryLockForExpansion</code> commits immediately before calling the LLM, added <code>truncate(...)</code> guards matching MySQL column limits, and set <code>spring.web.error.include-stacktrace=never</code> so internal traces never leak to the browser.</p>
+          </div>
+          <div class="col win">
+            <h4>Why This Meets the Goal</h4>
+            <p>Structural integrity is enforced by MySQL constraints, semantic quality by the AI gatekeeper, access by least-privilege roles, and SQL safety by 100% parameterized queries — all reproducible with <code>docker compose up -d</code>.</p>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Evolution: AI Pipeline &amp; Deduplication — Concepts Explorer</title>
+  <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
+  <link rel="stylesheet" href="../docs.css" />
+</head>
+<body>
+  <main class="container">
+    <div class="nav">← Back to <a href="index.html">Concepts Explorer Docs</a></div>
+
+    <header>
+      <h1>Evolution: AI Pipeline &amp; Deduplication</h1>
+      <p class="goal">
+        <strong>Goal:</strong> Keep every LLM call tiny, context-free, and strictly structured — minimizing token waste by reusing existing MySQL nodes before ever calling an AI model.
+      </p>
+    </header>
+
+    <section class="path">
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.1 · Dec 9</span>
+          <h2>Single-Purpose 3-Stage Micro-Pipeline</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Split LLM work into focused <code>json_schema</code> (<code>strict: true</code>) calls: Discover components (names + category/subject only), Define concept on demand, Explain relations on demand, and Crystallize parameters on demand.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>Searching multi-concept queries like <code>"B-Tree and Normalization"</code> failed with a single <code>LIKE</code> check, and abbreviations like <code>"DB"</code> weren't recognized as existing concepts.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Added FULLTEXT candidate search, multi-concept resolve &amp; aliases</div>
+
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.2 · Dec 13</span>
+          <h2>Multi-Concept Resolve, Aliases &amp; Organic Tags</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Switched resolve candidates to MySQL <code>FULLTEXT</code> (with <code>LIKE</code> + alias fallback), allowed resolving multiple concepts in one query with nullable fields on matches, populated <code>concept_aliases</code> during Define (0 extra calls), and let <code>purpose_tags</code> grow organically via <code>findOrCreatePurposeTag</code>.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>Free-tier Gemini quotas and 60s timeouts slowed iteration, and suggesting parameters in one flat bucket caused the LLM to suggest sub-concepts like <code>"Cost Model"</code> and <code>"Storage Engine Architecture"</code> as parameters.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Separated parameter lenses &amp; switched to fast OpenAI-compatible Groq</div>
+
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.3 · Dec 13</span>
+          <h2><code>LEARN | APPLY | METRIC</code> Lenses &amp; Provider Portability</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Split parameter suggestions into a dedicated <code>/parameters/suggest</code> call enforcing <code>ENUM('LEARN', 'APPLY', 'METRIC')</code>, and switched the OpenAI-compatible client default to Groq (<code>openai/gpt-oss-20b</code>) — cutting response times to ~1.2 seconds.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>Live testing on a clean DB surfaced plural duplicates (<code>table</code> + <code>tables</code>), repeated category/subject slugs (<code>databases/databases/index</code>), redundant prefixes (<code>Database Index → Index</code>), and truncated JSON when reasoning tokens hit the default cap.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Tightened prompts, added max_completion_tokens &amp; rejectionReason</div>
+
+      <article class="node final">
+        <div class="node-top">
+          <span class="ver">v0.4 · Dec 14 (Beta)</span>
+          <h2>Clean Canonical Naming &amp; Semantic Gatekeeping</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Enforced singular Title Case names, distinct broad category vs. specific subject slugs, anti-prefix rules (<code>databases/index</code> instead of <code>database-index</code>), <code>max_completion_tokens: 2048</code> with <code>reasoning_effort: low</code>, and a concise <code>rejectionReason</code> when non-factual queries (e.g., <code>"Batman"</code>) are declined.</p>
+          </div>
+          <div class="col win">
+            <h4>Why This Meets the Goal</h4>
+            <p>Every AI call is fast (~1s), strictly typed, provider-agnostic (works with Groq, Gemini, OpenAI, or LM Studio), and keeps the shared MySQL graph clean and deduplicated.</p>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

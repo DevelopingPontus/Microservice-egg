@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Evolution: Hourglass DAG UI &amp; Explicit SQL API — Concepts Explorer</title>
+  <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
+  <link rel="stylesheet" href="../docs.css" />
+</head>
+<body>
+  <main class="container">
+    <div class="nav">← Back to <a href="index.html">Concepts Explorer Docs</a></div>
+
+    <header>
+      <h1>Evolution: Hourglass DAG UI &amp; Explicit SQL API</h1>
+      <p class="goal">
+        <strong>Goal:</strong> Let users traverse a growing concept DAG intuitively in both directions — backed by a thin Spring Boot 4 + Java 25 REST API executing explicit, parameterized SQL via <code>JdbcClient</code>.
+      </p>
+    </header>
+
+    <section class="path">
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.1 · Dec 10</span>
+          <h2>Spring Boot 4 + <code>JdbcClient</code> REST API</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Built a zero-ORM Spring Boot 4 backend using <code>JdbcClient</code> with explicit SQL against <code>v_concept_catalog</code>, <code>v_concept_relations</code>, and <code>v_concept_parameters</code> — covering CRUD, paginated search, focal-node queries, and <code>GROUP BY</code> reports.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>Spring Boot 4's migration to Jackson 3 (<code>tools.jackson.databind</code> + <code>asString()</code>) and Java 25 runtime alignment (class file 69.0) required quick compatibility fixes.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Built the focal-node ("hourglass") UI served directly by Spring Boot</div>
+
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.2 · Dec 10</span>
+          <h2>Focal-Node ("Hourglass") Explorer &amp; Search-Before-AI</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Created a zero-build vanilla HTML/CSS/JS frontend (<code>index.html</code>) with parents above, the active concept in the center, and child components below. Clicking any node re-centers the graph; live search queries MySQL first before offering AI resolution.</p>
+          </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>Initially only supported downward expansion, showed global parameter buttons on undefined concepts, and displayed raw JSON stack traces on errors.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Added upward expansion, multi-concept picker &amp; collapsible grouped properties</div>
+
+      <article class="node final">
+        <div class="node-top">
+          <span class="ver">v0.3 · Dec 13–14 (Beta)</span>
+          <h2>Bidirectional Exploration &amp; Polished On-Demand UX</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Added independent <code>↑ Expand Parents</code> and <code>↓ Expand Components</code> controls, a browser-side <strong>Resolved Query Results</strong> pill bar for multi-concept queries, chained Define → Suggest Properties, a collapsible <strong>Learn / Apply / Metrics</strong> panel that remembers its open/closed state while traversing, and clean toast messages for rejected queries.</p>
+          </div>
+          <div class="col win">
+            <h4>Why This Meets the Goal</h4>
+            <p>Users can explore upward and downward smoothly with zero frontend build tooling, while every click maps directly to clean, parameterized SQL and on-demand AI calls.</p>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>
