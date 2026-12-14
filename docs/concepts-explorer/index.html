@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Concepts Explorer — Process Docs</title>
+  <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
+  <link rel="stylesheet" href="../docs.css" />
+</head>
+<body>
+  <main class="container">
+    <div class="nav">← Back to <a href="../index.html">EGG Process Docs</a></div>
+
+    <header>
+      <div class="eyebrow">Pillar 1 · Cognitive Load · MySQL 8.4 + Spring Boot 4 + Java 25</div>
+      <h1>Concepts Explorer</h1>
+      <p class="subtitle">
+        Crystallizing LLM knowledge into a shared, factual, 3NF relational Concept DAG. Instead of repeatedly prompting an LLM to break down the same concepts, each concept is decomposed once into reusable building blocks, indexed for bidirectional hourglass navigation, and queried via explicit parameterized SQL (<code>JdbcClient</code>).
+      </p>
+    </header>
+
+    <section class="goals">
+      <article class="goal-card">
+        <div class="card-top">
+          <span class="num">Story 1</span>
+          <span class="dates">Dec 7–14 · 9 Tables · 3 Views</span>
+        </div>
+        <h2>Schema &amp; 3NF Graph Modeling</h2>
+        <p class="delivers">
+          How the database evolved from a broad 11-table topic tree into a razor-sharp 9-table 3NF Concept DAG with homonym separation, bidirectional B-Tree indexing, optional edge explanations, and dynamic <code>VIEW</code>s.
+        </p>
+        <div class="card-footer">
+          <span class="iters">5 iterations · MySQL 8.4 InnoDB</span>
+          <a class="cta" href="EVOLUTION_SCHEMA.html">Read Evolution →</a>
+        </div>
+      </article>
+
+      <article class="goal-card">
+        <div class="card-top">
+          <span class="num">Story 2</span>
+          <span class="dates">Dec 9–14 · Structured JSON Schema</span>
+        </div>
+        <h2>AI Pipeline &amp; Deduplication</h2>
+        <p class="delivers">
+          Breaking LLM generation into atomic, single-purpose calls (Resolve, Expand Down, Expand Up, Define, Explain Relation, Suggest &amp; Crystallize Properties) backed by <code>FULLTEXT</code> and alias search.
+        </p>
+        <div class="card-footer">
+          <span class="iters">4 iterations · Provider-agnostic OpenAI-compatible API</span>
+          <a class="cta" href="EVOLUTION_AI_PIPELINE.html">Read Evolution →</a>
+        </div>
+      </article>
+
+      <article class="goal-card">
+        <div class="card-top">
+          <span class="num">Story 3</span>
+          <span class="dates">Dec 9–14 · Focal-Node Hourglass</span>
+        </div>
+        <h2>Hourglass DAG UI &amp; Explicit SQL API</h2>
+        <p class="delivers">
+          Designing a focal-node explorer where parents sit above, the active concept sits in the center, and components sit below — backed by Spring Boot 4 <code>JdbcClient</code> and live search-before-AI.
+        </p>
+        <div class="card-footer">
+          <span class="iters">3 iterations · Vanilla HTML/CSS/JS + REST</span>
+          <a class="cta" href="EVOLUTION_UI_AND_API.html">Read Evolution →</a>
+        </div>
+      </article>
+
+      <article class="goal-card">
+        <div class="card-top">
+          <span class="num">Story 4</span>
+          <span class="dates">Dec 10–14 · Defense in Depth</span>
+        </div>
+        <h2>Security, Concurrency &amp; Docker Setup</h2>
+        <p class="delivers">
+          Least-privilege MySQL roles, 100% parameterized SQL with an <code>ORDER BY</code> allowlist, atomic expansion locks without holding DB connections during HTTP I/O, and one-command Docker Compose setup.
+        </p>
+        <div class="card-footer">
+          <span class="iters">3 iterations · InnoDB + HikariCP + Docker</span>
+          <a class="cta" href="EVOLUTION_SECURITY.html">Read Evolution →</a>
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>
