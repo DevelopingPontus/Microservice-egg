@@ -6,7 +6,6 @@ import com.egg.topictree.model.ConceptModels.*;
 import com.egg.topictree.repository.ConceptRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -31,7 +30,6 @@ public class ConceptAiService {
      * - If it matches an existing concept, only matchedConceptId is returned (name/category/subject are null).
      * - Otherwise creates a canonical UNEXPANDED stub.
      */
-    @Transactional
     public List<ConceptView> resolveOrCreateConcepts(String rawQuery) {
         if (rawQuery == null || rawQuery.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Query must not be blank");
@@ -113,16 +111,16 @@ public class ConceptAiService {
             }
             if (item.name() == null || item.name().isBlank()) continue;
 
-            String catSlug = toSlug(item.categorySlug());
-            String subSlug = toSlug(item.subjectSlug());
-            String conceptSlug = toSlug(item.name());
+            String catSlug = truncate(toSlug(item.categorySlug()), 120);
+            String subSlug = truncate(toSlug(item.subjectSlug()), 120);
+            String conceptSlug = truncate(toSlug(item.name()), 150);
             if (conceptSlug.isEmpty()) continue;
             if (catSlug.isEmpty()) catSlug = "general";
             if (subSlug.isEmpty()) subSlug = "general";
 
-            int catId = repo.findOrCreateCategory(catSlug, toTitle(catSlug));
-            int subId = repo.findOrCreateSubject(catId, subSlug, toTitle(subSlug));
-            int conceptId = repo.findOrCreateConceptStub(subId, conceptSlug, item.name().trim());
+            int catId = repo.findOrCreateCategory(catSlug, truncate(toTitle(catSlug), 120));
+            int subId = repo.findOrCreateSubject(catId, subSlug, truncate(toTitle(subSlug), 120));
+            int conceptId = repo.findOrCreateConceptStub(subId, conceptSlug, truncate(item.name().trim(), 150));
             repo.findById(conceptId).ifPresent(resolved::add);
         }
 
@@ -136,7 +134,6 @@ public class ConceptAiService {
     /**
      * Stage 1 — Discover child concepts by name, category, and subject (fast DAG expansion).
      */
-    @Transactional
     public FocalConceptResponse expandConcept(int conceptId) {
         ConceptView concept = repo.findById(conceptId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));
@@ -223,7 +220,6 @@ public class ConceptAiService {
     /**
      * Stage 1b — Discover parent concepts ("What larger concepts is this a key component of?").
      */
-    @Transactional
     public FocalConceptResponse expandParents(int conceptId) {
         ConceptView concept = repo.findById(conceptId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));
@@ -310,7 +306,6 @@ public class ConceptAiService {
     /**
      * Stage 2 — Define a single concept (definition + purpose) on demand.
      */
-    @Transactional
     public ConceptView defineConcept(int conceptId) {
         ConceptView concept = repo.findById(conceptId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));
@@ -348,7 +343,7 @@ public class ConceptAiService {
         if (result.aliases() != null) {
             for (String alias : result.aliases()) {
                 if (alias != null && !alias.isBlank()) {
-                    repo.addConceptAlias(conceptId, alias.trim());
+                    repo.addConceptAlias(conceptId, truncate(alias.trim(), 120));
                 }
             }
         }
@@ -359,7 +354,6 @@ public class ConceptAiService {
      * Suggests 3 to 5 relevant parameter types a user might want to crystallize for this concept,
      * reusing existing parameter_types when they fit or creating new domain-specific ones.
      */
-    @Transactional
     public List<ParameterTypeItem> suggestParameters(int conceptId) {
         ConceptView concept = repo.findById(conceptId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));
@@ -409,11 +403,11 @@ public class ConceptAiService {
         java.util.List<ParameterTypeItem> suggested = new java.util.ArrayList<>();
         if (result.parameterTypes() != null) {
             for (SuggestedParameterType item : result.parameterTypes()) {
-                String slug = toSlug(item.slug());
+                String slug = truncate(toSlug(item.slug()), 80);
                 if (slug.isEmpty()) continue;
-                String name = (item.name() == null || item.name().isBlank()) ? toTitle(slug) : item.name().trim();
+                String name = truncate((item.name() == null || item.name().isBlank()) ? toTitle(slug) : item.name().trim(), 100);
                 String group = item.parameterGroup() == null ? "APPLY" : item.parameterGroup().trim().toUpperCase(Locale.ROOT);
-                String desc = (item.description() == null || item.description().isBlank()) ? null : item.description().trim();
+                String desc = (item.description() == null || item.description().isBlank()) ? null : truncate(item.description().trim(), 255);
                 int id = repo.findOrCreateParameterType(slug, name, group, desc);
                 suggested.add(new ParameterTypeItem(id, slug, name, group, desc));
             }
@@ -424,7 +418,6 @@ public class ConceptAiService {
     /**
      * Stage 3 — Explain a parent -> child relationship using predefined purpose_tags on demand.
      */
-    @Transactional
     public List<ConceptRelationView> explainRelation(int parentConceptId, int childConceptId) {
         ConceptView parent = repo.findById(parentConceptId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Parent concept not found"));
@@ -486,7 +479,6 @@ public class ConceptAiService {
     /**
      * Crystallizes a predefined parameter_type onto a concept on demand.
      */
-    @Transactional
     public List<ConceptParameterView> crystallizeParameter(int conceptId, String parameterTypeSlug) {
         ConceptView concept = repo.findById(conceptId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));
@@ -521,6 +513,11 @@ public class ConceptAiService {
                 repo.findChildrenOf(conceptId),
                 repo.findParametersOf(conceptId)
         );
+    }
+
+    private static String truncate(String value, int maxLength) {
+        if (value == null || value.length() <= maxLength) return value;
+        return value.substring(0, maxLength);
     }
 
     private static String toSlug(String input) {
