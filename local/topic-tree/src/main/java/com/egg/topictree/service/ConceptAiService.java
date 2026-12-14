@@ -49,7 +49,8 @@ public class ConceptAiService {
         String systemPrompt = """
                 You are a factual knowledge-graph gatekeeper.
                 Given a user query, extract 1 or more valid, context-free factual concepts (NOT personal notes, tasks, or nonsense).
-                - If the query contains no valid factual concepts, set isValidQuery = false and concepts = [].
+                - If the query contains no valid factual concepts, set isValidQuery = false, concepts = [], and provide a concise 1-sentence rejectionReason explaining why (e.g., fictional character, personal task, or gibberish).
+                - Otherwise set rejectionReason = null.
                 - For each concept:
                   * If it matches one of the existing concepts, set matchedConceptId to its ID and set name, categorySlug, subjectSlug to null.
                   * Otherwise set matchedConceptId to null and ALWAYS provide non-null name, categorySlug, and subjectSlug:
@@ -72,9 +73,10 @@ public class ConceptAiService {
         Map<String, Object> schema = Map.of(
                 "type", "object",
                 "additionalProperties", false,
-                "required", List.of("isValidQuery", "concepts"),
+                "required", List.of("isValidQuery", "rejectionReason", "concepts"),
                 "properties", Map.of(
                         "isValidQuery", Map.of("type", "boolean"),
+                        "rejectionReason", Map.of("type", List.of("string", "null")),
                         "concepts", Map.of(
                                 "type", "array",
                                 "items", Map.of(
@@ -96,8 +98,10 @@ public class ConceptAiService {
                 systemPrompt, userPrompt, "resolve_concepts", schema, ResolveConceptsResult.class);
 
         if (!result.isValidQuery() || result.concepts() == null || result.concepts().isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,
-                    "Input was not recognized as a valid factual concept.");
+            String reason = (result.rejectionReason() != null && !result.rejectionReason().isBlank())
+                    ? result.rejectionReason().trim()
+                    : "Input was not recognized as a valid factual concept.";
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, reason);
         }
 
         java.util.List<ConceptView> resolved = new java.util.ArrayList<>();

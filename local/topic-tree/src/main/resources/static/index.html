@@ -178,8 +178,15 @@
             ...options
         });
         if (!res.ok) {
-            const text = await res.text();
-            throw new Error(text || `HTTP ${res.status}`);
+            let msg = `HTTP ${res.status}`;
+            try {
+                const errJson = await res.json();
+                msg = errJson.message || errJson.error || msg;
+            } catch (_) {
+                const text = await res.text();
+                if (text) msg = text;
+            }
+            throw new Error(msg);
         }
         return res.status === 204 ? null : res.json();
     }

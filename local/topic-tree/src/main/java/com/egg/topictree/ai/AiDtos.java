@@ -63,6 +63,7 @@ public final class AiDtos {
 
     public record ResolveConceptsResult(
             boolean isValidQuery,
+            String rejectionReason,
             List<ResolvedConceptItem> concepts
     ) {}
 
