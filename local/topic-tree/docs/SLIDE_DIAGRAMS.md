@@ -1,101 +1,112 @@
-# Presentation Slide Diagrams
+# Presentation Slide Diagrams — Database Focus
 
-Focused, slide-ready Mermaid diagrams — one per feature, showing **only** the relevant tables and steps to pair alongside a live UI GIF.
+Each slide isolates **only the tables, keys, indexes, constraints, and views** that enable a specific feature, ready to pair beside a live UI GIF.
 
 ---
 
-## Slide 1 — Search-Before-LLM & Concept Resolution
-*Pair with GIF: typing `"DB"` (instant hit via alias) → typing `"Batman"` (rejected with reason) → typing `"Index"` (resolved & added).*
+## Slide 1 — Taxonomy, Homonym Separation & `full_slug` View
+*SQL mechanisms: `1:N` hierarchy, `UNIQUE(subject_id, slug)`, case-sensitive `CHECK (REGEXP_LIKE(..., 'c'))`, and `v_concept_catalog` (`CONCAT_WS('/', ...)`).*
 
 ```mermaid
-sequenceDiagram
-    actor User
-    participant UI
-    participant MySQL as MySQL (v_concept_catalog + concept_aliases)
-    participant AI as AI Gatekeeper
+erDiagram
+    categories {
+        INT id PK
+        VARCHAR slug UK "CHECK lowercase kebab-case"
+        VARCHAR name
+    }
+    subjects {
+        INT id PK
+        INT category_id FK "ON DELETE RESTRICT"
+        VARCHAR slug UK "UNIQUE(category_id, slug)"
+        VARCHAR name
+    }
+    concepts {
+        INT id PK
+        INT subject_id FK "ON DELETE RESTRICT"
+        VARCHAR slug UK "UNIQUE(subject_id, slug)"
+        VARCHAR name
+    }
 
-    User->>UI: Type query
-    UI->>MySQL: GET /api/concepts/search (LIKE + aliases)
-    MySQL-->>UI: Instant suggestions (0 AI calls)
-
-    alt User clicks suggestion
-        UI-->>User: Load concept immediately
-    else Not listed -> Click "Ask AI to resolve"
-        UI->>MySQL: FULLTEXT top 10 candidates + categories/subjects
-        UI->>AI: Resolve query (strict JSON Schema)
-        alt Invalid (e.g. "Batman")
-            AI-->>UI: isValidQuery = false + rejectionReason
-            UI-->>User: Clean toast explanation (422)
-        else Valid
-            AI-->>MySQL: Reuse matchedConceptId OR insert UNEXPANDED stub
-            MySQL-->>UI: Focus resolved concept(s)
-        end
-    end
+    categories ||--o{ subjects : "1:N"
+    subjects ||--o{ concepts : "1:N (scopes homonyms)"
 ```
 
 ---
 
-## Slide 2 — Focal-Node ("Hourglass") DAG Traversal
-*Pair with GIF: clicking a parent above or child below to re-center the DAG.*
+## Slide 2 — Instant Search & Alias Lookup (0 AI Calls)
+*SQL mechanisms: `FULLTEXT(name, definition)` on `concepts`, `INDEX(alias)` on `concept_aliases`, and `WHERE LIKE` + `EXISTS` + `LIMIT/OFFSET`.*
 
 ```mermaid
-flowchart TD
-    P1["Parent: Relational Database"]
-    P2["Parent: Query Optimizer"]
-    C["CENTER: Index<br/>(computer-science/databases/index)"]
-    CH1["Child: B-Tree"]
-    CH2["Child: Index Key"]
-    CH3["Child: Row Pointer"]
+erDiagram
+    concepts {
+        INT id PK
+        VARCHAR slug UK
+        VARCHAR name "FULLTEXT(name, definition)"
+        TEXT definition "FULLTEXT(name, definition)"
+        TEXT purpose
+    }
+    concept_aliases {
+        INT id PK
+        INT concept_id FK "ON DELETE CASCADE"
+        VARCHAR alias "INDEX(alias) — e.g. DB, RDBMS, FK"
+    }
 
-    P1 -->|"index_concept_components_child_parent"| C
-    P2 -->|"Upward lookup (fast)"| C
-    C -->|"PRIMARY KEY (parent, child)"| CH1
-    C -->|"Downward lookup (fast)"| CH2
-    C --> CH3
+    concepts ||--o{ concept_aliases : "1:N (known_as)"
 ```
 
 ---
 
-## Slide 3 — Independent Downward & Upward Expansion
-*Pair with GIF: clicking `↓ Expand Components` and `↑ Expand Parents` on a concept.*
+## Slide 3 — Bidirectional Focal-Node DAG & Atomic Expansion Locks
+*SQL mechanisms: Composite `PK(parent_concept_id, child_concept_id)` (fast downward), reverse `INDEX(child_concept_id, parent_concept_id)` (fast upward), `CHECK (parent <> child)`, and atomic `ENUM` expansion locks.*
 
 ```mermaid
-sequenceDiagram
-    actor User
-    participant API as Spring Boot
-    participant MySQL as MySQL (concepts + concept_components)
-    participant AI
+erDiagram
+    concepts {
+        INT id PK
+        VARCHAR name
+        ENUM expansion_status "UNEXPANDED | EXPANDING | EXPANDED | LEAF"
+        ENUM parent_expansion_status "UNEXPANDED | EXPANDING | EXPANDED | ROOT"
+    }
+    concept_components {
+        INT parent_concept_id PK,FK "PK: fast downward lookup"
+        INT child_concept_id PK,FK "INDEX(child, parent): fast upward lookup"
+    }
 
-    User->>API: POST /expand (down) OR /expand-up (up)
-    API->>MySQL: Atomic lock: SET status = 'EXPANDING' WHERE status = 'UNEXPANDED'
-    alt Already EXPANDED / LEAF / ROOT
-        MySQL-->>API: 0 rows updated (skip AI!)
-        API-->>User: Return cached DAG
-    else Lock acquired (1 row)
-        API->>AI: Expand single concept (name, category, subject)
-        AI-->>API: Structured list of concepts (or isLeaf / isRoot)
-        API->>MySQL: findOrCreate stubs + INSERT IGNORE edges + SET EXPANDED
-        MySQL-->>User: Updated hourglass view
-    end
+    concepts ||--o{ concept_components : "parent_of (ON DELETE CASCADE)"
+    concepts ||--o{ concept_components : "child_of (CHECK parent <> child)"
 ```
 
 ---
 
-## Slide 4 — On-Demand Define & Alias Crystallization
-*Pair with GIF: clicking `Define Concept (AI)` → What/Why appear + aliases saved for instant future search.*
+## Slide 4 — Optional Tagged Relation Explanations
+*SQL mechanisms: Composite FK `(parent_concept_id, child_concept_id)`, 3-column composite PK, `purpose_tags` lookup table (`ON DELETE RESTRICT`), and `v_concept_relations` (`LEFT JOIN`).*
 
 ```mermaid
-flowchart LR
-    Btn["Click: Define Concept"] --> AI["AI (Single Call)<br/>What + Why + Aliases"]
-    AI --> C["concepts<br/>(definition, purpose)"]
-    AI --> A["concept_aliases<br/>(e.g. DB, RDBMS, FK)"]
-    A -->|"0 AI calls next time"| Search["Live Search Bar"]
+erDiagram
+    concept_components {
+        INT parent_concept_id PK,FK
+        INT child_concept_id PK,FK
+    }
+    relation_purposes {
+        INT parent_concept_id PK,FK "Composite FK -> concept_components"
+        INT child_concept_id PK,FK "ON DELETE CASCADE"
+        INT purpose_tag_id PK,FK "ON DELETE RESTRICT"
+        TEXT explanation
+    }
+    purpose_tags {
+        INT id PK
+        VARCHAR slug UK "CHECK lowercase kebab-case"
+        VARCHAR name "e.g. Faster, Robust, Scalable"
+    }
+
+    concept_components ||--o{ relation_purposes : "optional 1:N"
+    purpose_tags ||--o{ relation_purposes : "1:N lookup"
 ```
 
 ---
 
-## Slide 5 — Optional Relation Explanations
-*Pair with GIF: clicking `Explain relation` on a child card → purple tag + 1-sentence explanation appear.*
+## Slide 5 — Grouped Crystallized Properties (`LEARN | APPLY | METRIC`)
+*SQL mechanisms: `parameter_types` lookup table with `ENUM('LEARN', 'APPLY', 'METRIC')`, `INDEX(concept_id, parameter_type_id)`, and `v_concept_parameters`.*
 
 ```mermaid
 erDiagram
@@ -103,37 +114,37 @@ erDiagram
         INT id PK
         VARCHAR name
     }
-    concept_components {
-        INT parent_concept_id PK,FK
-        INT child_concept_id PK,FK
-    }
-    relation_purposes {
-        INT parent_concept_id PK,FK
-        INT child_concept_id PK,FK
-        INT purpose_tag_id PK,FK
-        TEXT explanation
-    }
-    purpose_tags {
+    concept_parameters {
         INT id PK
-        VARCHAR slug UK
+        INT concept_id FK "ON DELETE CASCADE"
+        INT parameter_type_id FK "ON DELETE RESTRICT"
+        TEXT value
+        TIMESTAMP created_at
+    }
+    parameter_types {
+        INT id PK
+        VARCHAR slug UK "CHECK lowercase kebab-case"
         VARCHAR name
+        ENUM parameter_group "LEARN | APPLY | METRIC"
+        VARCHAR description
     }
 
-    concepts ||--o{ concept_components : "parent / child"
-    concept_components ||--o{ relation_purposes : "optional"
-    purpose_tags ||--o{ relation_purposes : "tags (grows organically)"
+    concepts ||--o{ concept_parameters : "1:N"
+    parameter_types ||--o{ concept_parameters : "1:N lookup"
 ```
 
 ---
 
-## Slide 6 — Grouped Properties (`LEARN | APPLY | METRIC`)
-*Pair with GIF: expanding `▸ Crystallized Parameters` → clicking `+ Key Tradeoff` → value saved and displayed.*
+## Slide 6 — Security & Access Control
+*SQL mechanisms: Least-privilege `GRANT`s (`security.sql`), parameterized `JdbcClient` queries (anti-SQLi), and DB-level constraints.*
 
 ```mermaid
 flowchart LR
-    Def["Concept Defined"] --> Sug["POST /parameters/suggest<br/>(AI classifies into 3 lenses)"]
-    Sug --> L["LEARN<br/>Difficulty, Study Time"]
-    Sug --> A["APPLY<br/>Key Tradeoff, Pitfall"]
-    Sug --> M["METRIC<br/>Time Complexity, Formula"]
-    L & A & M -->|"User clicks + button"| Save["POST /parameters/{slug}<br/>Saved in concept_parameters"]
+    App["Spring Boot (JdbcClient)<br/>Parameterized :params + ORDER BY allowlist"]
+    AppUser["MySQL: topic_tree_app<br/>GRANT SELECT, INSERT, UPDATE, DELETE<br/>(No DROP / ALTER / CREATE)"]
+    ROUser["MySQL: topic_tree_readonly<br/>GRANT SELECT only"]
+    DB["topic_tree (InnoDB)<br/>FKs + CHECK + UNIQUE + ENUM"]
+
+    App --> AppUser --> DB
+    ROUser --> DB
 ```
