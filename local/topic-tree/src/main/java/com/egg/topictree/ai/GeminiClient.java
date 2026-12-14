@@ -56,6 +56,7 @@ public class GeminiClient {
 
         java.util.LinkedHashMap<String, Object> body = new java.util.LinkedHashMap<>();
         body.put("model", model);
+        body.put("max_completion_tokens", 2048);
         if (reasoningEffort != null && !reasoningEffort.isBlank()) {
             body.put("reasoning_effort", reasoningEffort);
         }
