@@ -26,9 +26,16 @@ erDiagram
         VARCHAR slug UK "UNIQUE(subject_id, slug)"
         VARCHAR name
     }
+    v_concept_catalog {
+        VARCHAR full_slug "VIEW: CONCAT_WS('/', cat.slug, sub.slug, con.slug)"
+        VARCHAR concept_name
+        VARCHAR subject_name
+        VARCHAR category_name
+    }
 
-    categories ||--o{ subjects : "1:N"
-    subjects ||--o{ concepts : "1:N (scopes homonyms)"
+    categories ||--o{ subjects : "1:N (via category_id)"
+    subjects ||--o{ concepts : "1:N (via subject_id)"
+    concepts ||--|| v_concept_catalog : "read via VIEW"
 ```
 
 ---
