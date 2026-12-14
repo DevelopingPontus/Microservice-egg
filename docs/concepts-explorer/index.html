@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Beta (In Testing) — Concepts Explorer</title>
-  <meta name="description" content="Crystallizing LLM knowledge into a shared, factual 3NF MySQL Concept DAG with bidirectional hourglass navigation and explicit parameterized SQL." />
+  <meta name="description" content="A shared MySQL concept graph that stores factual AI breakdowns once so you can explore what things are made of without regenerating the same answers." />
   <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="../docs.css" />
@@ -24,7 +24,7 @@
         </div>
       </div>
       <p class="subtitle" style="margin-top: 0.9rem;">
-        Crystallizing LLM knowledge into a shared, factual 3NF MySQL Concept DAG. Instead of repeatedly prompting an LLM to break down the same concepts, each concept is decomposed once into reusable building blocks, indexed for bidirectional hourglass navigation, and queried via explicit parameterized SQL.
+        A way to turn AI answers into a structured, reusable database of concepts. Instead of asking an AI to break down the same thing over and over, each concept is stored once in MySQL so anyone can explore what it is made of and what it is a part of. Below are the four goals this project delivers, and the process to get each one right.
       </p>
       <div class="meta-row">
         <span class="pill">4 Active Goals · Beta</span>
@@ -39,9 +39,9 @@
           <span class="num">Goal 1 · Beta</span>
           <span class="dates">Dec 7 – Dec 14</span>
         </div>
-        <h2>Schema &amp; 3NF Graph Modeling</h2>
+        <h2>Concept Graph Database</h2>
         <p class="delivers">
-          <strong>What it delivers:</strong> A 9-table 3NF MySQL Concept DAG with homonym separation, bidirectional B-Tree indexing, optional tagged edge explanations, and dynamic <code>VIEW</code>s.
+          <strong>What it delivers:</strong> A 9-table MySQL database that stores concepts, how they connect up and down, optional explanations for why parts belong together, and reusable views.
         </p>
         <div class="card-footer">
           <span class="iters">5 iterations</span>
@@ -54,9 +54,9 @@
           <span class="num">Goal 2 · Beta</span>
           <span class="dates">Dec 9 – Dec 14</span>
         </div>
-        <h2>AI Pipeline &amp; Deduplication</h2>
+        <h2>Focused AI Breakdowns &amp; Search</h2>
         <p class="delivers">
-          <strong>What it delivers:</strong> Atomic, single-purpose structured JSON Schema calls (Resolve, Expand Down, Expand Up, Define, Explain Relation, Suggest &amp; Crystallize Properties) backed by <code>FULLTEXT</code> and alias search.
+          <strong>What it delivers:</strong> Small, single-job AI calls that expand, define, and explain concepts on demand — always checking existing MySQL concepts and aliases first so we don't waste AI calls.
         </p>
         <div class="card-footer">
           <span class="iters">4 iterations</span>
@@ -69,9 +69,9 @@
           <span class="num">Goal 3 · Beta</span>
           <span class="dates">Dec 9 – Dec 14</span>
         </div>
-        <h2>Hourglass DAG UI &amp; Explicit SQL API</h2>
+        <h2>Hourglass Concept Explorer UI</h2>
         <p class="delivers">
-          <strong>What it delivers:</strong> A focal-node explorer where parents sit above, the active concept sits in the center, and components sit below — backed by Spring Boot 4 <code>JdbcClient</code> and live search-before-AI.
+          <strong>What it delivers:</strong> A simple web view that puts the concept you are looking at in the middle, what it is a part of above, and what makes it up below. Clicking any node moves it to the center.
         </p>
         <div class="card-footer">
           <span class="iters">3 iterations</span>
@@ -84,9 +84,9 @@
           <span class="num">Goal 4 · Beta</span>
           <span class="dates">Dec 10 – Dec 14</span>
         </div>
-        <h2>Security, Concurrency &amp; Docker Setup</h2>
+        <h2>Security, Safe Concurrency &amp; Docker</h2>
         <p class="delivers">
-          <strong>What it delivers:</strong> Least-privilege MySQL roles, 100% parameterized SQL with an <code>ORDER BY</code> allowlist, atomic expansion locks without holding DB connections during HTTP I/O, and one-command Docker Compose setup.
+          <strong>What it delivers:</strong> Least-privilege database users, parameterized SQL queries to block SQL injection, safe locking so two clicks don't expand the same concept twice, and a one-command Docker database.
         </p>
         <div class="card-footer">
           <span class="iters">3 iterations</span>
