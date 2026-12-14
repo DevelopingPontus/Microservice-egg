@@ -53,7 +53,7 @@ public class ConceptAiService {
                 - For each concept:
                   * If it matches one of the existing concepts, set matchedConceptId to its ID and set name, categorySlug, subjectSlug to null.
                   * Otherwise set matchedConceptId to null and ALWAYS provide non-null name, categorySlug, and subjectSlug:
-                    - name: Singular, Title Case noun (e.g., 'Table', 'Primary Key', 'SQL' — NEVER plural like 'Tables' or lowercase like 'table', and no redundant subject prefix).
+                    - name: Singular, Title Case noun (e.g., 'Table', 'Primary Key', 'SQL' — NEVER plural like 'Tables' or lowercase like 'table'). Strip redundant subject prefixes (e.g., 'Database Index' under 'databases' MUST be named 'Index', NOT 'Database Index').
                     - categorySlug: Broad field (e.g., 'computer-science', 'mathematics').
                     - subjectSlug: Specific sub-domain inside that category (e.g., 'databases', 'networking'). NEVER repeat the same slug for both categorySlug and subjectSlug.
                 """;
@@ -154,7 +154,8 @@ public class ConceptAiService {
                     You decompose a single factual concept into the core constituent concepts that make it up.
                     - Only list factual building-block concepts (nouns/ideas), never procedural steps or essay sections.
                     - Always use singular, Title Case names (e.g., 'Table', 'Row', 'Column', 'Constraint' — NEVER plural like 'Tables' or 'Rows').
-                    - Do NOT repeat the subject name as a prefix if redundant.
+                    - Strip redundant subject prefixes (e.g., 'Index' under 'databases', NOT 'Database Index').
+                    - NEVER include the concept itself, a synonym, or a shorter/longer form of the same concept (e.g., do NOT list 'Index' as a child of 'Database Index').
                     - categorySlug must be the broad field (e.g., 'computer-science') and subjectSlug the specific sub-domain (e.g., 'databases'); NEVER repeat the same slug for both. Reuse existing ones when appropriate.
                     - If the concept is atomic and cannot be meaningfully broken down further, set isLeaf = true and composedOf = [].
                     """;
