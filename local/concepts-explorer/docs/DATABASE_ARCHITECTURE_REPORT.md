@@ -1,14 +1,20 @@
 # Database Architecture & Design Report — Concepts Explorer
 
 ## 1. Overview
+
 **Concepts Explorer** stores factual, context-free knowledge as a reusable **Directed Acyclic Graph (DAG)** in **MySQL 8.4 (InnoDB)**. Rather than regenerating identical breakdowns with an LLM, each concept, its parent/child composition, optional relation explanations, aliases, and typed properties are stored once in a normalized relational schema (**9 tables, 3 views**).
 
 All tables explicitly declare `ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci` so ACID transactions, foreign keys, clustered primary keys, and case-insensitive uniqueness behave identically across environments.
 
+![Full 9-Table ER Diagram](./diagrams/er-diagram.png)
+
 ---
 
 ## 2. Normalization (3NF / BCNF)
+
 The schema is normalized to **Third Normal Form (3NF)** to eliminate update, insert, and delete anomalies:
+
+![Slide 1 — Taxonomy, Homonym Separation & Dynamic View](./diagrams/slide-1-taxonomy.png)
 
 - **Taxonomy Hierarchy (`categories` → `subjects` → `concepts`, 1:N)**:
   - Category and subject names are stored once instead of repeated on every concept row.
@@ -25,6 +31,11 @@ The schema is normalized to **Third Normal Form (3NF)** to eliminate update, ins
 ---
 
 ## 3. Graph Modeling & Indexing Strategy
+
+![Slide 3 — Bidirectional Focal-Node DAG & Atomic Expansion Locks](./diagrams/slide-3-bidirectional-dag.png)
+
+![Slide 2 — Instant Search & Alias Lookup](./diagrams/slide-2-search-aliases.png)
+
 - **M:N Self-Referencing DAG (`concept_components`)**:
   - Uses a natural composite `PRIMARY KEY (parent_concept_id, child_concept_id)` instead of a redundant surrogate ID, preventing duplicate edges and clustering downward lookups (*"what makes up X?"*) in InnoDB's primary B-Tree.
 - **Bidirectional Traversal (`index_concept_components_child_parent`)**:
@@ -37,6 +48,11 @@ The schema is normalized to **Third Normal Form (3NF)** to eliminate update, ins
 ---
 
 ## 4. Key Design Choices & Motivations
+
+![Slide 4 — Optional Tagged Relation Explanations](./diagrams/slide-4-relation-purposes.png)
+
+![Slide 5 — Grouped Crystallized Properties](./diagrams/slide-5-grouped-properties.png)
+
 - **Strict Slug Format (`CHECK (REGEXP_LIKE(slug, '^[a-z0-9]+(-[a-z0-9]+)*$', 'c'))`)**:
   - Although `utf8mb4_unicode_ci` makes uniqueness checks case-insensitive, it would still allow uppercase characters on initial insert. The `'c'` flag forces case-sensitive regex validation inside the `CHECK` constraint so every stored slug is strictly lowercase kebab-case.
 - **No `sort_order` on `concept_components`**:
@@ -55,6 +71,9 @@ The schema is normalized to **Third Normal Form (3NF)** to eliminate update, ins
 ---
 
 ## 5. Security & Referential Integrity (Defense in Depth)
+
+![Slide 6 — Security & Access Control](./diagrams/slide-6-security.png)
+
 1. **Least-Privilege Database Roles (`security.sql`)**:
    - `concepts_explorer_app` is granted only `SELECT, INSERT, UPDATE, DELETE` on `concepts_explorer.*` — no `DROP`, `ALTER`, `CREATE`, or cross-database privileges.
    - `concepts_explorer_readonly` is granted `SELECT` only for safe reporting/inspection.
