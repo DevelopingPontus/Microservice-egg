@@ -37,8 +37,8 @@ Open **http://localhost:8080** in your browser.
 ---
 
 ## Connecting DBeaver
-- **Host**: `localhost` · **Port**: `3306` · **Database**: `topic_tree`
-- **App user**: `topic_tree_app` / `app_dev_password`
+- **Host**: `localhost` · **Port**: `3306` · **Database**: `concepts_explorer`
+- **App user**: `concepts_explorer_app` / `app_dev_password`
 - **Admin user**: `root` / `root_dev_password`
 
 ---
@@ -47,6 +47,6 @@ Open **http://localhost:8080** in your browser.
 - `schema.sql` — 9-table 3NF MySQL schema, constraints, indexes, and 3 `VIEW`s
 - `seed.sql` — 92-concept DAG seed dataset
 - `queries.sql` — Runnable CRUD, `LIKE` search + pagination, `JOIN`, `GROUP BY`, and `WITH RECURSIVE` queries
-- `security.sql` — Least-privilege MySQL user roles (`topic_tree_app`, `topic_tree_readonly`)
+- `security.sql` — Least-privilege MySQL user roles (`concepts_explorer_app`, `concepts_explorer_readonly`)
 - `ER_DIAGRAM.md` — Mermaid ER diagram of all 9 tables
 - `docs/` — Chronological design logs and presentation slide diagrams

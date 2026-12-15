@@ -1,4 +1,4 @@
-USE topic_tree;
+USE concepts_explorer;
 
 -- ============================================================
 -- 1. CRUD EXAMPLES (INSERT, SELECT, UPDATE, DELETE)

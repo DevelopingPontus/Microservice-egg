@@ -1,9 +1,9 @@
-package com.egg.topictree.service;
+package com.egg.conceptsexplorer.service;
 
-import com.egg.topictree.ai.AiDtos.*;
-import com.egg.topictree.ai.GeminiClient;
-import com.egg.topictree.model.ConceptModels.*;
-import com.egg.topictree.repository.ConceptRepository;
+import com.egg.conceptsexplorer.ai.AiDtos.*;
+import com.egg.conceptsexplorer.ai.GeminiClient;
+import com.egg.conceptsexplorer.model.ConceptModels.*;
+import com.egg.conceptsexplorer.repository.ConceptRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;

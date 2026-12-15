@@ -1,14 +1,14 @@
 -- ============================================================
--- Topic Tree — MySQL 8+ Schema (Explicit Defaults)
+-- Concepts Explorer — MySQL 8+ Schema (Explicit Defaults)
 -- Engine: InnoDB (ACID transactions, clustered PK, FK support)
 -- Charset/Collation: utf8mb4 / utf8mb4_unicode_ci (case-insensitive)
 -- ============================================================
 
-CREATE DATABASE IF NOT EXISTS topic_tree
+CREATE DATABASE IF NOT EXISTS concepts_explorer
     CHARACTER SET utf8mb4
     COLLATE utf8mb4_unicode_ci;
 
-USE topic_tree;
+USE concepts_explorer;
 
 -- ============================================================
 -- PUBLIC LAYER: Shared, Context-Free Knowledge Graph

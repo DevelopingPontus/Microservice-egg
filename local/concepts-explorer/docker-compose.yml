@@ -1,14 +1,14 @@
 services:
   mysql:
     image: mysql:8.4
-    container_name: topic-tree-mysql
+    container_name: concepts-explorer-mysql
     restart: unless-stopped
     ports:
       - "3306:3306"
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_dev_password}
-      MYSQL_DATABASE: topic_tree
-      MYSQL_USER: ${DB_USERNAME:-topic_tree_app}
+      MYSQL_DATABASE: concepts_explorer
+      MYSQL_USER: ${DB_USERNAME:-concepts_explorer_app}
       MYSQL_PASSWORD: ${DB_PASSWORD:-app_dev_password}
     volumes:
       - mysql_data:/var/lib/mysql

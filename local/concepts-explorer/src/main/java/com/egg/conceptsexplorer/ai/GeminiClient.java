@@ -1,4 +1,4 @@
-package com.egg.topictree.ai;
+package com.egg.conceptsexplorer.ai;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;

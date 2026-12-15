@@ -1,4 +1,4 @@
-package com.egg.topictree.ai;
+package com.egg.conceptsexplorer.ai;
 
 import java.util.List;
 

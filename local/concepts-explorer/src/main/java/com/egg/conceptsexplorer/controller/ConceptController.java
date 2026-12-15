@@ -1,9 +1,9 @@
-package com.egg.topictree.controller;
+package com.egg.conceptsexplorer.controller;
 
-import com.egg.topictree.ai.AiDtos.ResolveConceptRequest;
-import com.egg.topictree.model.ConceptModels.*;
-import com.egg.topictree.repository.ConceptRepository;
-import com.egg.topictree.service.ConceptAiService;
+import com.egg.conceptsexplorer.ai.AiDtos.ResolveConceptRequest;
+import com.egg.conceptsexplorer.model.ConceptModels.*;
+import com.egg.conceptsexplorer.repository.ConceptRepository;
+import com.egg.conceptsexplorer.service.ConceptAiService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;

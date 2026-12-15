@@ -1,6 +1,6 @@
-package com.egg.topictree.repository;
+package com.egg.conceptsexplorer.repository;
 
-import com.egg.topictree.model.ConceptModels.*;
+import com.egg.conceptsexplorer.model.ConceptModels.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;

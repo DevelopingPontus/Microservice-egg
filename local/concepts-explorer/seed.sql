@@ -1,4 +1,4 @@
-USE topic_tree;
+USE concepts_explorer;
 
 SET FOREIGN_KEY_CHECKS = 0;
 INSERT INTO `categories` (`id`, `slug`, `name`) VALUES (1,'computer-science','Computer Science');

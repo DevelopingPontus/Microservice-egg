@@ -1,11 +1,11 @@
-package com.egg.topictree;
+package com.egg.conceptsexplorer;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class TopicTreeApplication {
+public class ConceptsExplorerApplication {
     public static void main(String[] args) {
-        SpringApplication.run(TopicTreeApplication.class, args);
+        SpringApplication.run(ConceptsExplorerApplication.class, args);
     }
 }

@@ -1,4 +1,4 @@
-package com.egg.topictree.model;
+package com.egg.conceptsexplorer.model;
 
 import java.time.Instant;
 import java.util.List;
