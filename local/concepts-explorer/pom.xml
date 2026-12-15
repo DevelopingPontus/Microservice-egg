@@ -12,10 +12,10 @@
     </parent>
 
     <groupId>com.egg</groupId>
-    <artifactId>topic-tree</artifactId>
+    <artifactId>concepts-explorer</artifactId>
     <version>0.1.0-SNAPSHOT</version>
-    <name>topic-tree</name>
-    <description>Crystallized concept DAG backed by MySQL and Gemini</description>
+    <name>concepts-explorer</name>
+    <description>Crystallized concept DAG backed by MySQL and OpenAI-compatible AI</description>
 
     <properties>
         <java.version>25</java.version>

@@ -1,4 +1,4 @@
-# Topic Tree — ER Diagram
+# Concepts Explorer — ER Diagram
 
 This diagram reflects all 9 tables defined in [schema.sql](./schema.sql).
 
