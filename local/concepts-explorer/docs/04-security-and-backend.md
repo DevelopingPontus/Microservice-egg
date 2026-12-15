@@ -3,6 +3,7 @@
 See [security.sql](../security.sql) for MySQL user roles and privileges.
 
 ## Security Architecture (Defense in Depth)
+
 1. **Least-Privilege DB Roles (`security.sql`)**:
    - `'topic_tree_app'@'localhost'` has only `SELECT, INSERT, UPDATE, DELETE` on `topic_tree.*` (no `DROP`, `ALTER`, `CREATE`, or cross-database access).
    - `'topic_tree_readonly'@'localhost'` has `SELECT` only for safe reporting/browsing.
@@ -18,6 +19,7 @@ See [security.sql](../security.sql) for MySQL user roles and privileges.
    - Database passwords are supplied via environment variables (`.env` in `.gitignore`), never hardcoded or committed.
 
 ## Change Log (What & Why)
+
 1. **Created `security.sql` (`09fb93e`)**
    - **What**: Added least-privilege MySQL users (`topic_tree_app` and `topic_tree_readonly`) with scoped `GRANT`s on `topic_tree.*`.
    - **Why**: Ensures the Spring Boot application never connects as `root`, limiting the blast radius of any bug or breach while keeping schema DDL under admin control.
