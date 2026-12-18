@@ -133,6 +133,20 @@
     <header>
         <h1>Concepts Explorer</h1>
         <p>Parents above &bull; Focused concept in the center &bull; Components below</p>
+        <div style="display:flex; justify-content:center; flex-wrap:wrap; gap:12px; margin-top:14px;">
+            <label style="font-size:0.8rem; color:var(--muted); display:flex; align-items:center; gap:6px;">
+                Structure Model:
+                <select id="structureModelSelect" onchange="onModelChange()" style="background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:4px 8px; font-size:0.8rem;">
+                    <option value="">All Models</option>
+                </select>
+            </label>
+            <label style="font-size:0.8rem; color:var(--muted); display:flex; align-items:center; gap:6px;">
+                Definition Model:
+                <select id="definitionModelSelect" onchange="onModelChange()" style="background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:4px 8px; font-size:0.8rem;">
+                    <option value="">Latest Available</option>
+                </select>
+            </label>
+        </div>
     </header>
 
     <div class="search-wrap">
@@ -157,9 +171,31 @@
 
 <script>
     let currentConceptId = null;
+    let selectedStructureModelId = '';
+    let selectedDefinitionModelId = '';
     let suggestedParamsByConcept = new Map();
     let paramsExpanded = false;
     let searchTimer = null;
+
+    function onModelChange() {
+        selectedStructureModelId = document.getElementById('structureModelSelect').value;
+        selectedDefinitionModelId = document.getElementById('definitionModelSelect').value;
+        if (currentConceptId) loadFocal(currentConceptId);
+    }
+
+    async function loadModels() {
+        try {
+            const models = await api('/api/models');
+            const sSel = document.getElementById('structureModelSelect');
+            const dSel = document.getElementById('definitionModelSelect');
+            sSel.innerHTML = '<option value="">All Models</option>' +
+                models.map(m => `<option value="${m.id}">${escapeHtml(m.modelName)} (${escapeHtml(m.provider)})</option>`).join('');
+            dSel.innerHTML = '<option value="">Latest Available</option>' +
+                models.map(m => `<option value="${m.id}">${escapeHtml(m.modelName)} (${escapeHtml(m.provider)})</option>`).join('');
+            if (selectedStructureModelId) sSel.value = selectedStructureModelId;
+            if (selectedDefinitionModelId) dSel.value = selectedDefinitionModelId;
+        } catch (_) {}
+    }
 
     const searchInput = document.getElementById('searchInput');
     const suggestionsEl = document.getElementById('suggestions');
@@ -218,8 +254,12 @@
 
     async function loadFocal(conceptId) {
         currentConceptId = conceptId;
+        const params = new URLSearchParams();
+        if (selectedStructureModelId) params.set('structureModelId', selectedStructureModelId);
+        if (selectedDefinitionModelId) params.set('definitionModelId', selectedDefinitionModelId);
+        const qs = params.toString() ? `?${params.toString()}` : '';
         try {
-            const data = await api(`/api/concepts/${conceptId}/focal`);
+            const data = await api(`/api/concepts/${conceptId}/focal${qs}`);
             lastFocalData = data;
             renderFocal(data);
         } catch (err) {
@@ -228,7 +268,7 @@
     }
 
     function renderFocal(data) {
-        const { concept, parents, children, parameters } = data;
+        const { concept, definition, expansionStatus, parentExpansionStatus, parents, children, parameters } = data;
         const groupedParents = groupRelations(parents, 'parentConceptId');
         const groupedChildren = groupRelations(children, 'childConceptId');
         const existingParamSlugs = new Set(parameters.map(p => p.parameterTypeSlug));
@@ -242,9 +282,9 @@
                 </div>`).join('')}</div>`;
 
         const childrenHtml = groupedChildren.length === 0
-            ? `<div class="empty-hint">${concept.expansionStatus === 'LEAF'
+            ? `<div class="empty-hint">${expansionStatus === 'LEAF'
                 ? 'Atomic leaf concept (no further components).'
-                : 'No components yet. Click "Expand Components" above.'}</div>`
+                : 'No components yet for this model. Click "Expand Components" above.'}</div>`
             : `<div class="node-grid">${groupedChildren.map(ch => `
                 <div class="node-card">
                     <div class="node-title" onclick="loadFocal(${ch.id})">${escapeHtml(ch.name)}</div>
@@ -286,29 +326,30 @@
                         <div class="center-slug">${escapeHtml(concept.fullSlug)}</div>
                         <div class="center-name">${escapeHtml(concept.conceptName)}</div>
                     </div>
-                    <span class="status-badge status-${concept.expansionStatus}">${concept.expansionStatus}</span>
+                    <span class="status-badge status-${expansionStatus}">${expansionStatus}</span>
                 </div>
 
                 <div class="def-block">
-                    ${concept.definition
-                        ? `<div><strong>What:</strong> ${escapeHtml(concept.definition)}</div>
-                           <div style="margin-top:6px;"><strong>Why:</strong> ${escapeHtml(concept.purpose || '')}</div>`
-                        : `<span style="color:var(--muted);">Not defined yet.</span>`}
+                    ${definition
+                        ? `<div><strong>What:</strong> ${escapeHtml(definition.definition)}</div>
+                           <div style="margin-top:6px;"><strong>Why:</strong> ${escapeHtml(definition.purpose || '')}</div>
+                           <div style="margin-top:6px; font-size:0.75rem; color:var(--muted);">Defined by: <code>${escapeHtml(definition.modelName)}</code></div>`
+                        : `<span style="color:var(--muted);">Not defined yet for this model.</span>`}
                 </div>
 
                 <div class="actions">
-                    ${concept.parentExpansionStatus === 'UNEXPANDED'
+                    ${parentExpansionStatus === 'UNEXPANDED'
                         ? `<button onclick="expandParentsCurrent(this, ${concept.conceptId})">&uarr; Expand Parents (AI)</button>`
                         : ''}
-                    ${concept.expansionStatus === 'UNEXPANDED'
+                    ${expansionStatus === 'UNEXPANDED'
                         ? `<button class="primary" onclick="expandCurrent(this, ${concept.conceptId})">&darr; Expand Components (AI)</button>`
                         : ''}
-                    ${!concept.definition
+                    ${!definition
                         ? `<button onclick="defineCurrent(this, ${concept.conceptId})">Define Concept (AI)</button>`
                         : ''}
                 </div>
 
-                ${concept.definition ? `
+                ${definition ? `
                 <div class="params-box">
                     <div style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;" onclick="toggleParams()">
                         <span class="tier-label" style="text-align:left; margin-bottom:0;">
@@ -495,8 +536,9 @@
         return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     }
 
-    // Init: load first existing concept if any, otherwise prompt user to search/create one
+    // Init: load available models and first existing concept if any
     (async () => {
+        await loadModels();
         try {
             const first = await api('/api/concepts/search?q=&limit=1');
             if (first.length > 0) {
