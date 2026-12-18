@@ -28,6 +28,69 @@ public class ConceptAiService {
         return repo.findOrCreateModel(gemini.getProvider(), gemini.getModelName());
     }
 
+    public GeminiClient.QuotaSnapshot getQuotaSnapshot() {
+        return gemini.getQuotaSnapshot();
+    }
+
+    public void markInteractiveActivity() {
+        gemini.markInteractiveActivity();
+    }
+
+    public record AutoExploreSummary(int nodesExpanded, int depthReached, FocalConceptResponse focal) {}
+
+    /**
+     * Safe BFS auto-explorer starting from a concept in the requested direction ('down', 'up', 'both').
+     * Skips already-expanded nodes and enforces a strict visited set + maxNodes cap.
+     */
+    public AutoExploreSummary autoExplore(int startConceptId, String direction, int depth, int maxNodes) {
+        int clampedDepth = Math.clamp(depth, 1, 3);
+        int clampedMax = Math.clamp(maxNodes, 1, 20);
+        String dir = direction == null ? "down" : direction.toLowerCase(Locale.ROOT);
+        int modelId = getActiveModelId();
+
+        java.util.Set<Integer> visited = new java.util.HashSet<>();
+        java.util.List<Integer> frontier = new java.util.ArrayList<>(List.of(startConceptId));
+        visited.add(startConceptId);
+
+        int expandedCount = 0;
+        int depthReached = 0;
+
+        for (int level = 0; level < clampedDepth && !frontier.isEmpty() && expandedCount < clampedMax; level++) {
+            depthReached = level + 1;
+            java.util.List<Integer> nextFrontier = new java.util.ArrayList<>();
+            for (int nodeId : frontier) {
+                if (expandedCount >= clampedMax) break;
+                if ("down".equals(dir) || "both".equals(dir)) {
+                    ExpansionState st = repo.findExpansionState(nodeId, modelId);
+                    if ("UNEXPANDED".equals(st.expansionStatus())) {
+                        expandConcept(nodeId);
+                        expandedCount++;
+                    }
+                    for (ConceptRelationView rel : repo.findChildrenOf(nodeId, modelId)) {
+                        if (visited.add(rel.childConceptId())) {
+                            nextFrontier.add(rel.childConceptId());
+                        }
+                    }
+                }
+                if (("up".equals(dir) || "both".equals(dir)) && expandedCount < clampedMax) {
+                    ExpansionState st = repo.findExpansionState(nodeId, modelId);
+                    if ("UNEXPANDED".equals(st.parentExpansionStatus())) {
+                        expandParents(nodeId);
+                        expandedCount++;
+                    }
+                    for (ConceptRelationView rel : repo.findParentsOf(nodeId, modelId)) {
+                        if (visited.add(rel.parentConceptId())) {
+                            nextFrontier.add(rel.parentConceptId());
+                        }
+                    }
+                }
+            }
+            frontier = nextFrontier;
+        }
+
+        return new AutoExploreSummary(expandedCount, depthReached, buildFocal(startConceptId, modelId, modelId));
+    }
+
     /**
      * Resolves a user's search query that wasn't picked from existing suggestions:
      * Supports 1 or more concepts in a single query. For each concept:

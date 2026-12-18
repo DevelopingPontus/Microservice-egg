@@ -324,6 +324,22 @@ public class ConceptRepository {
                 .update();
     }
 
+    public List<Integer> findUnexpandedConceptIdsForModel(int modelId, int limit) {
+        return jdbc.sql("""
+                SELECT c.id
+                FROM concepts c
+                LEFT JOIN concept_model_expansions cme
+                    ON cme.concept_id = c.id AND cme.model_id = :modelId
+                WHERE cme.expansion_status IS NULL OR cme.expansion_status = 'UNEXPANDED'
+                ORDER BY c.id ASC
+                LIMIT :limit
+                """)
+                .param("modelId", modelId)
+                .param("limit", Math.clamp(limit, 1, 50))
+                .query(Integer.class)
+                .list();
+    }
+
     // ============================================================
     // LOOKUP TABLES
     // ============================================================

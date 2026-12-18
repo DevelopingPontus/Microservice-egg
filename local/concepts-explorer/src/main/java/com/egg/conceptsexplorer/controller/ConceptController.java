@@ -102,23 +102,42 @@ public class ConceptController {
     // GEMINI AI ENDPOINTS (3-Stage Pipeline + Parameter Crystallization)
     // ============================================================
 
+    @GetMapping("/ai/quota")
+    public com.egg.conceptsexplorer.ai.GeminiClient.QuotaSnapshot quota() {
+        return aiService.getQuotaSnapshot();
+    }
+
+    @PostMapping("/concepts/{id}/auto-explore")
+    public ConceptAiService.AutoExploreSummary autoExplore(
+            @PathVariable int id,
+            @RequestParam(defaultValue = "down") String direction,
+            @RequestParam(defaultValue = "2") int depth,
+            @RequestParam(defaultValue = "10") int maxNodes) {
+        aiService.markInteractiveActivity();
+        return aiService.autoExplore(id, direction, depth, maxNodes);
+    }
+
     @PostMapping("/concepts/resolve")
     public List<ConceptView> resolve(@RequestBody ResolveConceptRequest req) {
+        aiService.markInteractiveActivity();
         return aiService.resolveOrCreateConcepts(req.query());
     }
 
     @PostMapping("/concepts/{id}/expand")
     public FocalConceptResponse expand(@PathVariable int id) {
+        aiService.markInteractiveActivity();
         return aiService.expandConcept(id);
     }
 
     @PostMapping("/concepts/{id}/expand-up")
     public FocalConceptResponse expandUp(@PathVariable int id) {
+        aiService.markInteractiveActivity();
         return aiService.expandParents(id);
     }
 
     @PostMapping("/concepts/{id}/define")
     public ConceptDefinitionView define(@PathVariable int id) {
+        aiService.markInteractiveActivity();
         return aiService.defineConcept(id);
     }
 
