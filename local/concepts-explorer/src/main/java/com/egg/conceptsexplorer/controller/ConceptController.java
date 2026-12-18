@@ -3,6 +3,7 @@ package com.egg.conceptsexplorer.controller;
 import com.egg.conceptsexplorer.ai.AiDtos.ResolveConceptRequest;
 import com.egg.conceptsexplorer.model.ConceptModels.*;
 import com.egg.conceptsexplorer.repository.ConceptRepository;
+import com.egg.conceptsexplorer.service.AutoExploreScheduler;
 import com.egg.conceptsexplorer.service.ConceptAiService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -16,10 +17,15 @@ public class ConceptController {
 
     private final ConceptRepository repo;
     private final ConceptAiService aiService;
+    private final AutoExploreScheduler autoExploreScheduler;
 
-    public ConceptController(ConceptRepository repo, ConceptAiService aiService) {
+    public ConceptController(
+            ConceptRepository repo,
+            ConceptAiService aiService,
+            AutoExploreScheduler autoExploreScheduler) {
         this.repo = repo;
         this.aiService = aiService;
+        this.autoExploreScheduler = autoExploreScheduler;
     }
 
     @GetMapping("/concepts/search")
@@ -31,16 +37,23 @@ public class ConceptController {
         return repo.searchConcepts(q, sort, limit, offset);
     }
 
+    @GetMapping("/models")
+    public List<AiModelItem> models() {
+        aiService.getActiveModelId(); // ensure currently configured model is registered
+        return repo.findAllModels();
+    }
+
+    @GetMapping("/graph")
+    public GraphResponse graph(@RequestParam(required = false) Integer modelId) {
+        return new GraphResponse(repo.findAllGraphNodes(), repo.findAllGraphEdges(modelId));
+    }
+
     @GetMapping("/concepts/{id}/focal")
-    public FocalConceptResponse getFocal(@PathVariable int id) {
-        ConceptView concept = repo.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));
-        return new FocalConceptResponse(
-                concept,
-                repo.findParentsOf(id),
-                repo.findChildrenOf(id),
-                repo.findParametersOf(id)
-        );
+    public FocalConceptResponse getFocal(
+            @PathVariable int id,
+            @RequestParam(required = false) Integer structureModelId,
+            @RequestParam(required = false) Integer definitionModelId) {
+        return aiService.buildFocal(id, structureModelId, definitionModelId);
     }
 
     @PostMapping("/concepts")
@@ -52,12 +65,9 @@ public class ConceptController {
     }
 
     @PutMapping("/concepts/{id}/definition")
-    public ConceptView updateDefinition(@PathVariable int id, @RequestBody UpdateConceptDefinitionRequest req) {
-        repo.updateDefinition(id, req.definition(), req.purpose());
-        if (req.expansionStatus() != null && !req.expansionStatus().isBlank()) {
-            repo.updateExpansionStatus(id, req.expansionStatus());
-        }
-        return repo.findById(id)
+    public ConceptDefinitionView updateDefinition(@PathVariable int id, @RequestBody UpdateConceptDefinitionRequest req) {
+        repo.saveDefinition(id, req.modelId(), req.definition(), req.purpose());
+        return repo.findDefinition(id, req.modelId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));
     }
 
@@ -103,23 +113,37 @@ public class ConceptController {
     // GEMINI AI ENDPOINTS (3-Stage Pipeline + Parameter Crystallization)
     // ============================================================
 
+    @GetMapping("/ai/quota")
+    public com.egg.conceptsexplorer.ai.GeminiClient.QuotaSnapshot quota() {
+        return aiService.getQuotaSnapshot();
+    }
+
+    @GetMapping("/auto-explore/status")
+    public AutoExploreScheduler.AutoExploreStatus autoExploreStatus() {
+        return autoExploreScheduler.getStatus();
+    }
+
     @PostMapping("/concepts/resolve")
     public List<ConceptView> resolve(@RequestBody ResolveConceptRequest req) {
+        aiService.markInteractiveActivity();
         return aiService.resolveOrCreateConcepts(req.query());
     }
 
     @PostMapping("/concepts/{id}/expand")
     public FocalConceptResponse expand(@PathVariable int id) {
+        aiService.markInteractiveActivity();
         return aiService.expandConcept(id);
     }
 
     @PostMapping("/concepts/{id}/expand-up")
     public FocalConceptResponse expandUp(@PathVariable int id) {
+        aiService.markInteractiveActivity();
         return aiService.expandParents(id);
     }
 
     @PostMapping("/concepts/{id}/define")
-    public ConceptView define(@PathVariable int id) {
+    public ConceptDefinitionView define(@PathVariable int id) {
+        aiService.markInteractiveActivity();
         return aiService.defineConcept(id);
     }
 

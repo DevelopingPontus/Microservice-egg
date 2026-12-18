@@ -28,6 +28,17 @@ public class GeminiClient {
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
 
+    private volatile QuotaSnapshot lastQuota = new QuotaSnapshot(null, null, null, null, null);
+    private volatile java.time.Instant lastInteractiveCallAt = java.time.Instant.EPOCH;
+
+    public record QuotaSnapshot(
+            Integer remainingRequests,
+            Integer remainingTokens,
+            String resetRequests,
+            String resetTokens,
+            java.time.Instant updatedAt
+    ) {}
+
     public GeminiClient(
             @Value("${app.ai.base-url}") String baseUrl,
             @Value("${app.ai.api-key}") String apiKey,
@@ -42,6 +53,38 @@ public class GeminiClient {
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(15))
                 .build();
+    }
+
+    public String getModelName() {
+        return model;
+    }
+
+    public QuotaSnapshot getQuotaSnapshot() {
+        return lastQuota;
+    }
+
+    public void markInteractiveActivity() {
+        this.lastInteractiveCallAt = java.time.Instant.now();
+    }
+
+    public boolean isUserRecentlyActive(Duration window) {
+        return java.time.Instant.now().minus(window).isBefore(lastInteractiveCallAt);
+    }
+
+    public boolean hasSpareQuota(int reserveRequests, int reserveTokens) {
+        QuotaSnapshot q = lastQuota;
+        if (q.remainingRequests() != null && q.remainingRequests() <= reserveRequests) return false;
+        if (q.remainingTokens() != null && q.remainingTokens() <= reserveTokens) return false;
+        return true;
+    }
+
+    public String getProvider() {
+        String lower = baseUrl.toLowerCase(java.util.Locale.ROOT);
+        if (lower.contains("groq")) return "groq";
+        if (lower.contains("googleapis")) return "gemini";
+        if (lower.contains("localhost") || lower.contains("127.0.0.1")) return "lm-studio";
+        if (lower.contains("openrouter")) return "openrouter";
+        return "openai-compatible";
     }
 
     public <T> T callStructured(
@@ -84,8 +127,9 @@ public class GeminiClient {
                     .build();
 
             HttpResponse<String> response = sendWithRetry(request);
+            captureRateLimitHeaders(response);
             if (response.statusCode() != 200) {
-                throw new IllegalStateException("Gemini API error (" + response.statusCode() + "): " + response.body());
+                throw new IllegalStateException("AI API error (" + response.statusCode() + "): " + response.body());
             }
 
             JsonNode root = objectMapper.readTree(response.body());
@@ -96,6 +140,26 @@ public class GeminiClient {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while calling Gemini API", e);
+        }
+    }
+
+    private void captureRateLimitHeaders(HttpResponse<String> response) {
+        var h = response.headers();
+        Integer remReq = parseIntHeader(h.firstValue("x-ratelimit-remaining-requests").orElse(null));
+        Integer remTok = parseIntHeader(h.firstValue("x-ratelimit-remaining-tokens").orElse(null));
+        String resetReq = h.firstValue("x-ratelimit-reset-requests").orElse(null);
+        String resetTok = h.firstValue("x-ratelimit-reset-tokens").orElse(null);
+        if (remReq != null || remTok != null || resetReq != null || resetTok != null) {
+            this.lastQuota = new QuotaSnapshot(remReq, remTok, resetReq, resetTok, java.time.Instant.now());
+        }
+    }
+
+    private static Integer parseIntHeader(String val) {
+        if (val == null || val.isBlank()) return null;
+        try {
+            return Integer.parseInt(val.trim());
+        } catch (NumberFormatException e) {
+            return null;
         }
     }
 
