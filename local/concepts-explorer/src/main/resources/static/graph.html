@@ -95,7 +95,10 @@
 <div id="graph"></div>
 
 <div id="infoPanel" class="info-panel">
-    <div class="info-slug" id="infoSlug"></div>
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+        <div class="info-slug" id="infoSlug"></div>
+        <button onclick="clearFocus()" title="Unfocus (Esc)" style="background:none; border:none; color:#94a3b8; font-size:1.1rem; cursor:pointer; line-height:1;">&times;</button>
+    </div>
     <div class="info-name" id="infoName"></div>
     <div class="info-meta" id="infoMeta"></div>
     <div id="infoRelations"></div>
@@ -200,7 +203,8 @@
                 .linkDirectionalArrowLength(l => highlightLinks.has(l) ? 6.5 : 4.5)
                 .linkDirectionalArrowRelPos(1)
                 .linkDirectionalArrowColor(l => highlightLinks.has(l) ? (l.isMutual ? '#f472b6' : '#38bdf8') : '#94a3b8')
-                .onNodeClick(node => focusNode(node));
+                .onNodeClick(node => focusNode(node))
+                .onBackgroundClick(() => clearFocus());
 
             window.addEventListener('resize', () => {
                 graphInstance.width(window.innerWidth).height(window.innerHeight);
@@ -290,6 +294,25 @@
         `;
         document.getElementById('infoPanel').classList.add('open');
     }
+
+    function clearFocus() {
+        focusedNodeId = null;
+        highlightNodeIds.clear();
+        highlightLinks.clear();
+        document.getElementById('infoPanel').classList.remove('open');
+        if (graphInstance) {
+            graphInstance
+                .nodeColor(graphInstance.nodeColor())
+                .linkWidth(graphInstance.linkWidth())
+                .linkColor(graphInstance.linkColor())
+                .linkDirectionalArrowLength(graphInstance.linkDirectionalArrowLength())
+                .linkDirectionalArrowColor(graphInstance.linkDirectionalArrowColor());
+        }
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') clearFocus();
+    });
 
     function flyToConcept() {
         const val = document.getElementById('flyInput').value.trim().toLowerCase();
