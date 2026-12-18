@@ -350,7 +350,6 @@
                     ${!definition
                         ? `<button onclick="defineCurrent(this, ${concept.conceptId})">Define Concept (AI)</button>`
                         : ''}
-                    <button onclick="autoExploreCurrent(this, ${concept.conceptId})">Auto-Explore (Depth 2)</button>
                 </div>
 
                 ${definition ? `
@@ -382,19 +381,6 @@
         return `<div class="edge-meta">${purposes.map(p =>
             `<div><span class="tag">${escapeHtml(p.tag)}</span>${escapeHtml(p.explanation || '')}</div>`
         ).join('')}</div>`;
-    }
-
-    async function autoExploreCurrent(btn, id) {
-        btn.disabled = true; btn.textContent = 'Auto-exploring...';
-        try {
-            const summary = await api(`/api/concepts/${id}/auto-explore?direction=down&depth=2&maxNodes=10`, { method: 'POST' });
-            lastFocalData = summary.focal;
-            renderFocal(summary.focal);
-            showToast(`Auto-explored ${summary.nodesExpanded} node(s) (depth ${summary.depthReached}).`);
-        } catch (err) {
-            showToast('Auto-explore failed: ' + err.message);
-            btn.disabled = false; btn.textContent = 'Auto-Explore (Depth 2)';
-        }
     }
 
     async function expandParentsCurrent(btn, id) {

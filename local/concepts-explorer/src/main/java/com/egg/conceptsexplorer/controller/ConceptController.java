@@ -107,16 +107,6 @@ public class ConceptController {
         return aiService.getQuotaSnapshot();
     }
 
-    @PostMapping("/concepts/{id}/auto-explore")
-    public ConceptAiService.AutoExploreSummary autoExplore(
-            @PathVariable int id,
-            @RequestParam(defaultValue = "down") String direction,
-            @RequestParam(defaultValue = "2") int depth,
-            @RequestParam(defaultValue = "10") int maxNodes) {
-        aiService.markInteractiveActivity();
-        return aiService.autoExplore(id, direction, depth, maxNodes);
-    }
-
     @PostMapping("/concepts/resolve")
     public List<ConceptView> resolve(@RequestBody ResolveConceptRequest req) {
         aiService.markInteractiveActivity();
