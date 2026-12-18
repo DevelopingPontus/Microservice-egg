@@ -9,11 +9,16 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.List;
 
 /**
- * Background explorer that gradually expands UNEXPANDED concepts using spare API quota
- * while reserving a buffer for interactive use and pausing whenever the user is actively exploring.
+ * Just-In-Time (JIT) Quota-Draining Auto-Explorer.
+ * Stays idle during the day so 100% of daily quota is available for interactive use,
+ * then wakes up right before daily quota reset (T_reset - spare * secondsPerCall)
+ * to expand remaining UNEXPANDED concepts without wasting quota.
  */
 @Component
 public class AutoExploreScheduler {
@@ -28,15 +33,19 @@ public class AutoExploreScheduler {
     private final int batchSize;
     private final int reserveRequests;
     private final int reserveTokens;
+    private final LocalTime resetTimeUtc;
+    private final int secondsPerCall;
 
     public AutoExploreScheduler(
             ConceptRepository repo,
             ConceptAiService aiService,
             GeminiClient gemini,
             @Value("${app.auto-explore.enabled:false}") boolean enabled,
-            @Value("${app.auto-explore.batch-size:3}") int batchSize,
+            @Value("${app.auto-explore.batch-size:5}") int batchSize,
             @Value("${app.auto-explore.reserve-requests:20}") int reserveRequests,
-            @Value("${app.auto-explore.reserve-tokens:10000}") int reserveTokens) {
+            @Value("${app.auto-explore.reserve-tokens:10000}") int reserveTokens,
+            @Value("${app.auto-explore.reset-time-utc:00:00}") String resetTimeUtc,
+            @Value("${app.auto-explore.seconds-per-call:5}") int secondsPerCall) {
         this.repo = repo;
         this.aiService = aiService;
         this.gemini = gemini;
@@ -44,9 +53,11 @@ public class AutoExploreScheduler {
         this.batchSize = batchSize;
         this.reserveRequests = reserveRequests;
         this.reserveTokens = reserveTokens;
+        this.resetTimeUtc = LocalTime.parse(resetTimeUtc);
+        this.secondsPerCall = Math.max(1, secondsPerCall);
     }
 
-    @Scheduled(fixedDelayString = "${app.auto-explore.interval-ms:300000}", initialDelay = 60000)
+    @Scheduled(fixedDelayString = "${app.auto-explore.interval-ms:60000}", initialDelay = 60000)
     public void runBackgroundExplore() {
         if (!enabled) return;
         if (gemini.isUserRecentlyActive(Duration.ofSeconds(60))) {
@@ -55,6 +66,10 @@ public class AutoExploreScheduler {
         }
         if (!gemini.hasSpareQuota(reserveRequests, reserveTokens)) {
             log.info("Auto-explore paused: remaining quota is within interactive reserve.");
+            return;
+        }
+        if (!isInsideJitDrainWindow()) {
+            log.debug("Auto-explore waiting for JIT drain window before daily reset ({} UTC).", resetTimeUtc);
             return;
         }
 
@@ -69,11 +84,26 @@ public class AutoExploreScheduler {
             }
             try {
                 aiService.expandConcept(conceptId);
-                log.info("Auto-explore expanded concept #{} for model #{}", conceptId, modelId);
+                log.info("JIT auto-explore expanded concept #{} for model #{}", conceptId, modelId);
             } catch (RuntimeException e) {
-                log.warn("Auto-explore stopping batch (likely quota/rate limit): {}", e.getMessage());
+                log.warn("JIT auto-explore stopping batch (likely quota/rate limit): {}", e.getMessage());
                 break;
             }
         }
+    }
+
+    private boolean isInsideJitDrainWindow() {
+        ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
+        ZonedDateTime nextReset = now.with(resetTimeUtc);
+        if (!nextReset.isAfter(now)) {
+            nextReset = nextReset.plusDays(1);
+        }
+        long secondsUntilReset = Duration.between(now, nextReset).getSeconds();
+
+        Integer remaining = gemini.getQuotaSnapshot().remainingRequests();
+        int spare = (remaining != null) ? Math.max(0, remaining - reserveRequests) : batchSize;
+        long secondsNeeded = (long) spare * secondsPerCall;
+
+        return secondsUntilReset <= secondsNeeded;
     }
 }
