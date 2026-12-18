@@ -43,6 +43,11 @@ public class ConceptController {
         return repo.findAllModels();
     }
 
+    @GetMapping("/graph")
+    public GraphResponse graph(@RequestParam(required = false) Integer modelId) {
+        return new GraphResponse(repo.findAllGraphNodes(), repo.findAllGraphEdges(modelId));
+    }
+
     @GetMapping("/concepts/{id}/focal")
     public FocalConceptResponse getFocal(
             @PathVariable int id,

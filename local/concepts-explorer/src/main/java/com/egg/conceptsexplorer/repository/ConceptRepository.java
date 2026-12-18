@@ -536,4 +536,33 @@ public class ConceptRepository {
                 ORDER BY parent_count DESC, c.name ASC
                 """).query(ReusedConceptReport.class).list();
     }
+
+    // ============================================================
+    // FULL GRAPH EXPORT (For 3D Force-Directed Graph View)
+    // ============================================================
+
+    public List<GraphNode> findAllGraphNodes() {
+        return jdbc.sql("""
+                SELECT concept_id AS id, concept_name AS name, full_slug, subject_name, category_name
+                FROM v_concept_catalog
+                ORDER BY concept_id ASC
+                """).query(GraphNode.class).list();
+    }
+
+    public List<GraphEdge> findAllGraphEdges(Integer modelId) {
+        if (modelId != null) {
+            return jdbc.sql("""
+                    SELECT parent_concept_id AS source, child_concept_id AS target, model_id
+                    FROM concept_components
+                    WHERE model_id = :modelId
+                    """)
+                    .param("modelId", modelId)
+                    .query(GraphEdge.class)
+                    .list();
+        }
+        return jdbc.sql("""
+                SELECT parent_concept_id AS source, child_concept_id AS target, model_id
+                FROM concept_components
+                """).query(GraphEdge.class).list();
+    }
 }
