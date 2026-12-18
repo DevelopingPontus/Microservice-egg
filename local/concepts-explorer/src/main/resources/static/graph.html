@@ -132,11 +132,16 @@
         return res.json();
     }
 
+    function escapeHtml(str) {
+        return String(str ?? '').replace(/[&<>"']/g, s =>
+            ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+
     async function loadModels() {
         const models = await api('/api/models');
         const sel = document.getElementById('modelSelect');
         sel.innerHTML = models.map(m =>
-            `<option value="${m.id}">${m.modelName} (${m.provider})</option>`
+            `<option value="${m.id}">${escapeHtml(m.modelName)} (${escapeHtml(m.provider)})</option>`
         ).join('');
     }
 
@@ -176,7 +181,7 @@
         highlightLinks.clear();
 
         document.getElementById('conceptNames').innerHTML = currentNodes
-            .map(n => `<option value="${n.name}">`).join('');
+            .map(n => `<option value="${escapeHtml(n.name)}">`).join('');
         document.getElementById('stats').textContent =
             `${currentNodes.length} concepts · ${data.links.length} edges · ${Math.floor(circularCount / 2)} circular pairs`;
 
@@ -283,7 +288,7 @@
         const renderList = (items) => items.length === 0
             ? '<span style="font-size:0.76rem;color:#64748b;">None</span>'
             : `<div class="rel-list">${items.map(i =>
-                `<button class="rel-btn ${i.mutual ? 'mutual' : ''}" onclick="focusNodeById(${i.node.id})">${i.node.name}${i.mutual ? ' &harr;' : ''}</button>`
+                `<button class="rel-btn ${i.mutual ? 'mutual' : ''}" onclick="focusNodeById(${i.node.id})">${escapeHtml(i.node.name)}${i.mutual ? ' &harr;' : ''}</button>`
             ).join('')}</div>`;
 
         document.getElementById('infoRelations').innerHTML = `
