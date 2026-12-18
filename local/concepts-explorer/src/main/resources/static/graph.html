@@ -251,10 +251,24 @@
             .linkDirectionalArrowLength(graphInstance.linkDirectionalArrowLength())
             .linkDirectionalArrowColor(graphInstance.linkDirectionalArrowColor());
 
-        const distance = 90;
-        const distRatio = 1 + distance / Math.hypot(node.x || 1, node.y || 1, node.z || 1);
+        // Auto-fit camera distance so all direct neighbors (parents + children) fit in the viewport
+        let maxRadius = 0;
+        for (const id of highlightNodeIds) {
+            if (id === node.id) continue;
+            const neighbor = nodeById.get(id);
+            if (!neighbor) continue;
+            const d = Math.hypot(
+                (neighbor.x || 0) - (node.x || 0),
+                (neighbor.y || 0) - (node.y || 0),
+                (neighbor.z || 0) - (node.z || 0)
+            );
+            if (d > maxRadius) maxRadius = d;
+        }
+        const distance = Math.max(95, maxRadius * 2.3);
+        const len = Math.hypot(node.x || 1, node.y || 1, node.z || 1);
+        const distRatio = 1 + distance / len;
         graphInstance.cameraPosition(
-            { x: node.x * distRatio, y: node.y * distRatio, z: node.z * distRatio },
+            { x: (node.x || 1) * distRatio, y: (node.y || 1) * distRatio, z: (node.z || 1) * distRatio },
             node,
             900
         );
