@@ -39,18 +39,31 @@
         .stats { color: #94a3b8; font-size: 0.8rem; }
         .info-panel {
             position: fixed; bottom: 16px; left: 16px; z-index: 10;
-            background: rgba(15, 23, 42, 0.92);
+            background: rgba(15, 23, 42, 0.94);
             border: 1px solid #38bdf8;
             border-radius: 12px;
             padding: 14px 16px;
-            max-width: 360px;
+            width: 340px;
+            max-height: 60vh;
+            overflow-y: auto;
             display: none;
             backdrop-filter: blur(8px);
         }
         .info-panel.open { display: block; }
         .info-slug { font-family: monospace; font-size: 0.75rem; color: #38bdf8; }
         .info-name { font-size: 1.15rem; font-weight: 700; margin: 4px 0; }
-        .info-meta { font-size: 0.8rem; color: #94a3b8; }
+        .info-meta { font-size: 0.8rem; color: #94a3b8; margin-bottom: 10px; }
+        .rel-heading {
+            font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+            letter-spacing: 0.06em; color: #94a3b8; margin: 10px 0 6px;
+        }
+        .rel-list { display: flex; flex-wrap: wrap; gap: 6px; }
+        .rel-btn {
+            background: #1e293b; color: #e2e8f0; border: 1px solid #334155;
+            border-radius: 6px; padding: 4px 8px; font-size: 0.76rem; cursor: pointer;
+        }
+        .rel-btn:hover { border-color: #38bdf8; color: #38bdf8; }
+        .rel-btn.mutual { border-color: #f472b6; color: #f9a8d4; }
         .legend {
             position: fixed; bottom: 16px; right: 16px; z-index: 10;
             background: rgba(15, 23, 42, 0.85);
@@ -85,6 +98,7 @@
     <div class="info-slug" id="infoSlug"></div>
     <div class="info-name" id="infoName"></div>
     <div class="info-meta" id="infoMeta"></div>
+    <div id="infoRelations"></div>
 </div>
 
 <div class="legend">
@@ -96,6 +110,11 @@
     const subjectColors = new Map();
     let graphInstance = null;
     let currentNodes = [];
+    let currentLinks = [];
+    let nodeById = new Map();
+    let focusedNodeId = null;
+    let highlightNodeIds = new Set();
+    let highlightLinks = new Set();
 
     function colorForSubject(subject) {
         if (!subjectColors.has(subject)) {
@@ -147,6 +166,11 @@
             n.val = Math.max(1, Math.min(18, (degree.get(n.id) || 1) * 0.9));
             n.color = colorForSubject(n.subjectName);
         }
+        currentLinks = data.links;
+        nodeById = new Map(currentNodes.map(n => [n.id, n]));
+        focusedNodeId = null;
+        highlightNodeIds.clear();
+        highlightLinks.clear();
 
         document.getElementById('conceptNames').innerHTML = currentNodes
             .map(n => `<option value="${n.name}">`).join('');
@@ -159,15 +183,23 @@
                 .height(window.innerHeight)
                 .backgroundColor('#0b1120')
                 .nodeLabel(n => `${n.name} (${n.subjectName})`)
-                .nodeColor(n => n.color)
+                .nodeColor(n => {
+                    if (!focusedNodeId) return n.color;
+                    if (n.id === focusedNodeId) return '#ffffff';
+                    return highlightNodeIds.has(n.id) ? n.color : 'rgba(100, 116, 139, 0.25)';
+                })
                 .nodeVal(n => n.val)
                 .linkCurvature(l => l.curvature)
-                .linkWidth(l => l.isMutual ? 1.8 : 0.9)
-                .linkOpacity(0.78)
-                .linkColor(l => l.isMutual ? '#f472b6' : '#64748b')
-                .linkDirectionalArrowLength(5)
+                .linkWidth(l => highlightLinks.has(l) ? 2.4 : (l.isMutual ? 1.6 : 0.8))
+                .linkOpacity(0.8)
+                .linkColor(l => {
+                    if (!focusedNodeId) return l.isMutual ? '#f472b6' : '#64748b';
+                    if (highlightLinks.has(l)) return l.isMutual ? '#f472b6' : '#38bdf8';
+                    return 'rgba(71, 85, 105, 0.14)';
+                })
+                .linkDirectionalArrowLength(l => highlightLinks.has(l) ? 6.5 : 4.5)
                 .linkDirectionalArrowRelPos(1)
-                .linkDirectionalArrowColor(l => l.isMutual ? '#f472b6' : '#94a3b8')
+                .linkDirectionalArrowColor(l => highlightLinks.has(l) ? (l.isMutual ? '#f472b6' : '#38bdf8') : '#94a3b8')
                 .onNodeClick(node => focusNode(node));
 
             window.addEventListener('resize', () => {
@@ -178,7 +210,47 @@
         graphInstance.graphData({ nodes: currentNodes, links: data.links });
     }
 
+    function linkEndpointId(ep) {
+        return typeof ep === 'object' ? ep.id : ep;
+    }
+
+    function focusNodeById(id) {
+        const node = nodeById.get(id);
+        if (node) focusNode(node);
+    }
+
     function focusNode(node) {
+        focusedNodeId = node.id;
+        highlightNodeIds = new Set([node.id]);
+        highlightLinks = new Set();
+
+        const parents = [];
+        const children = [];
+        for (const l of currentLinks) {
+            const s = linkEndpointId(l.source);
+            const t = linkEndpointId(l.target);
+            if (t === node.id) {
+                highlightLinks.add(l);
+                highlightNodeIds.add(s);
+                const p = nodeById.get(s);
+                if (p) parents.push({ node: p, mutual: l.isMutual });
+            }
+            if (s === node.id) {
+                highlightLinks.add(l);
+                highlightNodeIds.add(t);
+                const c = nodeById.get(t);
+                if (c) children.push({ node: c, mutual: l.isMutual });
+            }
+        }
+
+        // Refresh highlight colors in 3D
+        graphInstance
+            .nodeColor(graphInstance.nodeColor())
+            .linkWidth(graphInstance.linkWidth())
+            .linkColor(graphInstance.linkColor())
+            .linkDirectionalArrowLength(graphInstance.linkDirectionalArrowLength())
+            .linkDirectionalArrowColor(graphInstance.linkDirectionalArrowColor());
+
         const distance = 90;
         const distRatio = 1 + distance / Math.hypot(node.x || 1, node.y || 1, node.z || 1);
         graphInstance.cameraPosition(
@@ -189,6 +261,19 @@
         document.getElementById('infoSlug').textContent = node.fullSlug;
         document.getElementById('infoName').textContent = node.name;
         document.getElementById('infoMeta').textContent = `${node.categoryName} › ${node.subjectName} · ID #${node.id}`;
+
+        const renderList = (items) => items.length === 0
+            ? '<span style="font-size:0.76rem;color:#64748b;">None</span>'
+            : `<div class="rel-list">${items.map(i =>
+                `<button class="rel-btn ${i.mutual ? 'mutual' : ''}" onclick="focusNodeById(${i.node.id})">${i.node.name}${i.mutual ? ' &harr;' : ''}</button>`
+            ).join('')}</div>`;
+
+        document.getElementById('infoRelations').innerHTML = `
+            <div class="rel-heading">&uarr; Part Of (${parents.length})</div>
+            ${renderList(parents)}
+            <div class="rel-heading">&darr; Composed Of (${children.length})</div>
+            ${renderList(children)}
+        `;
         document.getElementById('infoPanel').classList.add('open');
     }
 
