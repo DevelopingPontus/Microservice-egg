@@ -73,7 +73,9 @@ ALTER TABLE concept_components
     DROP PRIMARY KEY,
     ADD COLUMN model_id INT NOT NULL DEFAULT 1 AFTER child_concept_id,
     ADD PRIMARY KEY (parent_concept_id, child_concept_id, model_id),
-    ADD INDEX index_concept_components_child_parent_model (child_concept_id, parent_concept_id, model_id),
+    ADD INDEX index_concept_components_child_parent_model (child_concept_id, parent_concept_id, model_id);
+
+ALTER TABLE concept_components
     ADD CONSTRAINT fk_concept_components_parent
         FOREIGN KEY (parent_concept_id) REFERENCES concepts(id)
         ON DELETE CASCADE ON UPDATE RESTRICT,
