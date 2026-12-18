@@ -3,6 +3,7 @@ package com.egg.conceptsexplorer.controller;
 import com.egg.conceptsexplorer.ai.AiDtos.ResolveConceptRequest;
 import com.egg.conceptsexplorer.model.ConceptModels.*;
 import com.egg.conceptsexplorer.repository.ConceptRepository;
+import com.egg.conceptsexplorer.service.AutoExploreScheduler;
 import com.egg.conceptsexplorer.service.ConceptAiService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -16,10 +17,15 @@ public class ConceptController {
 
     private final ConceptRepository repo;
     private final ConceptAiService aiService;
+    private final AutoExploreScheduler autoExploreScheduler;
 
-    public ConceptController(ConceptRepository repo, ConceptAiService aiService) {
+    public ConceptController(
+            ConceptRepository repo,
+            ConceptAiService aiService,
+            AutoExploreScheduler autoExploreScheduler) {
         this.repo = repo;
         this.aiService = aiService;
+        this.autoExploreScheduler = autoExploreScheduler;
     }
 
     @GetMapping("/concepts/search")
@@ -105,6 +111,11 @@ public class ConceptController {
     @GetMapping("/ai/quota")
     public com.egg.conceptsexplorer.ai.GeminiClient.QuotaSnapshot quota() {
         return aiService.getQuotaSnapshot();
+    }
+
+    @GetMapping("/auto-explore/status")
+    public AutoExploreScheduler.AutoExploreStatus autoExploreStatus() {
+        return autoExploreScheduler.getStatus();
     }
 
     @PostMapping("/concepts/resolve")
