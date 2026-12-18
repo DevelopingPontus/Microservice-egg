@@ -19,6 +19,46 @@
       "name": "app.ai.reasoning-effort",
       "type": "java.lang.String",
       "description": "Reasoning effort level (minimal, low, medium, high, xhigh)."
+    },
+    {
+      "name": "app.auto-explore.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Enable or disable the background auto-explorer scheduler."
+    },
+    {
+      "name": "app.auto-explore.mode",
+      "type": "java.lang.String",
+      "description": "Auto-explore mode: 'immediate' (start on boot) or 'jit' (drain before daily UTC reset)."
+    },
+    {
+      "name": "app.auto-explore.interval-ms",
+      "type": "java.lang.Long",
+      "description": "Delay in milliseconds between background auto-explore batches."
+    },
+    {
+      "name": "app.auto-explore.batch-size",
+      "type": "java.lang.Integer",
+      "description": "Maximum number of UNEXPANDED concepts to expand per background batch."
+    },
+    {
+      "name": "app.auto-explore.reserve-requests",
+      "type": "java.lang.Integer",
+      "description": "Minimum remaining API requests reserved for interactive user clicks."
+    },
+    {
+      "name": "app.auto-explore.reserve-tokens",
+      "type": "java.lang.Integer",
+      "description": "Minimum remaining API tokens (TPM) reserved for interactive user clicks."
+    },
+    {
+      "name": "app.auto-explore.reset-time-utc",
+      "type": "java.lang.String",
+      "description": "Daily quota reset time in UTC (HH:mm) used by 'jit' mode."
+    },
+    {
+      "name": "app.auto-explore.seconds-per-call",
+      "type": "java.lang.Integer",
+      "description": "Estimated seconds per paced API call used to calculate the JIT drain window."
     }
   ]
 }
