@@ -136,15 +136,11 @@
         <div style="display:flex; justify-content:center; flex-wrap:wrap; gap:12px; margin-top:14px;">
             <label style="font-size:0.8rem; color:var(--muted); display:flex; align-items:center; gap:6px;">
                 Structure Model:
-                <select id="structureModelSelect" onchange="onModelChange()" style="background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:4px 8px; font-size:0.8rem;">
-                    <option value="">All Models</option>
-                </select>
+                <select id="structureModelSelect" onchange="onModelChange()" style="background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:4px 8px; font-size:0.8rem;"></select>
             </label>
             <label style="font-size:0.8rem; color:var(--muted); display:flex; align-items:center; gap:6px;">
                 Definition Model:
-                <select id="definitionModelSelect" onchange="onModelChange()" style="background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:4px 8px; font-size:0.8rem;">
-                    <option value="">Latest Available</option>
-                </select>
+                <select id="definitionModelSelect" onchange="onModelChange()" style="background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:4px 8px; font-size:0.8rem;"></select>
             </label>
         </div>
     </header>
@@ -188,13 +184,20 @@
             const models = await api('/api/models');
             const sSel = document.getElementById('structureModelSelect');
             const dSel = document.getElementById('definitionModelSelect');
-            sSel.innerHTML = '<option value="">All Models</option>' +
-                models.map(m => `<option value="${m.id}">${escapeHtml(m.modelName)} (${escapeHtml(m.provider)})</option>`).join('');
-            dSel.innerHTML = '<option value="">Latest Available</option>' +
-                models.map(m => `<option value="${m.id}">${escapeHtml(m.modelName)} (${escapeHtml(m.provider)})</option>`).join('');
-            if (selectedStructureModelId) sSel.value = selectedStructureModelId;
-            if (selectedDefinitionModelId) dSel.value = selectedDefinitionModelId;
-        } catch (_) {}
+            const optionsHtml = models.map(m =>
+                `<option value="${m.id}">${escapeHtml(m.modelName)} (${escapeHtml(m.provider)})</option>`
+            ).join('');
+            sSel.innerHTML = optionsHtml;
+            dSel.innerHTML = optionsHtml;
+            if (models.length > 0) {
+                selectedStructureModelId = selectedStructureModelId || String(models[0].id);
+                selectedDefinitionModelId = selectedDefinitionModelId || String(models[0].id);
+                sSel.value = selectedStructureModelId;
+                dSel.value = selectedDefinitionModelId;
+            }
+        } catch (err) {
+            showToast('Could not load models: ' + err.message);
+        }
     }
 
     const searchInput = document.getElementById('searchInput');
