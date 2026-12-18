@@ -155,15 +155,24 @@
 
         if (!graphInstance) {
             graphInstance = ForceGraph3D()(document.getElementById('graph'))
+                .width(window.innerWidth)
+                .height(window.innerHeight)
                 .backgroundColor('#0b1120')
                 .nodeLabel(n => `${n.name} (${n.subjectName})`)
                 .nodeColor(n => n.color)
                 .nodeVal(n => n.val)
                 .linkCurvature(l => l.curvature)
-                .linkColor(l => l.isMutual ? '#f472b6' : 'rgba(148, 163, 184, 0.35)')
-                .linkDirectionalArrowLength(3.5)
+                .linkWidth(l => l.isMutual ? 1.8 : 0.9)
+                .linkOpacity(0.78)
+                .linkColor(l => l.isMutual ? '#f472b6' : '#64748b')
+                .linkDirectionalArrowLength(5)
                 .linkDirectionalArrowRelPos(1)
+                .linkDirectionalArrowColor(l => l.isMutual ? '#f472b6' : '#94a3b8')
                 .onNodeClick(node => focusNode(node));
+
+            window.addEventListener('resize', () => {
+                graphInstance.width(window.innerWidth).height(window.innerHeight);
+            });
         }
 
         graphInstance.graphData({ nodes: currentNodes, links: data.links });
