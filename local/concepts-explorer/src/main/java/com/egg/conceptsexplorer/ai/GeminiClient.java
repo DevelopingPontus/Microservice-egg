@@ -44,6 +44,19 @@ public class GeminiClient {
                 .build();
     }
 
+    public String getModelName() {
+        return model;
+    }
+
+    public String getProvider() {
+        String lower = baseUrl.toLowerCase(java.util.Locale.ROOT);
+        if (lower.contains("groq")) return "groq";
+        if (lower.contains("googleapis")) return "gemini";
+        if (lower.contains("localhost") || lower.contains("127.0.0.1")) return "lm-studio";
+        if (lower.contains("openrouter")) return "openrouter";
+        return "openai-compatible";
+    }
+
     public <T> T callStructured(
             String systemPrompt,
             String userPrompt,

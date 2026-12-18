@@ -24,6 +24,10 @@ public class ConceptAiService {
         this.gemini = gemini;
     }
 
+    public int getActiveModelId() {
+        return repo.findOrCreateModel(gemini.getProvider(), gemini.getModelName());
+    }
+
     /**
      * Resolves a user's search query that wasn't picked from existing suggestions:
      * Supports 1 or more concepts in a single query. For each concept:
@@ -142,8 +146,9 @@ public class ConceptAiService {
         ConceptView concept = repo.findById(conceptId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));
 
-        if (!repo.tryLockForExpansion(conceptId)) {
-            return buildFocal(conceptId);
+        int modelId = getActiveModelId();
+        if (!repo.tryLockForExpansion(conceptId, modelId)) {
+            return buildFocal(conceptId, modelId, modelId);
         }
 
         try {
@@ -198,26 +203,26 @@ public class ConceptAiService {
                     systemPrompt, userPrompt, "discover_components", schema, DiscoverComponentsResult.class);
 
             if (result.isLeaf() || result.composedOf() == null || result.composedOf().isEmpty()) {
-                repo.updateExpansionStatus(conceptId, "LEAF");
+                repo.updateExpansionStatus(conceptId, modelId, "LEAF");
             } else {
                 for (DiscoveredConcept child : result.composedOf()) {
-                    String catSlug = toSlug(child.categorySlug());
-                    String subSlug = toSlug(child.subjectSlug());
-                    String childSlug = toSlug(child.name());
+                    String catSlug = truncate(toSlug(child.categorySlug()), 120);
+                    String subSlug = truncate(toSlug(child.subjectSlug()), 120);
+                    String childSlug = truncate(toSlug(child.name()), 150);
                     if (childSlug.isEmpty()) continue;
 
-                    int catId = repo.findOrCreateCategory(catSlug, toTitle(catSlug));
-                    int subId = repo.findOrCreateSubject(catId, subSlug, toTitle(subSlug));
-                    int childId = repo.findOrCreateConceptStub(subId, childSlug, child.name().trim());
+                    int catId = repo.findOrCreateCategory(catSlug, truncate(toTitle(catSlug), 120));
+                    int subId = repo.findOrCreateSubject(catId, subSlug, truncate(toTitle(subSlug), 120));
+                    int childId = repo.findOrCreateConceptStub(subId, childSlug, truncate(child.name().trim(), 150));
                     if (childId != conceptId) {
-                        repo.linkComponent(conceptId, childId);
+                        repo.linkComponent(conceptId, childId, modelId);
                     }
                 }
-                repo.updateExpansionStatus(conceptId, "EXPANDED");
+                repo.updateExpansionStatus(conceptId, modelId, "EXPANDED");
             }
-            return buildFocal(conceptId);
+            return buildFocal(conceptId, modelId, modelId);
         } catch (RuntimeException e) {
-            repo.updateExpansionStatus(conceptId, "UNEXPANDED");
+            repo.updateExpansionStatus(conceptId, modelId, "UNEXPANDED");
             throw e;
         }
     }
@@ -229,8 +234,9 @@ public class ConceptAiService {
         ConceptView concept = repo.findById(conceptId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));
 
-        if (!repo.tryLockForParentExpansion(conceptId)) {
-            return buildFocal(conceptId);
+        int modelId = getActiveModelId();
+        if (!repo.tryLockForParentExpansion(conceptId, modelId)) {
+            return buildFocal(conceptId, modelId, modelId);
         }
 
         try {
@@ -284,39 +290,41 @@ public class ConceptAiService {
                     systemPrompt, userPrompt, "discover_parents", schema, DiscoverParentsResult.class);
 
             if (result.isRoot() || result.partOf() == null || result.partOf().isEmpty()) {
-                repo.updateParentExpansionStatus(conceptId, "ROOT");
+                repo.updateParentExpansionStatus(conceptId, modelId, "ROOT");
             } else {
                 for (DiscoveredConcept parent : result.partOf()) {
-                    String catSlug = toSlug(parent.categorySlug());
-                    String subSlug = toSlug(parent.subjectSlug());
-                    String parentSlug = toSlug(parent.name());
+                    String catSlug = truncate(toSlug(parent.categorySlug()), 120);
+                    String subSlug = truncate(toSlug(parent.subjectSlug()), 120);
+                    String parentSlug = truncate(toSlug(parent.name()), 150);
                     if (parentSlug.isEmpty()) continue;
 
-                    int catId = repo.findOrCreateCategory(catSlug, toTitle(catSlug));
-                    int subId = repo.findOrCreateSubject(catId, subSlug, toTitle(subSlug));
-                    int parentId = repo.findOrCreateConceptStub(subId, parentSlug, parent.name().trim());
+                    int catId = repo.findOrCreateCategory(catSlug, truncate(toTitle(catSlug), 120));
+                    int subId = repo.findOrCreateSubject(catId, subSlug, truncate(toTitle(subSlug), 120));
+                    int parentId = repo.findOrCreateConceptStub(subId, parentSlug, truncate(parent.name().trim(), 150));
                     if (parentId != conceptId) {
-                        repo.linkComponent(parentId, conceptId);
+                        repo.linkComponent(parentId, conceptId, modelId);
                     }
                 }
-                repo.updateParentExpansionStatus(conceptId, "EXPANDED");
+                repo.updateParentExpansionStatus(conceptId, modelId, "EXPANDED");
             }
-            return buildFocal(conceptId);
+            return buildFocal(conceptId, modelId, modelId);
         } catch (RuntimeException e) {
-            repo.updateParentExpansionStatus(conceptId, "UNEXPANDED");
+            repo.updateParentExpansionStatus(conceptId, modelId, "UNEXPANDED");
             throw e;
         }
     }
 
     /**
-     * Stage 2 — Define a single concept (definition + purpose) on demand.
+     * Stage 2 — Define a single concept (definition + purpose) on demand for the active model.
      */
-    public ConceptView defineConcept(int conceptId) {
+    public ConceptDefinitionView defineConcept(int conceptId) {
         ConceptView concept = repo.findById(conceptId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));
 
-        if (concept.definition() != null && !concept.definition().isBlank()) {
-            return concept;
+        int modelId = getActiveModelId();
+        var existingDef = repo.findDefinition(conceptId, modelId);
+        if (existingDef.isPresent()) {
+            return existingDef.get();
         }
 
         String systemPrompt = """
@@ -344,7 +352,7 @@ public class ConceptAiService {
         DefineConceptResult result = gemini.callStructured(
                 systemPrompt, userPrompt, "define_concept", schema, DefineConceptResult.class);
 
-        repo.updateDefinition(conceptId, result.definition().trim(), result.purpose().trim());
+        repo.saveDefinition(conceptId, modelId, result.definition().trim(), result.purpose().trim());
         if (result.aliases() != null) {
             for (String alias : result.aliases()) {
                 if (alias != null && !alias.isBlank()) {
@@ -352,7 +360,7 @@ public class ConceptAiService {
                 }
             }
         }
-        return repo.findById(conceptId).orElseThrow();
+        return repo.findDefinition(conceptId, modelId).orElseThrow();
     }
 
     /**
@@ -468,15 +476,16 @@ public class ConceptAiService {
         ExplainRelationResult result = gemini.callStructured(
                 systemPrompt, userPrompt, "explain_relation", schema, ExplainRelationResult.class);
 
+        int modelId = getActiveModelId();
         if (result.purposes() != null) {
             for (TaggedExplanation item : result.purposes()) {
                 String tagSlug = toSlug(item.purposeTagSlug());
                 if (tagSlug.isEmpty()) continue;
                 int tagId = repo.findOrCreatePurposeTag(tagSlug, toTitle(tagSlug));
-                repo.addRelationPurpose(parentConceptId, childConceptId, tagId, item.explanation().trim());
+                repo.addRelationPurpose(parentConceptId, childConceptId, modelId, tagId, item.explanation().trim());
             }
         }
-        return repo.findChildrenOf(parentConceptId).stream()
+        return repo.findChildrenOf(parentConceptId, modelId).stream()
                 .filter(r -> r.childConceptId() == childConceptId)
                 .toList();
     }
@@ -510,13 +519,24 @@ public class ConceptAiService {
         return repo.findParametersOf(conceptId);
     }
 
-    private FocalConceptResponse buildFocal(int conceptId) {
-        ConceptView concept = repo.findById(conceptId).orElseThrow();
+    public FocalConceptResponse buildFocal(int conceptId, Integer structureModelId, Integer definitionModelId) {
+        int activeModelId = getActiveModelId();
+        int effectiveStructureModel = structureModelId != null ? structureModelId : activeModelId;
+        ConceptView concept = repo.findById(conceptId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));
+        ExpansionState state = repo.findExpansionState(conceptId, effectiveStructureModel);
+        ConceptDefinitionView def = repo.findDefinition(conceptId, definitionModelId).orElse(null);
         return new FocalConceptResponse(
                 concept,
-                repo.findParentsOf(conceptId),
-                repo.findChildrenOf(conceptId),
-                repo.findParametersOf(conceptId)
+                def,
+                state.expansionStatus(),
+                state.parentExpansionStatus(),
+                repo.findParentsOf(conceptId, structureModelId),
+                repo.findChildrenOf(conceptId, structureModelId),
+                repo.findParametersOf(conceptId),
+                structureModelId,
+                definitionModelId,
+                activeModelId
         );
     }
 

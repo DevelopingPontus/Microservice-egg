@@ -31,16 +31,18 @@ public class ConceptController {
         return repo.searchConcepts(q, sort, limit, offset);
     }
 
+    @GetMapping("/models")
+    public List<AiModelItem> models() {
+        aiService.getActiveModelId(); // ensure currently configured model is registered
+        return repo.findAllModels();
+    }
+
     @GetMapping("/concepts/{id}/focal")
-    public FocalConceptResponse getFocal(@PathVariable int id) {
-        ConceptView concept = repo.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));
-        return new FocalConceptResponse(
-                concept,
-                repo.findParentsOf(id),
-                repo.findChildrenOf(id),
-                repo.findParametersOf(id)
-        );
+    public FocalConceptResponse getFocal(
+            @PathVariable int id,
+            @RequestParam(required = false) Integer structureModelId,
+            @RequestParam(required = false) Integer definitionModelId) {
+        return aiService.buildFocal(id, structureModelId, definitionModelId);
     }
 
     @PostMapping("/concepts")
@@ -52,12 +54,9 @@ public class ConceptController {
     }
 
     @PutMapping("/concepts/{id}/definition")
-    public ConceptView updateDefinition(@PathVariable int id, @RequestBody UpdateConceptDefinitionRequest req) {
-        repo.updateDefinition(id, req.definition(), req.purpose());
-        if (req.expansionStatus() != null && !req.expansionStatus().isBlank()) {
-            repo.updateExpansionStatus(id, req.expansionStatus());
-        }
-        return repo.findById(id)
+    public ConceptDefinitionView updateDefinition(@PathVariable int id, @RequestBody UpdateConceptDefinitionRequest req) {
+        repo.saveDefinition(id, req.modelId(), req.definition(), req.purpose());
+        return repo.findDefinition(id, req.modelId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));
     }
 
@@ -119,7 +118,7 @@ public class ConceptController {
     }
 
     @PostMapping("/concepts/{id}/define")
-    public ConceptView define(@PathVariable int id) {
+    public ConceptDefinitionView define(@PathVariable int id) {
         return aiService.defineConcept(id);
     }
 

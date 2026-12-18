@@ -19,13 +19,42 @@ public class ConceptRepository {
     }
 
     // ============================================================
+    // AI MODELS
+    // ============================================================
+
+    public List<AiModelItem> findAllModels() {
+        return jdbc.sql("SELECT id, provider, model_name FROM ai_models ORDER BY id ASC")
+                .query(AiModelItem.class)
+                .list();
+    }
+
+    public int findOrCreateModel(String provider, String modelName) {
+        Optional<Integer> existing = jdbc.sql("""
+                SELECT id FROM ai_models WHERE provider = :provider AND model_name = :modelName
+                """)
+                .param("provider", provider)
+                .param("modelName", modelName)
+                .query(Integer.class)
+                .optional();
+        if (existing.isPresent()) {
+            return existing.get();
+        }
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbc.sql("INSERT INTO ai_models (provider, model_name) VALUES (:provider, :modelName)")
+                .param("provider", provider)
+                .param("modelName", modelName)
+                .update(keyHolder);
+        return keyHolder.getKey().intValue();
+    }
+
+    // ============================================================
     // READ / SEARCH (Parameterized SQL against VIEWs)
     // ============================================================
 
     public Optional<ConceptView> findById(int conceptId) {
         String sql = """
-                SELECT concept_id, full_slug, concept_slug, concept_name, definition, purpose,
-                       expansion_status, parent_expansion_status, created_at, subject_id, subject_slug, subject_name,
+                SELECT concept_id, full_slug, concept_slug, concept_name, created_at,
+                       subject_id, subject_slug, subject_name,
                        category_id, category_slug, category_name
                 FROM v_concept_catalog
                 WHERE concept_id = :conceptId
@@ -37,26 +66,29 @@ public class ConceptRepository {
     }
 
     public List<ConceptView> searchConcepts(String query, String sortBy, int limit, int offset) {
-        // Strict allowlist for ORDER BY (SQL cannot parameterize column names)
         String orderColumn = switch (sortBy == null ? "name" : sortBy) {
-            case "created" -> "created_at DESC";
-            case "subject" -> "subject_name ASC, concept_name ASC";
-            default -> "concept_name ASC";
+            case "created" -> "v.created_at DESC";
+            case "subject" -> "v.subject_name ASC, v.concept_name ASC";
+            default -> "v.concept_name ASC";
         };
 
         String pattern = "%" + (query == null ? "" : query.trim()) + "%";
         String sql = """
-                SELECT v.concept_id, v.full_slug, v.concept_slug, v.concept_name, v.definition, v.purpose,
-                       v.expansion_status, v.parent_expansion_status, v.created_at, v.subject_id, v.subject_slug, v.subject_name,
+                SELECT v.concept_id, v.full_slug, v.concept_slug, v.concept_name, v.created_at,
+                       v.subject_id, v.subject_slug, v.subject_name,
                        v.category_id, v.category_slug, v.category_name
                 FROM v_concept_catalog v
                 WHERE v.concept_name LIKE :pattern
                    OR v.full_slug LIKE :pattern
-                   OR v.definition LIKE :pattern
                    OR EXISTS (
                        SELECT 1 FROM concept_aliases ca
                        WHERE ca.concept_id = v.concept_id
                          AND ca.alias LIKE :pattern
+                   )
+                   OR EXISTS (
+                       SELECT 1 FROM concept_definitions cd
+                       WHERE cd.concept_id = v.concept_id
+                         AND cd.definition LIKE :pattern
                    )
                 ORDER BY %s
                 LIMIT :limit OFFSET :offset
@@ -70,22 +102,18 @@ public class ConceptRepository {
                 .list();
     }
 
-    /**
-     * Multi-word candidate lookup using MySQL FULLTEXT index, falling back to LIKE + aliases
-     * for short terms (e.g., 2-letter abbreviations like "db").
-     */
     public List<ConceptView> findCandidatesFullText(String query, int limit) {
         String trimmed = query == null ? "" : query.trim();
         if (trimmed.isEmpty()) {
             return List.of();
         }
         String sql = """
-                SELECT v.concept_id, v.full_slug, v.concept_slug, v.concept_name, v.definition, v.purpose,
-                       v.expansion_status, v.parent_expansion_status, v.created_at, v.subject_id, v.subject_slug, v.subject_name,
+                SELECT v.concept_id, v.full_slug, v.concept_slug, v.concept_name, v.created_at,
+                       v.subject_id, v.subject_slug, v.subject_name,
                        v.category_id, v.category_slug, v.category_name
                 FROM v_concept_catalog v
                 JOIN concepts c ON c.id = v.concept_id
-                WHERE MATCH(c.name, c.definition) AGAINST (:query IN NATURAL LANGUAGE MODE)
+                WHERE MATCH(c.name) AGAINST (:query IN NATURAL LANGUAGE MODE)
                 LIMIT :limit
                 """;
         List<ConceptView> fullTextMatches = jdbc.sql(sql)
@@ -97,50 +125,203 @@ public class ConceptRepository {
         return fullTextMatches.isEmpty() ? searchConcepts(trimmed, "name", limit, 0) : fullTextMatches;
     }
 
-    /** Above the center node: concepts that this concept is a component of. */
-    public List<ConceptRelationView> findParentsOf(int conceptId) {
-        String sql = """
+    // ============================================================
+    // DEFINITIONS (Per Model)
+    // ============================================================
+
+    public Optional<ConceptDefinitionView> findDefinition(int conceptId, Integer modelId) {
+        if (modelId != null) {
+            return jdbc.sql("""
+                    SELECT cd.concept_id, cd.model_id, m.model_name, cd.definition, cd.purpose, cd.created_at
+                    FROM concept_definitions cd
+                    JOIN ai_models m ON cd.model_id = m.id
+                    WHERE cd.concept_id = :conceptId AND cd.model_id = :modelId
+                    """)
+                    .param("conceptId", conceptId)
+                    .param("modelId", modelId)
+                    .query(ConceptDefinitionView.class)
+                    .optional();
+        }
+        return jdbc.sql("""
+                SELECT cd.concept_id, cd.model_id, m.model_name, cd.definition, cd.purpose, cd.created_at
+                FROM concept_definitions cd
+                JOIN ai_models m ON cd.model_id = m.id
+                WHERE cd.concept_id = :conceptId
+                ORDER BY cd.created_at DESC
+                LIMIT 1
+                """)
+                .param("conceptId", conceptId)
+                .query(ConceptDefinitionView.class)
+                .optional();
+    }
+
+    public int saveDefinition(int conceptId, int modelId, String definition, String purpose) {
+        return jdbc.sql("""
+                INSERT INTO concept_definitions (concept_id, model_id, definition, purpose)
+                VALUES (:conceptId, :modelId, :definition, :purpose)
+                ON DUPLICATE KEY UPDATE definition = VALUES(definition), purpose = VALUES(purpose)
+                """)
+                .param("conceptId", conceptId)
+                .param("modelId", modelId)
+                .param("definition", definition)
+                .param("purpose", purpose)
+                .update();
+    }
+
+    // ============================================================
+    // BIDIRECTIONAL RELATIONS (Scoped by modelId or all models)
+    // ============================================================
+
+    public List<ConceptRelationView> findParentsOf(int conceptId, Integer modelId) {
+        if (modelId != null) {
+            return jdbc.sql("""
+                    SELECT parent_concept_id, parent_name, parent_slug,
+                           child_concept_id, child_name, child_slug,
+                           model_id, model_name,
+                           purpose_tag_slug, purpose_tag_name, explanation
+                    FROM v_concept_relations
+                    WHERE child_concept_id = :conceptId AND model_id = :modelId
+                    ORDER BY parent_name ASC
+                    """)
+                    .param("conceptId", conceptId)
+                    .param("modelId", modelId)
+                    .query(ConceptRelationView.class)
+                    .list();
+        }
+        return jdbc.sql("""
                 SELECT parent_concept_id, parent_name, parent_slug,
                        child_concept_id, child_name, child_slug,
+                       model_id, model_name,
                        purpose_tag_slug, purpose_tag_name, explanation
                 FROM v_concept_relations
                 WHERE child_concept_id = :conceptId
-                ORDER BY parent_name ASC
-                """;
-        return jdbc.sql(sql)
+                ORDER BY parent_name ASC, model_id ASC
+                """)
                 .param("conceptId", conceptId)
                 .query(ConceptRelationView.class)
                 .list();
     }
 
-    /** Below the center node: child concepts that make up this concept. */
-    public List<ConceptRelationView> findChildrenOf(int conceptId) {
-        String sql = """
+    public List<ConceptRelationView> findChildrenOf(int conceptId, Integer modelId) {
+        if (modelId != null) {
+            return jdbc.sql("""
+                    SELECT parent_concept_id, parent_name, parent_slug,
+                           child_concept_id, child_name, child_slug,
+                           model_id, model_name,
+                           purpose_tag_slug, purpose_tag_name, explanation
+                    FROM v_concept_relations
+                    WHERE parent_concept_id = :conceptId AND model_id = :modelId
+                    ORDER BY child_name ASC
+                    """)
+                    .param("conceptId", conceptId)
+                    .param("modelId", modelId)
+                    .query(ConceptRelationView.class)
+                    .list();
+        }
+        return jdbc.sql("""
                 SELECT parent_concept_id, parent_name, parent_slug,
                        child_concept_id, child_name, child_slug,
+                       model_id, model_name,
                        purpose_tag_slug, purpose_tag_name, explanation
                 FROM v_concept_relations
                 WHERE parent_concept_id = :conceptId
-                ORDER BY child_name ASC
-                """;
-        return jdbc.sql(sql)
+                ORDER BY child_name ASC, model_id ASC
+                """)
                 .param("conceptId", conceptId)
                 .query(ConceptRelationView.class)
                 .list();
     }
 
     public List<ConceptParameterView> findParametersOf(int conceptId) {
-        String sql = """
+        return jdbc.sql("""
                 SELECT parameter_id, concept_id, concept_name,
                        parameter_type_slug, parameter_type_name, parameter_group, value, created_at
                 FROM v_concept_parameters
                 WHERE concept_id = :conceptId
                 ORDER BY parameter_group ASC, parameter_type_name ASC
-                """;
-        return jdbc.sql(sql)
+                """)
                 .param("conceptId", conceptId)
                 .query(ConceptParameterView.class)
                 .list();
+    }
+
+    // ============================================================
+    // EXPANSION STATE (Per Concept & Model)
+    // ============================================================
+
+    public ExpansionState findExpansionState(int conceptId, int modelId) {
+        return jdbc.sql("""
+                SELECT expansion_status, parent_expansion_status
+                FROM concept_model_expansions
+                WHERE concept_id = :conceptId AND model_id = :modelId
+                """)
+                .param("conceptId", conceptId)
+                .param("modelId", modelId)
+                .query(ExpansionState.class)
+                .optional()
+                .orElse(new ExpansionState("UNEXPANDED", "UNEXPANDED"));
+    }
+
+    private void ensureExpansionRow(int conceptId, int modelId) {
+        jdbc.sql("""
+                INSERT IGNORE INTO concept_model_expansions (concept_id, model_id)
+                VALUES (:conceptId, :modelId)
+                """)
+                .param("conceptId", conceptId)
+                .param("modelId", modelId)
+                .update();
+    }
+
+    public boolean tryLockForExpansion(int conceptId, int modelId) {
+        ensureExpansionRow(conceptId, modelId);
+        int rows = jdbc.sql("""
+                UPDATE concept_model_expansions
+                SET expansion_status = 'EXPANDING'
+                WHERE concept_id = :conceptId AND model_id = :modelId AND expansion_status = 'UNEXPANDED'
+                """)
+                .param("conceptId", conceptId)
+                .param("modelId", modelId)
+                .update();
+        return rows == 1;
+    }
+
+    public int updateExpansionStatus(int conceptId, int modelId, String status) {
+        ensureExpansionRow(conceptId, modelId);
+        return jdbc.sql("""
+                UPDATE concept_model_expansions
+                SET expansion_status = :status
+                WHERE concept_id = :conceptId AND model_id = :modelId
+                """)
+                .param("status", status)
+                .param("conceptId", conceptId)
+                .param("modelId", modelId)
+                .update();
+    }
+
+    public boolean tryLockForParentExpansion(int conceptId, int modelId) {
+        ensureExpansionRow(conceptId, modelId);
+        int rows = jdbc.sql("""
+                UPDATE concept_model_expansions
+                SET parent_expansion_status = 'EXPANDING'
+                WHERE concept_id = :conceptId AND model_id = :modelId AND parent_expansion_status = 'UNEXPANDED'
+                """)
+                .param("conceptId", conceptId)
+                .param("modelId", modelId)
+                .update();
+        return rows == 1;
+    }
+
+    public int updateParentExpansionStatus(int conceptId, int modelId, String status) {
+        ensureExpansionRow(conceptId, modelId);
+        return jdbc.sql("""
+                UPDATE concept_model_expansions
+                SET parent_expansion_status = :status
+                WHERE concept_id = :conceptId AND model_id = :modelId
+                """)
+                .param("status", status)
+                .param("conceptId", conceptId)
+                .param("modelId", modelId)
+                .update();
     }
 
     // ============================================================
@@ -176,9 +357,7 @@ public class ConceptRepository {
                 .param("slug", slug)
                 .query(Integer.class)
                 .optional();
-        if (existing.isPresent()) {
-            return existing.get();
-        }
+        if (existing.isPresent()) return existing.get();
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbc.sql("INSERT INTO purpose_tags (slug, name) VALUES (:slug, :name)")
                 .param("slug", slug)
@@ -199,9 +378,7 @@ public class ConceptRepository {
                 .param("slug", slug)
                 .query(Integer.class)
                 .optional();
-        if (existing.isPresent()) {
-            return existing.get();
-        }
+        if (existing.isPresent()) return existing.get();
         String group = ("LEARN".equals(parameterGroup) || "APPLY".equals(parameterGroup) || "METRIC".equals(parameterGroup))
                 ? parameterGroup : "APPLY";
         KeyHolder keyHolder = new GeneratedKeyHolder();
@@ -219,9 +396,7 @@ public class ConceptRepository {
                 .param("slug", slug)
                 .query(Integer.class)
                 .optional();
-        if (existing.isPresent()) {
-            return existing.get();
-        }
+        if (existing.isPresent()) return existing.get();
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbc.sql("INSERT INTO categories (slug, name) VALUES (:slug, :name)")
                 .param("slug", slug)
@@ -236,9 +411,7 @@ public class ConceptRepository {
                 .param("slug", slug)
                 .query(Integer.class)
                 .optional();
-        if (existing.isPresent()) {
-            return existing.get();
-        }
+        if (existing.isPresent()) return existing.get();
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbc.sql("INSERT INTO subjects (category_id, slug, name) VALUES (:categoryId, :slug, :name)")
                 .param("categoryId", categoryId)
@@ -249,15 +422,12 @@ public class ConceptRepository {
     }
 
     // ============================================================
-    // CRUD & DAG WRITE HELPERS (Parameterized SQL)
+    // CRUD & DAG WRITE HELPERS
     // ============================================================
 
     public int createConceptStub(int subjectId, String slug, String name) {
         KeyHolder keyHolder = new GeneratedKeyHolder();
-        jdbc.sql("""
-                INSERT INTO concepts (subject_id, slug, name, expansion_status)
-                VALUES (:subjectId, :slug, :name, 'UNEXPANDED')
-                """)
+        jdbc.sql("INSERT INTO concepts (subject_id, slug, name) VALUES (:subjectId, :slug, :name)")
                 .param("subjectId", subjectId)
                 .param("slug", slug)
                 .param("name", name)
@@ -266,92 +436,34 @@ public class ConceptRepository {
     }
 
     public int findOrCreateConceptStub(int subjectId, String slug, String name) {
-        Optional<Integer> existing = jdbc.sql("""
-                SELECT id FROM concepts WHERE subject_id = :subjectId AND slug = :slug
-                """)
+        Optional<Integer> existing = jdbc.sql("SELECT id FROM concepts WHERE subject_id = :subjectId AND slug = :slug")
                 .param("subjectId", subjectId)
                 .param("slug", slug)
                 .query(Integer.class)
                 .optional();
-
         return existing.orElseGet(() -> createConceptStub(subjectId, slug, name));
     }
 
-    public int updateDefinition(int conceptId, String definition, String purpose) {
+    public int linkComponent(int parentConceptId, int childConceptId, int modelId) {
         return jdbc.sql("""
-                UPDATE concepts
-                SET definition = :definition,
-                    purpose = :purpose
-                WHERE id = :conceptId
-                """)
-                .param("definition", definition)
-                .param("purpose", purpose)
-                .param("conceptId", conceptId)
-                .update();
-    }
-
-    public boolean tryLockForExpansion(int conceptId) {
-        int rows = jdbc.sql("""
-                UPDATE concepts
-                SET expansion_status = 'EXPANDING'
-                WHERE id = :conceptId AND expansion_status = 'UNEXPANDED'
-                """)
-                .param("conceptId", conceptId)
-                .update();
-        return rows == 1;
-    }
-
-    public int updateExpansionStatus(int conceptId, String status) {
-        return jdbc.sql("""
-                UPDATE concepts
-                SET expansion_status = :status
-                WHERE id = :conceptId
-                """)
-                .param("status", status)
-                .param("conceptId", conceptId)
-                .update();
-    }
-
-    public boolean tryLockForParentExpansion(int conceptId) {
-        int rows = jdbc.sql("""
-                UPDATE concepts
-                SET parent_expansion_status = 'EXPANDING'
-                WHERE id = :conceptId AND parent_expansion_status = 'UNEXPANDED'
-                """)
-                .param("conceptId", conceptId)
-                .update();
-        return rows == 1;
-    }
-
-    public int updateParentExpansionStatus(int conceptId, String status) {
-        return jdbc.sql("""
-                UPDATE concepts
-                SET parent_expansion_status = :status
-                WHERE id = :conceptId
-                """)
-                .param("status", status)
-                .param("conceptId", conceptId)
-                .update();
-    }
-
-    public int linkComponent(int parentConceptId, int childConceptId) {
-        return jdbc.sql("""
-                INSERT IGNORE INTO concept_components (parent_concept_id, child_concept_id)
-                VALUES (:parentId, :childId)
+                INSERT IGNORE INTO concept_components (parent_concept_id, child_concept_id, model_id)
+                VALUES (:parentId, :childId, :modelId)
                 """)
                 .param("parentId", parentConceptId)
                 .param("childId", childConceptId)
+                .param("modelId", modelId)
                 .update();
     }
 
-    public int addRelationPurpose(int parentConceptId, int childConceptId, int purposeTagId, String explanation) {
+    public int addRelationPurpose(int parentConceptId, int childConceptId, int modelId, int purposeTagId, String explanation) {
         return jdbc.sql("""
-                INSERT INTO relation_purposes (parent_concept_id, child_concept_id, purpose_tag_id, explanation)
-                VALUES (:parentId, :childId, :tagId, :explanation)
+                INSERT INTO relation_purposes (parent_concept_id, child_concept_id, model_id, purpose_tag_id, explanation)
+                VALUES (:parentId, :childId, :modelId, :tagId, :explanation)
                 ON DUPLICATE KEY UPDATE explanation = VALUES(explanation)
                 """)
                 .param("parentId", parentConceptId)
                 .param("childId", childConceptId)
+                .param("modelId", modelId)
                 .param("tagId", purposeTagId)
                 .param("explanation", explanation)
                 .update();
@@ -389,25 +501,23 @@ public class ConceptRepository {
     // ============================================================
 
     public List<SubjectCountReport> reportCountsBySubject() {
-        String sql = """
+        return jdbc.sql("""
                 SELECT cat.name AS category_name, s.name AS subject_name, COUNT(c.id) AS concept_count
                 FROM categories cat
                 JOIN subjects s ON s.category_id = cat.id
                 LEFT JOIN concepts c ON c.subject_id = s.id
                 GROUP BY cat.id, cat.name, s.id, s.name
                 ORDER BY concept_count DESC, category_name ASC
-                """;
-        return jdbc.sql(sql).query(SubjectCountReport.class).list();
+                """).query(SubjectCountReport.class).list();
     }
 
     public List<ReusedConceptReport> reportMostReusedConcepts() {
-        String sql = """
-                SELECT c.id AS concept_id, c.name AS concept_name, COUNT(cc.parent_concept_id) AS parent_count
+        return jdbc.sql("""
+                SELECT c.id AS concept_id, c.name AS concept_name, COUNT(DISTINCT cc.parent_concept_id) AS parent_count
                 FROM concepts c
                 JOIN concept_components cc ON cc.child_concept_id = c.id
                 GROUP BY c.id, c.name
                 ORDER BY parent_count DESC, c.name ASC
-                """;
-        return jdbc.sql(sql).query(ReusedConceptReport.class).list();
+                """).query(ReusedConceptReport.class).list();
     }
 }
