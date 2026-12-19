@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -19,9 +20,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Background Auto-Explorer with two modes:
- * - "immediate": starts expanding right away while the app is running (respecting interactive pause & quota reserve).
- * - "jit": stays idle until T_reset - (spare * secondsPerCall) to drain leftover quota right before daily UTC reset.
+ * Dual-track Background Auto-Explorer:
+ * - Free track (primary client, e.g. Groq): runs automatically whenever rate limits allow.
+ * - Paid track (Mistral): stays paused at 0 until you grant a token budget via POST /api/auto-explore/budget?tokens=N.
  */
 @Component
 public class AutoExploreScheduler {
@@ -31,20 +32,25 @@ public class AutoExploreScheduler {
     public record AutoExploreStatus(
             boolean enabled,
             String mode,
-            boolean paidProvider,
-            boolean insideRunWindow,
+            String freeModel,
+            boolean freeHasSpareQuota,
+            int freeExpandedThisSession,
+            String paidModel,
+            boolean paidConfigured,
+            long paidRemainingTokenBudget,
+            long paidSessionTokensUsed,
+            int paidExpandedThisSession,
             boolean userRecentlyActive,
-            boolean hasSpareQuota,
-            long remainingTokenBudget,
-            long sessionTokensUsed,
-            int totalExpandedThisSession,
             Instant lastRunAt,
             String lastMessage
     ) {}
 
     private final ConceptRepository repo;
-    private final ConceptAiService aiService;
-    private final GeminiClient gemini;
+    private final ConceptAiService freeAiService;
+    private final GeminiClient freeGemini;
+
+    private final ConceptAiService paidAiService;
+    private final GeminiClient paidGemini;
 
     private final boolean enabled;
     private final String mode;
@@ -53,49 +59,57 @@ public class AutoExploreScheduler {
     private final int secondsPerCall;
     private final String seedConcept;
 
-    private final AtomicInteger totalExpanded = new AtomicInteger(0);
-    private final AtomicLong remainingTokenBudget;
-    private final AtomicLong sessionTokensUsed = new AtomicLong(0);
+    private final AtomicInteger freeExpanded = new AtomicInteger(0);
+    private final AtomicInteger paidExpanded = new AtomicInteger(0);
+    private final AtomicLong paidRemainingTokenBudget = new AtomicLong(0);
+    private final AtomicLong paidSessionTokensUsed = new AtomicLong(0);
+
     private volatile Instant lastRunAt = null;
     private volatile String lastMessage = "Idle";
 
     public AutoExploreScheduler(
             ConceptRepository repo,
-            ConceptAiService aiService,
-            GeminiClient gemini,
+            ConceptAiService freeAiService,
+            GeminiClient freeGemini,
+            ObjectMapper objectMapper,
+            @Value("${app.ai.mistral.base-url:https://api.mistral.ai/v1}") String mistralBaseUrl,
+            @Value("${app.ai.mistral.api-key:}") String mistralApiKey,
+            @Value("${app.ai.mistral.model:mistral-5-flash}") String mistralModel,
             @Value("${app.auto-explore.enabled:false}") boolean enabled,
             @Value("${app.auto-explore.mode:jit}") String mode,
             @Value("${app.auto-explore.batch-size:3}") int batchSize,
-            @Value("${app.auto-explore.token-budget:auto}") String initialTokenBudget,
             @Value("${app.auto-explore.reset-time-utc:00:00}") String resetTimeUtc,
             @Value("${app.auto-explore.seconds-per-call:5}") int secondsPerCall,
             @Value("${app.auto-explore.seed-concept:DevOps}") String seedConcept) {
         this.repo = repo;
-        this.aiService = aiService;
-        this.gemini = gemini;
+        this.freeAiService = freeAiService;
+        this.freeGemini = freeGemini;
         this.enabled = enabled;
         this.mode = mode == null ? "jit" : mode.trim().toLowerCase(Locale.ROOT);
         this.batchSize = Math.max(1, batchSize);
-        long resolvedBudget = resolveInitialBudget(initialTokenBudget, gemini.isPaidProvider());
-        this.remainingTokenBudget = new AtomicLong(resolvedBudget);
         this.resetTimeUtc = LocalTime.parse(resetTimeUtc);
         this.secondsPerCall = Math.max(1, secondsPerCall);
         this.seedConcept = seedConcept;
-    }
 
-    private static long resolveInitialBudget(String raw, boolean paidProvider) {
-        if (raw == null || raw.isBlank() || "auto".equalsIgnoreCase(raw.trim())) {
-            // Free APIs run automatically (-1); paid APIs stay paused (0) until given a budget
-            return paidProvider ? 0L : -1L;
+        if (mistralApiKey != null && !mistralApiKey.isBlank()) {
+            this.paidGemini = new GeminiClient(mistralBaseUrl, mistralApiKey, mistralModel, "", objectMapper);
+            this.paidAiService = new ConceptAiService(repo, paidGemini, new ConceptAiHelpers(repo, paidGemini));
+            log.info("Paid Mistral client configured ({}) — awaiting token budget via POST /api/auto-explore/budget", mistralModel);
+        } else {
+            this.paidGemini = null;
+            this.paidAiService = null;
         }
-        return Long.parseLong(raw.trim());
     }
 
     public AutoExploreStatus setTokenBudget(long tokens) {
-        remainingTokenBudget.set(tokens);
-        lastMessage = tokens == 0
-                ? "Paused: token budget set to 0"
-                : (tokens < 0 ? "Token budget set to unlimited" : "Token budget set to " + tokens + " tokens");
+        if (paidAiService == null) {
+            throw new IllegalStateException("Mistral API key (MISTRAL_AI_API_KEY) is not configured.");
+        }
+        long clamped = Math.max(0, tokens);
+        paidRemainingTokenBudget.set(clamped);
+        lastMessage = clamped == 0
+                ? "Mistral paused: token budget set to 0"
+                : "Mistral token budget set to " + clamped + " tokens";
         log.info("Auto-explore: {}", lastMessage);
         return getStatus();
     }
@@ -104,28 +118,18 @@ public class AutoExploreScheduler {
         return new AutoExploreStatus(
                 enabled,
                 mode,
-                gemini.isPaidProvider(),
-                isInsideRunWindow(),
-                gemini.isUserRecentlyActive(Duration.ofSeconds(60)),
-                gemini.hasSpareQuota(),
-                remainingTokenBudget.get(),
-                sessionTokensUsed.get(),
-                totalExpanded.get(),
+                freeGemini.getModelName(),
+                freeGemini.hasSpareQuota(),
+                freeExpanded.get(),
+                paidGemini != null ? paidGemini.getModelName() : null,
+                paidAiService != null,
+                paidRemainingTokenBudget.get(),
+                paidSessionTokensUsed.get(),
+                paidExpanded.get(),
+                freeGemini.isUserRecentlyActive(Duration.ofSeconds(60)),
                 lastRunAt,
                 lastMessage
         );
-    }
-
-    private boolean hasTokenBudget() {
-        long budget = remainingTokenBudget.get();
-        return budget < 0 || budget > 0;
-    }
-
-    private void recordTokenUsage() {
-        long used = gemini.getLastCallTokens();
-        if (used <= 0) return;
-        sessionTokensUsed.addAndGet(used);
-        remainingTokenBudget.updateAndGet(cur -> cur < 0 ? cur : Math.max(0, cur - used));
     }
 
     @Scheduled(fixedDelayString = "${app.auto-explore.interval-ms:60000}", initialDelay = 15000)
@@ -133,86 +137,93 @@ public class AutoExploreScheduler {
         if (!enabled) return;
         lastRunAt = Instant.now();
 
-        if (!hasTokenBudget()) {
-            lastMessage = "Paused: token budget exhausted (POST /api/auto-explore/budget?tokens=N to run)";
-            return;
-        }
-        if (gemini.isUserRecentlyActive(Duration.ofSeconds(60))) {
+        if (freeGemini.isUserRecentlyActive(Duration.ofSeconds(60))) {
             lastMessage = "Paused: user was recently active";
             return;
         }
-        if (!gemini.hasSpareQuota()) {
-            lastMessage = "Paused: API quota exhausted, waiting for reset";
-            log.info("Auto-explore paused: API quota exhausted, waiting for reset.");
-            return;
-        }
-        if (!isInsideRunWindow()) {
-            lastMessage = "Waiting for JIT drain window before " + resetTimeUtc + " UTC";
-            return;
+
+        // 1. Free track: runs automatically whenever limits allow
+        if (freeGemini.hasSpareQuota() && isInsideRunWindow()) {
+            runBatch("free", freeAiService, freeGemini, freeExpanded, false);
         }
 
+        // 2. Paid track (Mistral): runs only when given an explicit token budget
+        if (paidAiService != null && paidRemainingTokenBudget.get() > 0 && paidGemini.hasSpareQuota()) {
+            runBatch("mistral", paidAiService, paidGemini, paidExpanded, true);
+        }
+    }
+
+    private void runBatch(
+            String label,
+            ConceptAiService aiService,
+            GeminiClient client,
+            AtomicInteger counter,
+            boolean enforceTokenBudget) {
         int modelId = aiService.getActiveModelId();
-        int dynamicBatchSize = gemini.effectiveBatchSize(batchSize);
-        int expandedInBatch = 0;
+        int dynamicBatchSize = client.effectiveBatchSize(batchSize);
 
         for (int step = 0; step < dynamicBatchSize; step++) {
-            if (!hasTokenBudget()
-                    || gemini.isUserRecentlyActive(Duration.ofSeconds(60))
-                    || !gemini.hasSpareQuota()) {
+            if (freeGemini.isUserRecentlyActive(Duration.ofSeconds(60)) || !client.hasSpareQuota()) {
+                break;
+            }
+            if (enforceTokenBudget && paidRemainingTokenBudget.get() <= 0) {
                 break;
             }
             try {
-                // Phase 0 (Bootstrap empty DB): if no concepts exist at all, ask AI to resolve the seed concept
+                // Phase 0: bootstrap empty DB with seed concept
                 if (repo.searchConcepts("", "name", 1, 0).isEmpty()
                         && seedConcept != null && !seedConcept.isBlank()) {
                     aiService.resolveOrCreateConcepts(seedConcept);
-                    recordTokenUsage();
-                    expandedInBatch++;
-                    lastMessage = "Bootstrapped empty DB with seed concept: " + seedConcept;
-                    log.info("Auto-explore bootstrapped empty DB with seed concept '{}' (budget left: {})",
-                            seedConcept, remainingTokenBudget.get());
+                    recordUsageIfPaid(client, enforceTokenBudget);
+                    lastMessage = "[" + label + "] Bootstrapped empty DB with seed concept: " + seedConcept;
+                    log.info("Auto-explore [{}] bootstrapped empty DB with '{}'", label, seedConcept);
                     continue;
                 }
 
-                // Phase 1 (DFS Down): drill down newest unexpanded concept until LEAFs are reached
+                // Phase 1 (DFS Down): expand newest unexpanded concept
                 List<Integer> nextDown = repo.findUnexpandedConceptIdsForModel(modelId, 1);
                 if (!nextDown.isEmpty()) {
                     int conceptId = nextDown.get(0);
                     aiService.expandConcept(conceptId);
-                    recordTokenUsage();
-                    expandedInBatch++;
-                    int total = totalExpanded.incrementAndGet();
-                    lastMessage = "DFS-down expanded concept #" + conceptId + " (session total: " + total + ")";
-                    log.info("Auto-explore ({}) DFS-down concept #{} for model #{} (total: {}, budget left: {})",
-                            mode, conceptId, modelId, total, remainingTokenBudget.get());
+                    recordUsageIfPaid(client, enforceTokenBudget);
+                    int total = counter.incrementAndGet();
+                    lastMessage = "[" + label + "] DFS-down expanded #" + conceptId + " (total: " + total + ")";
+                    log.info("Auto-explore [{}] DFS-down #{} for model #{} (total: {}{})",
+                            label, conceptId, modelId, total,
+                            enforceTokenBudget ? ", budget left: " + paidRemainingTokenBudget.get() : "");
                     continue;
                 }
 
-                // Phase 2 (Expand Peak Up): all downward nodes done -> expand a top concept upward
+                // Phase 2 (Expand Peak Up): expand a top concept upward
                 var nextPeak = repo.findNextPeakToExpandUp(modelId);
                 if (nextPeak.isPresent()) {
                     int peakId = nextPeak.get();
                     aiService.expandParents(peakId);
-                    recordTokenUsage();
-                    expandedInBatch++;
-                    int total = totalExpanded.incrementAndGet();
-                    lastMessage = "Expanded peak #" + peakId + " upward (session total: " + total + ")";
-                    log.info("Auto-explore ({}) expanded peak #{} upward for model #{} (total: {}, budget left: {})",
-                            mode, peakId, modelId, total, remainingTokenBudget.get());
+                    recordUsageIfPaid(client, enforceTokenBudget);
+                    int total = counter.incrementAndGet();
+                    lastMessage = "[" + label + "] Expanded peak #" + peakId + " upward (total: " + total + ")";
+                    log.info("Auto-explore [{}] expanded peak #{} upward for model #{} (total: {}{})",
+                            label, peakId, modelId, total,
+                            enforceTokenBudget ? ", budget left: " + paidRemainingTokenBudget.get() : "");
                     continue;
                 }
 
-                lastMessage = "All concepts fully explored down to LEAFs and up to ROOTs for model #" + modelId;
+                lastMessage = "[" + label + "] All concepts fully explored for model #" + modelId;
                 break;
             } catch (RuntimeException e) {
-                lastMessage = "Stopped batch: " + e.getMessage();
-                log.warn("Auto-explore stopping batch (likely quota/rate limit): {}", e.getMessage());
+                lastMessage = "[" + label + "] Stopped batch: " + e.getMessage();
+                log.warn("Auto-explore [{}] stopping batch: {}", label, e.getMessage());
                 break;
             }
         }
-        if (expandedInBatch > 0) {
-            lastMessage = "Completed batch of " + expandedInBatch + " (session total: " + totalExpanded.get() + ")";
-        }
+    }
+
+    private void recordUsageIfPaid(GeminiClient client, boolean enforceTokenBudget) {
+        if (!enforceTokenBudget) return;
+        long used = client.getLastCallTokens();
+        if (used <= 0) return;
+        paidSessionTokensUsed.addAndGet(used);
+        paidRemainingTokenBudget.updateAndGet(cur -> Math.max(0, cur - used));
     }
 
     private boolean isInsideRunWindow() {
@@ -226,7 +237,7 @@ public class AutoExploreScheduler {
         }
         long secondsUntilReset = Duration.between(now, nextReset).getSeconds();
 
-        Integer remaining = gemini.getQuotaSnapshot().remainingRequests();
+        Integer remaining = freeGemini.getQuotaSnapshot().remainingRequests();
         int spare = (remaining != null) ? Math.max(0, remaining) : batchSize;
         long secondsNeeded = (long) spare * secondsPerCall;
 
