@@ -55,7 +55,7 @@ class AutoExploreSchedulerTest {
         when(freeGemini.hasSpareQuota()).thenReturn(true);
         when(freeGemini.effectiveBatchSize(3)).thenReturn(1);
         when(freeAiService.getActiveModelId()).thenReturn(2);
-        when(repo.searchConcepts("", "name", 1, 0)).thenReturn(List.of(mock(ConceptView.class)));
+        when(repo.countExpansionsForModel(2)).thenReturn(1L);
         when(repo.findUnexpandedConceptIdsForModel(2, 1)).thenReturn(List.of(100));
 
         scheduler.runBackgroundExplore();
@@ -74,7 +74,7 @@ class AutoExploreSchedulerTest {
         when(paidGemini.hasSpareQuota()).thenReturn(true);
         when(paidGemini.effectiveBatchSize(3)).thenReturn(3);
         when(paidAiService.getActiveModelId()).thenReturn(3);
-        when(repo.searchConcepts("", "name", 1, 0)).thenReturn(List.of(mock(ConceptView.class)));
+        when(repo.countExpansionsForModel(3)).thenReturn(1L);
         when(repo.findUnexpandedConceptIdsForModel(3, 1)).thenReturn(List.of(201), List.of(202), List.of(203));
         // Each call uses 1,200 tokens -> budget of 2,000 allows 2 calls (2,400 used -> remaining clamped to 0),
         // and the 3rd step in the batch MUST NOT execute.

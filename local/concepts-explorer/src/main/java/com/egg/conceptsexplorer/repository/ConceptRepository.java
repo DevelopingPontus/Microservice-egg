@@ -324,8 +324,17 @@ public class ConceptRepository {
                 .update();
     }
 
+    public long countExpansionsForModel(int modelId) {
+        Long count = jdbc.sql("SELECT COUNT(*) FROM concept_model_expansions WHERE model_id = :modelId")
+                .param("modelId", modelId)
+                .query(Long.class)
+                .single();
+        return count != null ? count : 0L;
+    }
+
     /**
-     * Depth-first downward queue: newest child stubs (highest id) are expanded first,
+     * Depth-first downward queue scoped strictly to this model's own DAG:
+     * newest unexpanded child stubs (highest id) belonging to this model are expanded first,
      * drilling all the way down to LEAF nodes before backtracking.
      */
     public List<Integer> findUnexpandedConceptIdsForModel(int modelId, int limit) {
@@ -334,7 +343,15 @@ public class ConceptRepository {
                 FROM concepts c
                 LEFT JOIN concept_model_expansions cme
                     ON cme.concept_id = c.id AND cme.model_id = :modelId
-                WHERE cme.expansion_status IS NULL OR cme.expansion_status = 'UNEXPANDED'
+                WHERE (cme.expansion_status IS NULL OR cme.expansion_status = 'UNEXPANDED')
+                  AND (
+                      cme.concept_id IS NOT NULL
+                      OR EXISTS (
+                          SELECT 1 FROM concept_components cc
+                          WHERE cc.model_id = :modelId
+                            AND (cc.parent_concept_id = c.id OR cc.child_concept_id = c.id)
+                      )
+                  )
                 ORDER BY c.id DESC
                 LIMIT :limit
                 """)
@@ -345,7 +362,8 @@ public class ConceptRepository {
     }
 
     /**
-     * Finds top-level concepts (fewest parents first) that have not yet been expanded upward.
+     * Finds top-level concepts (fewest parents first) inside this model's own DAG
+     * that have not yet been expanded upward.
      */
     public Optional<Integer> findNextPeakToExpandUp(int modelId) {
         return jdbc.sql("""
@@ -355,7 +373,15 @@ public class ConceptRepository {
                     ON cme.concept_id = c.id AND cme.model_id = :modelId
                 LEFT JOIN concept_components cc
                     ON cc.child_concept_id = c.id AND cc.model_id = :modelId
-                WHERE cme.parent_expansion_status IS NULL OR cme.parent_expansion_status = 'UNEXPANDED'
+                WHERE (cme.parent_expansion_status IS NULL OR cme.parent_expansion_status = 'UNEXPANDED')
+                  AND (
+                      cme.concept_id IS NOT NULL
+                      OR EXISTS (
+                          SELECT 1 FROM concept_components cc2
+                          WHERE cc2.model_id = :modelId
+                            AND (cc2.parent_concept_id = c.id OR cc2.child_concept_id = c.id)
+                      )
+                  )
                 GROUP BY c.id
                 ORDER BY COUNT(cc.parent_concept_id) ASC, c.id ASC
                 LIMIT 1

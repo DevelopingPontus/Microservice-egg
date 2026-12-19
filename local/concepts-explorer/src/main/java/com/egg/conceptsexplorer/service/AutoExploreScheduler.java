@@ -224,13 +224,28 @@ public class AutoExploreScheduler {
                 break;
             }
             try {
-                // Phase 0: bootstrap empty DB with seed concept
-                if (repo.searchConcepts("", "name", 1, 0).isEmpty()
+                // Phase 0: bootstrap this model's own DAG from seedConcept (e.g. DevOps) if it has 0 expansions yet
+                if (repo.countExpansionsForModel(modelId) == 0
                         && seedConcept != null && !seedConcept.isBlank()) {
-                    aiService.resolveOrCreateConcepts(seedConcept);
-                    recordUsageIfPaid(client, enforceTokenBudget);
-                    lastMessage = "[" + label + "] Bootstrapped empty DB with seed concept: " + seedConcept;
-                    log.info("Auto-explore [{}] bootstrapped empty DB with '{}'", label, seedConcept);
+                    Integer seedId = repo.searchConcepts(seedConcept, "name", 10, 0).stream()
+                            .filter(c -> c.conceptName().equalsIgnoreCase(seedConcept.trim()))
+                            .map(c -> c.conceptId())
+                            .findFirst()
+                            .orElse(null);
+                    if (seedId == null) {
+                        var created = aiService.resolveOrCreateConcepts(seedConcept);
+                        recordUsageIfPaid(client, enforceTokenBudget);
+                        seedId = created.isEmpty() ? null : created.get(0).conceptId();
+                    }
+                    if (seedId != null) {
+                        aiService.expandConcept(seedId);
+                        recordUsageIfPaid(client, enforceTokenBudget);
+                        int total = counter.incrementAndGet();
+                        lastMessage = "[" + label + "] Seeded model #" + modelId + " DAG from '" + seedConcept + "' (#" + seedId + ")";
+                        log.info("Auto-explore [{}] seeded model #{} DAG from '{}' (#{}, total: {}{})",
+                                label, modelId, seedConcept, seedId, total,
+                                enforceTokenBudget ? ", budget left: " + paidRemainingTokenBudget.get() : "");
+                    }
                     continue;
                 }
 
