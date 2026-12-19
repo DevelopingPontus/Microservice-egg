@@ -90,6 +90,21 @@ class AiClientTest {
     }
 
     @Test
+    void hasSpareQuota_capsRolling24hResetToPeriodicReprobe() {
+        Instant t0 = Instant.parse("2026-12-19T10:00:00Z");
+        var snapshot = new AiClient.QuotaSnapshot(
+                100, 0,
+                8000, 5000,
+                "24h0m0s", "23s",
+                null,
+                t0
+        );
+
+        assertFalse(AiClient.hasSpareQuota(snapshot, t0.plus(Duration.ofMinutes(10))));
+        assertTrue(AiClient.hasSpareQuota(snapshot, t0.plus(Duration.ofMinutes(16))));
+    }
+
+    @Test
     void hasSpareQuota_usesFallbackTtlWhenResetHeaderMissing() {
         Instant t0 = Instant.parse("2026-12-19T10:00:00Z");
         var snapshot = new AiClient.QuotaSnapshot(

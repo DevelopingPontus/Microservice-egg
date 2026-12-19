@@ -33,6 +33,7 @@ public class AiClient {
     private final HttpClient httpClient;
 
     private static final Duration FALLBACK_QUOTA_TTL = Duration.ofMinutes(15);
+    private static final Duration MAX_QUOTA_TTL = Duration.ofMinutes(15);
 
     private volatile QuotaSnapshot lastQuota = new QuotaSnapshot(null, null, null, null, null, null, null, null);
     private volatile java.time.Instant lastInteractiveCallAt = java.time.Instant.EPOCH;
@@ -197,6 +198,10 @@ public class AiClient {
         Duration ttl = parseResetDuration(resetHeader);
         if (ttl == null) {
             ttl = FALLBACK_QUOTA_TTL;
+        } else if (ttl.compareTo(MAX_QUOTA_TTL) > 0) {
+            // Rolling 24h windows (e.g. Groq "24h0m0s") drip capacity back continuously;
+            // cap the pause so we re-probe periodically instead of sleeping 24h.
+            ttl = MAX_QUOTA_TTL;
         }
         return !now.isBefore(updatedAt.plus(ttl));
     }
