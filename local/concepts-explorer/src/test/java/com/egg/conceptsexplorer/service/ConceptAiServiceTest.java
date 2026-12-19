@@ -108,8 +108,8 @@ class ConceptAiServiceTest {
         when(gemini.getModelName()).thenReturn("openai/gpt-oss-20b");
         when(repo.findOrCreateModel("groq", "openai/gpt-oss-20b")).thenReturn(1);
         when(repo.tryLockForExpansion(2, 1)).thenReturn(true);
-        when(repo.findAllCategories()).thenReturn(List.of());
-        when(repo.findAllSubjects()).thenReturn(List.of());
+        when(repo.findCategorySlugsForModel(1)).thenReturn(List.of());
+        when(repo.findSubjectSlugsForModel(1)).thenReturn(List.of());
         when(gemini.callStructured(anyString(), anyString(), eq("discover_components"), anyMap(), eq(DiscoverComponentsResult.class)))
                 .thenThrow(new IllegalStateException("AI API error (429)"));
 
@@ -124,8 +124,8 @@ class ConceptAiServiceTest {
         when(gemini.getModelName()).thenReturn("openai/gpt-oss-20b");
         when(repo.findOrCreateModel("groq", "openai/gpt-oss-20b")).thenReturn(1);
         when(repo.tryLockForExpansion(2, 1)).thenReturn(true);
-        when(repo.findAllCategories()).thenReturn(List.of());
-        when(repo.findAllSubjects()).thenReturn(List.of());
+        when(repo.findCategorySlugsForModel(1)).thenReturn(List.of());
+        when(repo.findSubjectSlugsForModel(1)).thenReturn(List.of());
         when(gemini.callStructured(anyString(), anyString(), eq("discover_components"), anyMap(), eq(DiscoverComponentsResult.class)))
                 .thenReturn(new DiscoverComponentsResult(true, true, List.of()));
         when(repo.findExpansionState(2, 1)).thenReturn(new ExpansionState("LEAF", "UNEXPANDED"));

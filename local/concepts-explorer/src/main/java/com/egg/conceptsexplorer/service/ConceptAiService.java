@@ -139,7 +139,7 @@ public class ConceptAiService {
                     Existing categories: %s
                     Existing subjects: %s
                     """.formatted(concept.conceptName(), concept.categorySlug(), concept.subjectSlug(),
-                    helpers.existingCategoriesCsv(), helpers.existingSubjectsCsv());
+                    helpers.existingCategoriesCsvForModel(modelId), helpers.existingSubjectsCsvForModel(modelId));
 
             DiscoverComponentsResult result = gemini.callStructured(
                     systemPrompt, userPrompt, "discover_components",
@@ -191,7 +191,7 @@ public class ConceptAiService {
                     Existing categories: %s
                     Existing subjects: %s
                     """.formatted(concept.conceptName(), concept.categorySlug(), concept.subjectSlug(),
-                    helpers.existingCategoriesCsv(), helpers.existingSubjectsCsv());
+                    helpers.existingCategoriesCsvForModel(modelId), helpers.existingSubjectsCsvForModel(modelId));
 
             DiscoverParentsResult result = gemini.callStructured(
                     systemPrompt, userPrompt, "discover_parents",

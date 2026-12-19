@@ -324,6 +324,47 @@ public class ConceptRepository {
                 .update();
     }
 
+    public List<String> findCategorySlugsForModel(int modelId) {
+        return jdbc.sql("""
+                SELECT DISTINCT cat.slug
+                FROM categories cat
+                JOIN subjects s ON s.category_id = cat.id
+                JOIN concepts c ON c.subject_id = s.id
+                WHERE EXISTS (
+                    SELECT 1 FROM concept_model_expansions cme
+                    WHERE cme.concept_id = c.id AND cme.model_id = :modelId
+                ) OR EXISTS (
+                    SELECT 1 FROM concept_components cc
+                    WHERE cc.model_id = :modelId
+                      AND (cc.parent_concept_id = c.id OR cc.child_concept_id = c.id)
+                )
+                ORDER BY cat.slug
+                """)
+                .param("modelId", modelId)
+                .query(String.class)
+                .list();
+    }
+
+    public List<String> findSubjectSlugsForModel(int modelId) {
+        return jdbc.sql("""
+                SELECT DISTINCT s.slug
+                FROM subjects s
+                JOIN concepts c ON c.subject_id = s.id
+                WHERE EXISTS (
+                    SELECT 1 FROM concept_model_expansions cme
+                    WHERE cme.concept_id = c.id AND cme.model_id = :modelId
+                ) OR EXISTS (
+                    SELECT 1 FROM concept_components cc
+                    WHERE cc.model_id = :modelId
+                      AND (cc.parent_concept_id = c.id OR cc.child_concept_id = c.id)
+                )
+                ORDER BY s.slug
+                """)
+                .param("modelId", modelId)
+                .query(String.class)
+                .list();
+    }
+
     public long countExpansionsForModel(int modelId) {
         Long count = jdbc.sql("SELECT COUNT(*) FROM concept_model_expansions WHERE model_id = :modelId")
                 .param("modelId", modelId)

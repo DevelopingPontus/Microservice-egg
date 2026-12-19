@@ -76,6 +76,16 @@ public class ConceptAiHelpers {
                 .collect(Collectors.joining(", "));
     }
 
+    public String existingCategoriesCsvForModel(int modelId) {
+        String csv = String.join(", ", repo.findCategorySlugsForModel(modelId));
+        return csv.isEmpty() ? "(none yet)" : csv;
+    }
+
+    public String existingSubjectsCsvForModel(int modelId) {
+        String csv = String.join(", ", repo.findSubjectSlugsForModel(modelId));
+        return csv.isEmpty() ? "(none yet)" : csv;
+    }
+
     public String candidateConceptsList(String rawQuery, int limit) {
         return repo.findCandidatesFullText(rawQuery, limit).stream()
                 .map(c -> c.conceptId() + ": " + c.fullSlug() + " (" + c.conceptName() + ")")
