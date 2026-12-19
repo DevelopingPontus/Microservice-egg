@@ -34,6 +34,8 @@ class ConceptAiHelpersTest {
     @Test
     void toSlugNormalizesCaseSpacesAndSymbols() {
         assertEquals("b-tree", helpers.toSlug("B-Tree"));
+        assertEquals("clock-signal", helpers.toSlug("ClockSignal"));
+        assertEquals("phase-locked-loop", helpers.toSlug("PhaseLockedLoop"));
         assertEquals("sql-joins", helpers.toSlug("  SQL   Joins!! "));
         assertEquals("3nf", helpers.toSlug("3NF"));
         assertEquals("", helpers.toSlug("   "));

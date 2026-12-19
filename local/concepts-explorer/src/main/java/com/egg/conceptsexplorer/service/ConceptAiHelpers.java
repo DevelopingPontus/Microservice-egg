@@ -32,7 +32,9 @@ public class ConceptAiHelpers {
 
     public String toSlug(String input) {
         if (input == null) return "";
-        return input.toLowerCase(Locale.ROOT)
+        return input
+                .replaceAll("([a-z])([A-Z])", "$1-$2")
+                .toLowerCase(Locale.ROOT)
                 .replaceAll("[^a-z0-9]+", "-")
                 .replaceAll("^-+|-+$", "");
     }

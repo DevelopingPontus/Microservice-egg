@@ -126,10 +126,10 @@ public class ConceptAiService {
             String systemPrompt = """
                     You decompose a single factual concept into the core constituent concepts that make it up.
                     - Only list factual building-block concepts (nouns/ideas), never procedural steps or essay sections.
-                    - Always use singular, Title Case names (e.g., 'Table', 'Row', 'Column', 'Constraint' — NEVER plural like 'Tables' or 'Rows').
+                    - Always use singular, spaced Title Case names (e.g., 'Table', 'Primary Key', 'Clock Signal' — NEVER plural like 'Tables' and NEVER PascalCase without spaces like 'ClockSignal').
                     - Strip redundant subject prefixes (e.g., 'Index' under 'databases', NOT 'Database Index').
                     - NEVER include the concept itself, a synonym, or a shorter/longer form of the same concept (e.g., do NOT list 'Index' as a child of 'Database Index').
-                    - categorySlug must be the broad field (e.g., 'computer-science') and subjectSlug the specific sub-domain (e.g., 'databases'); NEVER repeat the same slug for both. Reuse existing ones when appropriate.
+                    - Default to the parent concept's categorySlug and subjectSlug unless a child truly belongs in a different broad field. NEVER repeat the same slug for both categorySlug and subjectSlug, and never promote a subject into a category.
                     - If the concept is atomic and cannot be meaningfully broken down further, set isLeaf = true and composedOf = [].
                     """;
             String userPrompt = """
