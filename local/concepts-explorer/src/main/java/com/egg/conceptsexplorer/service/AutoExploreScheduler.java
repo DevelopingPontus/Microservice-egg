@@ -45,8 +45,6 @@ public class AutoExploreScheduler {
     private final boolean enabled;
     private final String mode;
     private final int batchSize;
-    private final int reserveRequests;
-    private final int reserveTokens;
     private final LocalTime resetTimeUtc;
     private final int secondsPerCall;
     private final String seedConcept;
@@ -62,8 +60,6 @@ public class AutoExploreScheduler {
             @Value("${app.auto-explore.enabled:false}") boolean enabled,
             @Value("${app.auto-explore.mode:jit}") String mode,
             @Value("${app.auto-explore.batch-size:3}") int batchSize,
-            @Value("${app.auto-explore.reserve-requests:20}") int reserveRequests,
-            @Value("${app.auto-explore.reserve-tokens:10000}") int reserveTokens,
             @Value("${app.auto-explore.reset-time-utc:00:00}") String resetTimeUtc,
             @Value("${app.auto-explore.seconds-per-call:5}") int secondsPerCall,
             @Value("${app.auto-explore.seed-concept:DevOps}") String seedConcept) {
@@ -73,8 +69,6 @@ public class AutoExploreScheduler {
         this.enabled = enabled;
         this.mode = mode == null ? "jit" : mode.trim().toLowerCase(Locale.ROOT);
         this.batchSize = Math.max(1, batchSize);
-        this.reserveRequests = reserveRequests;
-        this.reserveTokens = reserveTokens;
         this.resetTimeUtc = LocalTime.parse(resetTimeUtc);
         this.secondsPerCall = Math.max(1, secondsPerCall);
         this.seedConcept = seedConcept;
@@ -86,7 +80,7 @@ public class AutoExploreScheduler {
                 mode,
                 isInsideRunWindow(),
                 gemini.isUserRecentlyActive(Duration.ofSeconds(60)),
-                gemini.hasSpareQuota(reserveRequests, reserveTokens),
+                gemini.hasSpareQuota(),
                 totalExpanded.get(),
                 lastRunAt,
                 lastMessage
@@ -102,9 +96,9 @@ public class AutoExploreScheduler {
             lastMessage = "Paused: user was recently active";
             return;
         }
-        if (!gemini.hasSpareQuota(reserveRequests, reserveTokens)) {
-            lastMessage = "Paused: remaining quota is within interactive reserve";
-            log.info("Auto-explore paused: remaining quota is within interactive reserve.");
+        if (!gemini.hasSpareQuota()) {
+            lastMessage = "Paused: API quota exhausted, waiting for reset";
+            log.info("Auto-explore paused: API quota exhausted, waiting for reset.");
             return;
         }
         if (!isInsideRunWindow()) {
@@ -113,12 +107,12 @@ public class AutoExploreScheduler {
         }
 
         int modelId = aiService.getActiveModelId();
-        int dynamicBatchSize = gemini.effectiveBatchSize(batchSize, reserveRequests);
+        int dynamicBatchSize = gemini.effectiveBatchSize(batchSize);
         int expandedInBatch = 0;
 
         for (int step = 0; step < dynamicBatchSize; step++) {
             if (gemini.isUserRecentlyActive(Duration.ofSeconds(60))
-                    || !gemini.hasSpareQuota(reserveRequests, reserveTokens)) {
+                    || !gemini.hasSpareQuota()) {
                 break;
             }
             try {
@@ -183,7 +177,7 @@ public class AutoExploreScheduler {
         long secondsUntilReset = Duration.between(now, nextReset).getSeconds();
 
         Integer remaining = gemini.getQuotaSnapshot().remainingRequests();
-        int spare = (remaining != null) ? Math.max(0, remaining - reserveRequests) : batchSize;
+        int spare = (remaining != null) ? Math.max(0, remaining) : batchSize;
         long secondsNeeded = (long) spare * secondsPerCall;
 
         return secondsUntilReset <= secondsNeeded;

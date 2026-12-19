@@ -76,40 +76,30 @@ public class GeminiClient {
         return java.time.Instant.now().minus(window).isBefore(lastInteractiveCallAt);
     }
 
-    public boolean hasSpareQuota(int reserveRequests, int reserveTokens) {
-        return hasSpareQuota(lastQuota, reserveRequests, reserveTokens, java.time.Instant.now());
+    public boolean hasSpareQuota() {
+        return hasSpareQuota(lastQuota, java.time.Instant.now());
     }
 
     /**
-     * Evaluates whether spare quota is available, dynamically scaling reserves to the
-     * provider's reported limits and automatically expiring stale snapshots once the
-     * provider's reset window (or fallback TTL) has elapsed.
+     * Evaluates whether quota is available based on the provider's last rate-limit headers,
+     * automatically expiring stale snapshots once the provider's reset window (or fallback TTL) has elapsed.
      */
-    public static boolean hasSpareQuota(
-            QuotaSnapshot q,
-            int reserveRequests,
-            int reserveTokens,
-            java.time.Instant now) {
+    public static boolean hasSpareQuota(QuotaSnapshot q, java.time.Instant now) {
         if (q == null || q.updatedAt() == null) {
             return true;
         }
-        // Respect explicit Retry-After from a 429 response until it elapses
         if (q.retryAfterSeconds() != null && q.retryAfterSeconds() > 0) {
             if (now.isBefore(q.updatedAt().plusSeconds(q.retryAfterSeconds()))) {
                 return false;
             }
         }
-
         if (q.remainingRequests() != null && !isLimitExpired(q.updatedAt(), q.resetRequests(), now)) {
-            int effReserveReq = effectiveReserve(reserveRequests, q.limitRequests());
-            if (q.remainingRequests() <= effReserveReq) {
+            if (q.remainingRequests() <= 0) {
                 return false;
             }
         }
-
         if (q.remainingTokens() != null && !isLimitExpired(q.updatedAt(), q.resetTokens(), now)) {
-            int effReserveTok = effectiveReserve(reserveTokens, q.limitTokens());
-            if (q.remainingTokens() <= effReserveTok) {
+            if (q.remainingTokens() <= 0) {
                 return false;
             }
         }
@@ -117,10 +107,9 @@ public class GeminiClient {
     }
 
     /**
-     * Caps the configured batch size to the live spare requests reported by the provider,
-     * so switching to a lower-limit API never overshoots the interactive reserve.
+     * Caps the configured batch size to the live remaining requests reported by the provider.
      */
-    public int effectiveBatchSize(int configuredBatchSize, int reserveRequests) {
+    public int effectiveBatchSize(int configuredBatchSize) {
         QuotaSnapshot q = lastQuota;
         if (q == null || q.updatedAt() == null || q.remainingRequests() == null) {
             return Math.max(1, configuredBatchSize);
@@ -128,18 +117,7 @@ public class GeminiClient {
         if (isLimitExpired(q.updatedAt(), q.resetRequests(), java.time.Instant.now())) {
             return Math.max(1, configuredBatchSize);
         }
-        int effReserve = effectiveReserve(reserveRequests, q.limitRequests());
-        int spare = Math.max(0, q.remainingRequests() - effReserve);
-        return Math.min(Math.max(1, configuredBatchSize), spare);
-    }
-
-    static int effectiveReserve(int configuredReserve, Integer providerLimit) {
-        if (providerLimit == null || providerLimit <= 0) {
-            return Math.max(0, configuredReserve);
-        }
-        // Never reserve more than 20% of the provider's total limit (so small tiers still work)
-        int maxDynamic = Math.max(1, providerLimit / 5);
-        return Math.min(Math.max(0, configuredReserve), maxDynamic);
+        return Math.min(Math.max(1, configuredBatchSize), Math.max(0, q.remainingRequests()));
     }
 
     static boolean isLimitExpired(java.time.Instant updatedAt, String resetHeader, java.time.Instant now) {

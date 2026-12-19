@@ -41,16 +41,6 @@
       "description": "Maximum number of UNEXPANDED concepts to expand per background batch."
     },
     {
-      "name": "app.auto-explore.reserve-requests",
-      "type": "java.lang.Integer",
-      "description": "Minimum remaining API requests reserved for interactive user clicks."
-    },
-    {
-      "name": "app.auto-explore.reserve-tokens",
-      "type": "java.lang.Integer",
-      "description": "Minimum remaining API tokens (TPM) reserved for interactive user clicks."
-    },
-    {
       "name": "app.auto-explore.reset-time-utc",
       "type": "java.lang.String",
       "description": "Daily quota reset time in UTC (HH:mm) used by 'jit' mode."
