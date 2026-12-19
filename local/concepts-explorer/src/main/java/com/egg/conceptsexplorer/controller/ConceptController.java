@@ -5,6 +5,7 @@ import com.egg.conceptsexplorer.model.ConceptModels.*;
 import com.egg.conceptsexplorer.repository.ConceptRepository;
 import com.egg.conceptsexplorer.service.AutoExploreScheduler;
 import com.egg.conceptsexplorer.service.ConceptAiService;
+import com.egg.conceptsexplorer.service.ConceptAuditService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -18,14 +19,17 @@ public class ConceptController {
     private final ConceptRepository repo;
     private final ConceptAiService aiService;
     private final AutoExploreScheduler autoExploreScheduler;
+    private final ConceptAuditService auditService;
 
     public ConceptController(
             ConceptRepository repo,
             ConceptAiService aiService,
-            AutoExploreScheduler autoExploreScheduler) {
+            AutoExploreScheduler autoExploreScheduler,
+            ConceptAuditService auditService) {
         this.repo = repo;
         this.aiService = aiService;
         this.autoExploreScheduler = autoExploreScheduler;
+        this.auditService = auditService;
     }
 
     @GetMapping("/concepts/search")
@@ -121,6 +125,17 @@ public class ConceptController {
     @GetMapping("/auto-explore/status")
     public AutoExploreScheduler.AutoExploreStatus autoExploreStatus() {
         return autoExploreScheduler.getStatus();
+    }
+
+    @GetMapping("/admin/audit")
+    public ConceptAuditService.AuditReport audit() {
+        return auditService.runAudit();
+    }
+
+    @PostMapping("/admin/merge")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void merge(@RequestParam int keepId, @RequestParam int dropId) {
+        auditService.mergeConcepts(keepId, dropId);
     }
 
     @PostMapping("/concepts/resolve")
