@@ -226,7 +226,7 @@ public class AiClient {
         java.util.LinkedHashMap<String, Object> body = new java.util.LinkedHashMap<>();
         body.put("model", model);
         body.put(isMistral ? "max_tokens" : "max_completion_tokens", isMistral ? 4096 : 2048);
-        if (!isMistral && reasoningEffort != null && !reasoningEffort.isBlank()) {
+        if (reasoningEffort != null && !reasoningEffort.isBlank()) {
             body.put("reasoning_effort", reasoningEffort);
         }
         body.put("messages", List.of(
@@ -266,7 +266,7 @@ public class AiClient {
                 this.totalTokensUsed.addAndGet(tokens);
             }
             if (isMistral) {
-                log.info("Mistral response usage={} rawBody={}", usage, response.body());
+                log.info("Mistral response usage={}", usage);
             }
             JsonNode contentNode = root.path("choices").get(0).path("message").path("content");
             String content = extractMessageContent(contentNode);

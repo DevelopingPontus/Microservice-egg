@@ -76,6 +76,7 @@ public class AutoExploreScheduler {
             @Value("${app.ai.mistral.base-url:https://api.mistral.ai/v1}") String mistralBaseUrl,
             @Value("${app.ai.mistral.api-key:}") String mistralApiKey,
             @Value("${app.ai.mistral.model:mistral-5-flash}") String mistralModel,
+            @Value("${app.ai.mistral.reasoning-effort:low}") String mistralReasoningEffort,
             @Value("${app.auto-explore.enabled:false}") boolean enabled,
             @Value("${app.auto-explore.mode:jit}") String mode,
             @Value("${app.auto-explore.batch-size:3}") int batchSize,
@@ -87,7 +88,7 @@ public class AutoExploreScheduler {
                 freeAiService,
                 freeGemini,
                 (mistralApiKey != null && !mistralApiKey.isBlank())
-                        ? new AiClient(mistralBaseUrl, mistralApiKey, mistralModel, "", objectMapper)
+                        ? new AiClient(mistralBaseUrl, mistralApiKey, mistralModel, mistralReasoningEffort, objectMapper)
                         : null,
                 enabled,
                 mode,
