@@ -129,7 +129,7 @@ public class ConceptAiService {
                     - Always use singular, spaced Title Case names (e.g., 'Table', 'Primary Key', 'Clock Signal' — NEVER plural like 'Tables' and NEVER PascalCase without spaces like 'ClockSignal').
                     - Strip redundant subject prefixes (e.g., 'Index' under 'databases', NOT 'Database Index').
                     - NEVER include the concept itself, a synonym, or a shorter/longer form of the same concept (e.g., do NOT list 'Index' as a child of 'Database Index').
-                    - Default to the parent concept's categorySlug and subjectSlug unless a child truly belongs in a different broad field. NEVER repeat the same slug for both categorySlug and subjectSlug, and never promote a subject into a category.
+                    - Assign each child its most accurate domain categorySlug and subjectSlug so its context is unambiguous (e.g. 'Conflict Resolution' belongs in 'management/organizational-behavior', not 'computer-science/software-engineering'). Reuse existing categories/subjects when they fit, and NEVER repeat the same slug for both categorySlug and subjectSlug.
                     - If the concept is atomic and cannot be meaningfully broken down further, set isLeaf = true and composedOf = [].
                     """;
             String userPrompt = """
