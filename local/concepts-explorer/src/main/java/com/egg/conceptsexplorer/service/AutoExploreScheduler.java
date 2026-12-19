@@ -113,9 +113,10 @@ public class AutoExploreScheduler {
         }
 
         int modelId = aiService.getActiveModelId();
+        int dynamicBatchSize = gemini.effectiveBatchSize(batchSize, reserveRequests);
         int expandedInBatch = 0;
 
-        for (int step = 0; step < batchSize; step++) {
+        for (int step = 0; step < dynamicBatchSize; step++) {
             if (gemini.isUserRecentlyActive(Duration.ofSeconds(60))
                     || !gemini.hasSpareQuota(reserveRequests, reserveTokens)) {
                 break;

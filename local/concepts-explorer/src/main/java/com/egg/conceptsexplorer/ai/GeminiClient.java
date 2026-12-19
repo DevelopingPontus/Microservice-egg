@@ -28,14 +28,19 @@ public class GeminiClient {
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
 
-    private volatile QuotaSnapshot lastQuota = new QuotaSnapshot(null, null, null, null, null);
+    private static final Duration FALLBACK_QUOTA_TTL = Duration.ofMinutes(15);
+
+    private volatile QuotaSnapshot lastQuota = new QuotaSnapshot(null, null, null, null, null, null, null, null);
     private volatile java.time.Instant lastInteractiveCallAt = java.time.Instant.EPOCH;
 
     public record QuotaSnapshot(
+            Integer limitRequests,
             Integer remainingRequests,
+            Integer limitTokens,
             Integer remainingTokens,
             String resetRequests,
             String resetTokens,
+            Integer retryAfterSeconds,
             java.time.Instant updatedAt
     ) {}
 
@@ -72,10 +77,108 @@ public class GeminiClient {
     }
 
     public boolean hasSpareQuota(int reserveRequests, int reserveTokens) {
-        QuotaSnapshot q = lastQuota;
-        if (q.remainingRequests() != null && q.remainingRequests() <= reserveRequests) return false;
-        if (q.remainingTokens() != null && q.remainingTokens() <= reserveTokens) return false;
+        return hasSpareQuota(lastQuota, reserveRequests, reserveTokens, java.time.Instant.now());
+    }
+
+    /**
+     * Evaluates whether spare quota is available, dynamically scaling reserves to the
+     * provider's reported limits and automatically expiring stale snapshots once the
+     * provider's reset window (or fallback TTL) has elapsed.
+     */
+    public static boolean hasSpareQuota(
+            QuotaSnapshot q,
+            int reserveRequests,
+            int reserveTokens,
+            java.time.Instant now) {
+        if (q == null || q.updatedAt() == null) {
+            return true;
+        }
+        // Respect explicit Retry-After from a 429 response until it elapses
+        if (q.retryAfterSeconds() != null && q.retryAfterSeconds() > 0) {
+            if (now.isBefore(q.updatedAt().plusSeconds(q.retryAfterSeconds()))) {
+                return false;
+            }
+        }
+
+        if (q.remainingRequests() != null && !isLimitExpired(q.updatedAt(), q.resetRequests(), now)) {
+            int effReserveReq = effectiveReserve(reserveRequests, q.limitRequests());
+            if (q.remainingRequests() <= effReserveReq) {
+                return false;
+            }
+        }
+
+        if (q.remainingTokens() != null && !isLimitExpired(q.updatedAt(), q.resetTokens(), now)) {
+            int effReserveTok = effectiveReserve(reserveTokens, q.limitTokens());
+            if (q.remainingTokens() <= effReserveTok) {
+                return false;
+            }
+        }
         return true;
+    }
+
+    /**
+     * Caps the configured batch size to the live spare requests reported by the provider,
+     * so switching to a lower-limit API never overshoots the interactive reserve.
+     */
+    public int effectiveBatchSize(int configuredBatchSize, int reserveRequests) {
+        QuotaSnapshot q = lastQuota;
+        if (q == null || q.updatedAt() == null || q.remainingRequests() == null) {
+            return Math.max(1, configuredBatchSize);
+        }
+        if (isLimitExpired(q.updatedAt(), q.resetRequests(), java.time.Instant.now())) {
+            return Math.max(1, configuredBatchSize);
+        }
+        int effReserve = effectiveReserve(reserveRequests, q.limitRequests());
+        int spare = Math.max(0, q.remainingRequests() - effReserve);
+        return Math.min(Math.max(1, configuredBatchSize), spare);
+    }
+
+    static int effectiveReserve(int configuredReserve, Integer providerLimit) {
+        if (providerLimit == null || providerLimit <= 0) {
+            return Math.max(0, configuredReserve);
+        }
+        // Never reserve more than 20% of the provider's total limit (so small tiers still work)
+        int maxDynamic = Math.max(1, providerLimit / 5);
+        return Math.min(Math.max(0, configuredReserve), maxDynamic);
+    }
+
+    static boolean isLimitExpired(java.time.Instant updatedAt, String resetHeader, java.time.Instant now) {
+        Duration ttl = parseResetDuration(resetHeader);
+        if (ttl == null) {
+            ttl = FALLBACK_QUOTA_TTL;
+        }
+        return !now.isBefore(updatedAt.plus(ttl));
+    }
+
+    /**
+     * Parses provider reset headers like "24m12.5s", "1h2m3s", "600ms", "45s", or plain seconds "30".
+     */
+    public static Duration parseResetDuration(String header) {
+        if (header == null || header.isBlank()) return null;
+        String s = header.trim().toLowerCase(java.util.Locale.ROOT);
+        try {
+            // Plain integer or decimal seconds (e.g. "30" or "12.5")
+            if (s.matches("^\\d+(\\.\\d+)?$")) {
+                long ms = (long) Math.ceil(Double.parseDouble(s) * 1000.0);
+                return Duration.ofMillis(Math.max(1, ms));
+            }
+            var matcher = java.util.regex.Pattern.compile("(\\d+(?:\\.\\d+)?)(ms|h|m|s)").matcher(s);
+            long totalMs = 0;
+            boolean matched = false;
+            while (matcher.find()) {
+                matched = true;
+                double val = Double.parseDouble(matcher.group(1));
+                switch (matcher.group(2)) {
+                    case "h" -> totalMs += (long) Math.ceil(val * 3_600_000.0);
+                    case "m" -> totalMs += (long) Math.ceil(val * 60_000.0);
+                    case "s" -> totalMs += (long) Math.ceil(val * 1_000.0);
+                    case "ms" -> totalMs += (long) Math.ceil(val);
+                }
+            }
+            return matched ? Duration.ofMillis(Math.max(1, totalMs)) : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     public String getProvider() {
@@ -145,12 +248,17 @@ public class GeminiClient {
 
     private void captureRateLimitHeaders(HttpResponse<String> response) {
         var h = response.headers();
+        Integer limReq = parseIntHeader(h.firstValue("x-ratelimit-limit-requests").orElse(null));
         Integer remReq = parseIntHeader(h.firstValue("x-ratelimit-remaining-requests").orElse(null));
+        Integer limTok = parseIntHeader(h.firstValue("x-ratelimit-limit-tokens").orElse(null));
         Integer remTok = parseIntHeader(h.firstValue("x-ratelimit-remaining-tokens").orElse(null));
         String resetReq = h.firstValue("x-ratelimit-reset-requests").orElse(null);
         String resetTok = h.firstValue("x-ratelimit-reset-tokens").orElse(null);
-        if (remReq != null || remTok != null || resetReq != null || resetTok != null) {
-            this.lastQuota = new QuotaSnapshot(remReq, remTok, resetReq, resetTok, java.time.Instant.now());
+        Integer retryAfter = parseIntHeader(h.firstValue("retry-after").orElse(null));
+        if (limReq != null || remReq != null || limTok != null || remTok != null
+                || resetReq != null || resetTok != null || retryAfter != null) {
+            this.lastQuota = new QuotaSnapshot(
+                    limReq, remReq, limTok, remTok, resetReq, resetTok, retryAfter, java.time.Instant.now());
         }
     }
 
