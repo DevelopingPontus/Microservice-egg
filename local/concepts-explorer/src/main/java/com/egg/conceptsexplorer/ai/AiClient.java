@@ -28,6 +28,7 @@ public class AiClient {
     private final String apiKey;
     private final String model;
     private final String reasoningEffort;
+    private final Double temperature;
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
 
@@ -52,39 +53,68 @@ public class AiClient {
             java.time.Instant updatedAt
     ) {}
 
+    @org.springframework.beans.factory.annotation.Autowired
     public AiClient(
             @Value("${app.ai.base-url}") String baseUrl,
             @Value("${app.ai.api-key}") String apiKey,
             @Value("${app.ai.model}") String model,
             @Value("${app.ai.reasoning-effort:low}") String reasoningEffort,
+            @Value("${app.ai.temperature:#{null}}") Double temperature,
             ObjectMapper objectMapper) {
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
         this.apiKey = apiKey;
         this.model = model;
         this.reasoningEffort = reasoningEffort;
+        this.temperature = temperature;
         this.objectMapper = objectMapper;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(15))
                 .build();
     }
 
+    public AiClient(
+            String baseUrl,
+            String apiKey,
+            String model,
+            String reasoningEffort,
+            ObjectMapper objectMapper) {
+        this(baseUrl, apiKey, model, reasoningEffort, null, objectMapper);
+    }
+
     public String getModelName() {
         return model;
+    }
+
+    public java.util.Optional<Double> getTemperature() {
+        return java.util.Optional.ofNullable(temperature);
     }
 
     /**
      * Canonical model name for DB tracking, independent of provider routing tags
      * (e.g. "openai/gpt-oss-120b:free" -> "openai/gpt-oss-120b").
+     * When an explicit temperature is configured, appends "@t=<val>" so different
+     * temperature runs get separate DAGs for side-by-side comparison.
      */
     public String getCanonicalModelName() {
-        return normalizeModelName(model);
+        return normalizeModelName(model, temperature);
     }
 
     public static String normalizeModelName(String rawModel) {
+        return normalizeModelName(rawModel, null);
+    }
+
+    public static String normalizeModelName(String rawModel, Double temperature) {
         if (rawModel == null) return "";
         String trimmed = rawModel.trim();
         int colon = trimmed.indexOf(':');
-        return colon > 0 ? trimmed.substring(0, colon) : trimmed;
+        String base = colon > 0 ? trimmed.substring(0, colon) : trimmed;
+        if (temperature == null) {
+            return base;
+        }
+        String tStr = (temperature == Math.floor(temperature))
+                ? String.valueOf(temperature.intValue())
+                : String.valueOf(temperature);
+        return base + "@t=" + tStr;
     }
 
     public QuotaSnapshot getQuotaSnapshot() {
@@ -243,6 +273,9 @@ public class AiClient {
         body.put(isMistral ? "max_tokens" : "max_completion_tokens", isMistral ? 4096 : 2048);
         if (reasoningEffort != null && !reasoningEffort.isBlank()) {
             body.put("reasoning_effort", reasoningEffort);
+        }
+        if (temperature != null) {
+            body.put("temperature", temperature);
         }
         body.put("messages", List.of(
                 Map.of("role", "system", "content", systemPrompt),

@@ -30,6 +30,8 @@ class AiClientTest {
         assertEquals("openai/gpt-oss-120b", AiClient.normalizeModelName("openai/gpt-oss-120b:free"));
         assertEquals("openai/gpt-oss-120b", AiClient.normalizeModelName("openai/gpt-oss-120b"));
         assertEquals("gpt-oss-120b", AiClient.normalizeModelName(" gpt-oss-120b:nitro "));
+        assertEquals("mistral-5-flash@t=0", AiClient.normalizeModelName("mistral-5-flash", 0.0));
+        assertEquals("mistral-5-flash@t=0.2", AiClient.normalizeModelName("mistral-5-flash", 0.2));
     }
 
     @Test
