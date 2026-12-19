@@ -29,6 +29,11 @@ public class AutoExploreScheduler {
 
     private static final Logger log = LoggerFactory.getLogger(AutoExploreScheduler.class);
 
+    // Mistral 5 Flash pricing (USD per 1M tokens)
+    private static final double MISTRAL_INPUT_USD_PER_M = 0.21;
+    private static final double MISTRAL_CACHED_INPUT_USD_PER_M = 0.025;
+    private static final double MISTRAL_OUTPUT_USD_PER_M = 0.60;
+
     public record AutoExploreStatus(
             boolean enabled,
             String mode,
@@ -39,6 +44,7 @@ public class AutoExploreScheduler {
             boolean paidConfigured,
             long paidRemainingTokenBudget,
             long paidSessionTokensUsed,
+            double paidSessionCostUsd,
             int paidExpandedThisSession,
             boolean userRecentlyActive,
             Instant lastRunAt,
@@ -63,6 +69,7 @@ public class AutoExploreScheduler {
     private final AtomicInteger paidExpanded = new AtomicInteger(0);
     private final AtomicLong paidRemainingTokenBudget = new AtomicLong(0);
     private final AtomicLong paidSessionTokensUsed = new AtomicLong(0);
+    private final AtomicLong paidSessionMicroDollars = new AtomicLong(0);
 
     private volatile Instant lastRunAt = null;
     private volatile String lastMessage = "Idle";
@@ -179,6 +186,7 @@ public class AutoExploreScheduler {
                 paidAiService != null,
                 paidRemainingTokenBudget.get(),
                 paidSessionTokensUsed.get(),
+                Math.round(paidSessionMicroDollars.get()) / 1_000_000.0,
                 paidExpanded.get(),
                 freeGemini.isUserRecentlyActive(Duration.ofSeconds(60)),
                 lastRunAt,
@@ -293,6 +301,19 @@ public class AutoExploreScheduler {
         if (used <= 0) return;
         paidSessionTokensUsed.addAndGet(used);
         paidRemainingTokenBudget.updateAndGet(cur -> Math.max(0, cur - used));
+
+        long prompt = client.getLastCallPromptTokens();
+        long cached = Math.min(prompt, client.getLastCallCachedTokens());
+        long uncached = Math.max(0, prompt - cached);
+        long completion = client.getLastCallCompletionTokens();
+        double callCostUsd = (uncached * MISTRAL_INPUT_USD_PER_M
+                + cached * MISTRAL_CACHED_INPUT_USD_PER_M
+                + completion * MISTRAL_OUTPUT_USD_PER_M) / 1_000_000.0;
+        long totalMicros = paidSessionMicroDollars.addAndGet(Math.round(callCostUsd * 1_000_000.0));
+        log.info("Mistral spend: +${} this call | session total: ${} ({} tokens)",
+                String.format(Locale.ROOT, "%.5f", callCostUsd),
+                String.format(Locale.ROOT, "%.5f", totalMicros / 1_000_000.0),
+                paidSessionTokensUsed.get());
     }
 
     private boolean isInsideRunWindow() {

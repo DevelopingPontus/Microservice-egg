@@ -37,6 +37,9 @@ public class AiClient {
     private volatile java.time.Instant lastInteractiveCallAt = java.time.Instant.EPOCH;
     private final java.util.concurrent.atomic.AtomicLong totalTokensUsed = new java.util.concurrent.atomic.AtomicLong(0);
     private volatile long lastCallTokens = 0;
+    private volatile long lastCallPromptTokens = 0;
+    private volatile long lastCallCachedTokens = 0;
+    private volatile long lastCallCompletionTokens = 0;
 
     public record QuotaSnapshot(
             Integer limitRequests,
@@ -94,6 +97,18 @@ public class AiClient {
 
     public long getLastCallTokens() {
         return lastCallTokens;
+    }
+
+    public long getLastCallPromptTokens() {
+        return lastCallPromptTokens;
+    }
+
+    public long getLastCallCachedTokens() {
+        return lastCallCachedTokens;
+    }
+
+    public long getLastCallCompletionTokens() {
+        return lastCallCompletionTokens;
     }
 
     public void markInteractiveActivity() {
@@ -262,6 +277,9 @@ public class AiClient {
             JsonNode usage = root.path("usage");
             long tokens = usage.path("total_tokens").asLong(0);
             this.lastCallTokens = tokens;
+            this.lastCallPromptTokens = usage.path("prompt_tokens").asLong(0);
+            this.lastCallCachedTokens = usage.path("prompt_tokens_details").path("cached_tokens").asLong(0);
+            this.lastCallCompletionTokens = usage.path("completion_tokens").asLong(0);
             if (tokens > 0) {
                 this.totalTokensUsed.addAndGet(tokens);
             }
