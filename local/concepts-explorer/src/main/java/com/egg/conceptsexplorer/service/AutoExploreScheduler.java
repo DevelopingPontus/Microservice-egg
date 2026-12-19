@@ -1,6 +1,6 @@
 package com.egg.conceptsexplorer.service;
 
-import com.egg.conceptsexplorer.ai.GeminiClient;
+import com.egg.conceptsexplorer.ai.AiClient;
 import com.egg.conceptsexplorer.repository.ConceptRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,10 +47,10 @@ public class AutoExploreScheduler {
 
     private final ConceptRepository repo;
     private final ConceptAiService freeAiService;
-    private final GeminiClient freeGemini;
+    private final AiClient freeGemini;
 
     private final ConceptAiService paidAiService;
-    private final GeminiClient paidGemini;
+    private final AiClient paidGemini;
 
     private final boolean enabled;
     private final String mode;
@@ -71,7 +71,7 @@ public class AutoExploreScheduler {
     public AutoExploreScheduler(
             ConceptRepository repo,
             ConceptAiService freeAiService,
-            GeminiClient freeGemini,
+            AiClient freeGemini,
             ObjectMapper objectMapper,
             @Value("${app.ai.mistral.base-url:https://api.mistral.ai/v1}") String mistralBaseUrl,
             @Value("${app.ai.mistral.api-key:}") String mistralApiKey,
@@ -87,7 +87,7 @@ public class AutoExploreScheduler {
                 freeAiService,
                 freeGemini,
                 (mistralApiKey != null && !mistralApiKey.isBlank())
-                        ? new GeminiClient(mistralBaseUrl, mistralApiKey, mistralModel, "", objectMapper)
+                        ? new AiClient(mistralBaseUrl, mistralApiKey, mistralModel, "", objectMapper)
                         : null,
                 enabled,
                 mode,
@@ -101,8 +101,8 @@ public class AutoExploreScheduler {
     private AutoExploreScheduler(
             ConceptRepository repo,
             ConceptAiService freeAiService,
-            GeminiClient freeGemini,
-            GeminiClient paidGemini,
+            AiClient freeGemini,
+            AiClient paidGemini,
             boolean enabled,
             String mode,
             int batchSize,
@@ -127,9 +127,9 @@ public class AutoExploreScheduler {
     AutoExploreScheduler(
             ConceptRepository repo,
             ConceptAiService freeAiService,
-            GeminiClient freeGemini,
+            AiClient freeGemini,
             ConceptAiService paidAiService,
-            GeminiClient paidGemini,
+            AiClient paidGemini,
             boolean enabled,
             String mode,
             int batchSize,
@@ -209,7 +209,7 @@ public class AutoExploreScheduler {
     private void runBatch(
             String label,
             ConceptAiService aiService,
-            GeminiClient client,
+            AiClient client,
             AtomicInteger counter,
             boolean enforceTokenBudget) {
         int modelId = aiService.getActiveModelId();
@@ -271,7 +271,7 @@ public class AutoExploreScheduler {
         }
     }
 
-    private void recordUsageIfPaid(GeminiClient client, boolean enforceTokenBudget) {
+    private void recordUsageIfPaid(AiClient client, boolean enforceTokenBudget) {
         if (!enforceTokenBudget) return;
         long used = client.getLastCallTokens();
         if (used <= 0) return;

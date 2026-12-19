@@ -1,7 +1,7 @@
 package com.egg.conceptsexplorer.service;
 
 import com.egg.conceptsexplorer.ai.AiDtos.*;
-import com.egg.conceptsexplorer.ai.GeminiClient;
+import com.egg.conceptsexplorer.ai.AiClient;
 import com.egg.conceptsexplorer.model.ConceptModels.*;
 import com.egg.conceptsexplorer.repository.ConceptRepository;
 import org.springframework.http.HttpStatus;
@@ -21,10 +21,10 @@ import java.util.stream.Collectors;
 public class ConceptAiService {
 
     private final ConceptRepository repo;
-    private final GeminiClient gemini;
+    private final AiClient gemini;
     private final ConceptAiHelpers helpers;
 
-    public ConceptAiService(ConceptRepository repo, GeminiClient gemini, ConceptAiHelpers helpers) {
+    public ConceptAiService(ConceptRepository repo, AiClient gemini, ConceptAiHelpers helpers) {
         this.repo = repo;
         this.gemini = gemini;
         this.helpers = helpers;
@@ -34,7 +34,7 @@ public class ConceptAiService {
         return helpers.getActiveModelId();
     }
 
-    public GeminiClient.QuotaSnapshot getQuotaSnapshot() {
+    public AiClient.QuotaSnapshot getQuotaSnapshot() {
         return gemini.getQuotaSnapshot();
     }
 

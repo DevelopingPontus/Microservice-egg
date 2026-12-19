@@ -118,7 +118,7 @@ public class ConceptController {
     // ============================================================
 
     @GetMapping("/ai/quota")
-    public com.egg.conceptsexplorer.ai.GeminiClient.QuotaSnapshot quota() {
+    public com.egg.conceptsexplorer.ai.AiClient.QuotaSnapshot quota() {
         return aiService.getQuotaSnapshot();
     }
 

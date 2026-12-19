@@ -17,7 +17,7 @@ import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Component
-public class GeminiClient {
+public class AiClient {
 
     private static final Set<Integer> RETRYABLE_STATUS = Set.of(429, 500, 502, 503, 504);
 
@@ -46,7 +46,7 @@ public class GeminiClient {
             java.time.Instant updatedAt
     ) {}
 
-    public GeminiClient(
+    public AiClient(
             @Value("${app.ai.base-url}") String baseUrl,
             @Value("${app.ai.api-key}") String apiKey,
             @Value("${app.ai.model}") String model,
@@ -216,7 +216,7 @@ public class GeminiClient {
             Map<String, Object> jsonSchema,
             Class<T> responseType) {
         if (apiKey == null || apiKey.isBlank()) {
-            throw new IllegalStateException("GEMINI_API_KEY is not configured.");
+            throw new IllegalStateException("AI API key is not configured.");
         }
 
         boolean isMistral = "mistral".equals(getProvider());
@@ -265,10 +265,10 @@ public class GeminiClient {
             String content = extractMessageContent(contentNode);
             return objectMapper.readValue(content, responseType);
         } catch (IOException e) {
-            throw new IllegalStateException("Failed to call Gemini API", e);
+            throw new IllegalStateException("Failed to call AI API", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while calling Gemini API", e);
+            throw new IllegalStateException("Interrupted while calling AI API", e);
         }
     }
 

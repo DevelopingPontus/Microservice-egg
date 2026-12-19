@@ -1,6 +1,6 @@
 package com.egg.conceptsexplorer.service;
 
-import com.egg.conceptsexplorer.ai.GeminiClient;
+import com.egg.conceptsexplorer.ai.AiClient;
 import com.egg.conceptsexplorer.model.ConceptModels.LookupItem;
 import com.egg.conceptsexplorer.repository.ConceptRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,7 +22,7 @@ class ConceptAiHelpersTest {
     private ConceptRepository repo;
 
     @Mock
-    private GeminiClient gemini;
+    private AiClient gemini;
 
     private ConceptAiHelpers helpers;
 

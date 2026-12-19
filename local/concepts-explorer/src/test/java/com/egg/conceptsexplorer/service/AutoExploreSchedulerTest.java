@@ -1,6 +1,6 @@
 package com.egg.conceptsexplorer.service;
 
-import com.egg.conceptsexplorer.ai.GeminiClient;
+import com.egg.conceptsexplorer.ai.AiClient;
 import com.egg.conceptsexplorer.model.ConceptModels.ConceptView;
 import com.egg.conceptsexplorer.repository.ConceptRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,11 +24,11 @@ class AutoExploreSchedulerTest {
     @Mock
     private ConceptAiService freeAiService;
     @Mock
-    private GeminiClient freeGemini;
+    private AiClient freeGemini;
     @Mock
     private ConceptAiService paidAiService;
     @Mock
-    private GeminiClient paidGemini;
+    private AiClient paidGemini;
 
     private AutoExploreScheduler scheduler;
 

@@ -1,6 +1,6 @@
 package com.egg.conceptsexplorer.service;
 
-import com.egg.conceptsexplorer.ai.GeminiClient;
+import com.egg.conceptsexplorer.ai.AiClient;
 import com.egg.conceptsexplorer.model.ConceptModels.*;
 import com.egg.conceptsexplorer.repository.ConceptRepository;
 import org.springframework.stereotype.Component;
@@ -19,9 +19,9 @@ import java.util.stream.Collectors;
 public class ConceptAiHelpers {
 
     private final ConceptRepository repo;
-    private final GeminiClient gemini;
+    private final AiClient gemini;
 
-    public ConceptAiHelpers(ConceptRepository repo, GeminiClient gemini) {
+    public ConceptAiHelpers(ConceptRepository repo, AiClient gemini) {
         this.repo = repo;
         this.gemini = gemini;
     }
@@ -61,7 +61,7 @@ public class ConceptAiHelpers {
     // ============================================================
 
     public int getActiveModelId() {
-        return repo.findOrCreateModel(gemini.getProvider(), GeminiClient.normalizeModelName(gemini.getModelName()));
+        return repo.findOrCreateModel(gemini.getProvider(), AiClient.normalizeModelName(gemini.getModelName()));
     }
 
     public String existingCategoriesCsv() {
