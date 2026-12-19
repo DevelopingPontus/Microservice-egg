@@ -10,6 +10,13 @@ import static org.junit.jupiter.api.Assertions.*;
 class GeminiClientTest {
 
     @Test
+    void normalizeModelName_stripsProviderRoutingTags() {
+        assertEquals("openai/gpt-oss-120b", GeminiClient.normalizeModelName("openai/gpt-oss-120b:free"));
+        assertEquals("openai/gpt-oss-120b", GeminiClient.normalizeModelName("openai/gpt-oss-120b"));
+        assertEquals("gpt-oss-120b", GeminiClient.normalizeModelName(" gpt-oss-120b:nitro "));
+    }
+
+    @Test
     void parseResetDuration_handlesProviderFormats() {
         assertEquals(Duration.ofMillis(1_452_500), GeminiClient.parseResetDuration("24m12.5s"));
         assertEquals(Duration.ofSeconds(3723), GeminiClient.parseResetDuration("1h2m3s"));

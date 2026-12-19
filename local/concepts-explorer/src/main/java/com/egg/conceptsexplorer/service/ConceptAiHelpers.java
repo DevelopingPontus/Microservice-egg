@@ -61,7 +61,7 @@ public class ConceptAiHelpers {
     // ============================================================
 
     public int getActiveModelId() {
-        return repo.findOrCreateModel(gemini.getProvider(), gemini.getModelName());
+        return repo.findOrCreateModel(gemini.getProvider(), GeminiClient.normalizeModelName(gemini.getModelName()));
     }
 
     public String existingCategoriesCsv() {

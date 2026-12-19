@@ -64,6 +64,21 @@ public class GeminiClient {
         return model;
     }
 
+    /**
+     * Canonical model name for DB tracking, independent of provider routing tags
+     * (e.g. "openai/gpt-oss-120b:free" -> "openai/gpt-oss-120b").
+     */
+    public String getCanonicalModelName() {
+        return normalizeModelName(model);
+    }
+
+    public static String normalizeModelName(String rawModel) {
+        if (rawModel == null) return "";
+        String trimmed = rawModel.trim();
+        int colon = trimmed.indexOf(':');
+        return colon > 0 ? trimmed.substring(0, colon) : trimmed;
+    }
+
     public QuotaSnapshot getQuotaSnapshot() {
         return lastQuota;
     }
