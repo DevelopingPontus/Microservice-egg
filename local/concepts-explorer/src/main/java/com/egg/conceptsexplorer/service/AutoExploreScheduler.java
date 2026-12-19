@@ -67,6 +67,7 @@ public class AutoExploreScheduler {
     private volatile Instant lastRunAt = null;
     private volatile String lastMessage = "Idle";
 
+    @org.springframework.beans.factory.annotation.Autowired
     public AutoExploreScheduler(
             ConceptRepository repo,
             ConceptAiService freeAiService,
@@ -81,9 +82,65 @@ public class AutoExploreScheduler {
             @Value("${app.auto-explore.reset-time-utc:00:00}") String resetTimeUtc,
             @Value("${app.auto-explore.seconds-per-call:5}") int secondsPerCall,
             @Value("${app.auto-explore.seed-concept:DevOps}") String seedConcept) {
+        this(
+                repo,
+                freeAiService,
+                freeGemini,
+                (mistralApiKey != null && !mistralApiKey.isBlank())
+                        ? new GeminiClient(mistralBaseUrl, mistralApiKey, mistralModel, "", objectMapper)
+                        : null,
+                enabled,
+                mode,
+                batchSize,
+                resetTimeUtc,
+                secondsPerCall,
+                seedConcept
+        );
+    }
+
+    private AutoExploreScheduler(
+            ConceptRepository repo,
+            ConceptAiService freeAiService,
+            GeminiClient freeGemini,
+            GeminiClient paidGemini,
+            boolean enabled,
+            String mode,
+            int batchSize,
+            String resetTimeUtc,
+            int secondsPerCall,
+            String seedConcept) {
+        this(
+                repo,
+                freeAiService,
+                freeGemini,
+                paidGemini != null ? new ConceptAiService(repo, paidGemini, new ConceptAiHelpers(repo, paidGemini)) : null,
+                paidGemini,
+                enabled,
+                mode,
+                batchSize,
+                resetTimeUtc,
+                secondsPerCall,
+                seedConcept
+        );
+    }
+
+    AutoExploreScheduler(
+            ConceptRepository repo,
+            ConceptAiService freeAiService,
+            GeminiClient freeGemini,
+            ConceptAiService paidAiService,
+            GeminiClient paidGemini,
+            boolean enabled,
+            String mode,
+            int batchSize,
+            String resetTimeUtc,
+            int secondsPerCall,
+            String seedConcept) {
         this.repo = repo;
         this.freeAiService = freeAiService;
         this.freeGemini = freeGemini;
+        this.paidAiService = paidAiService;
+        this.paidGemini = paidGemini;
         this.enabled = enabled;
         this.mode = mode == null ? "jit" : mode.trim().toLowerCase(Locale.ROOT);
         this.batchSize = Math.max(1, batchSize);
@@ -91,13 +148,9 @@ public class AutoExploreScheduler {
         this.secondsPerCall = Math.max(1, secondsPerCall);
         this.seedConcept = seedConcept;
 
-        if (mistralApiKey != null && !mistralApiKey.isBlank()) {
-            this.paidGemini = new GeminiClient(mistralBaseUrl, mistralApiKey, mistralModel, "", objectMapper);
-            this.paidAiService = new ConceptAiService(repo, paidGemini, new ConceptAiHelpers(repo, paidGemini));
-            log.info("Paid Mistral client configured ({}) — awaiting token budget via POST /api/auto-explore/budget", mistralModel);
-        } else {
-            this.paidGemini = null;
-            this.paidAiService = null;
+        if (paidGemini != null) {
+            log.info("Paid Mistral client configured ({}) — awaiting token budget via POST /api/auto-explore/budget",
+                    paidGemini.getModelName());
         }
     }
 
