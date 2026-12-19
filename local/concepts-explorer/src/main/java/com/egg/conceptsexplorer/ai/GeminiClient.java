@@ -261,7 +261,8 @@ public class GeminiClient {
             if (tokens > 0) {
                 this.totalTokensUsed.addAndGet(tokens);
             }
-            String content = root.path("choices").get(0).path("message").path("content").asString();
+            JsonNode contentNode = root.path("choices").get(0).path("message").path("content");
+            String content = extractMessageContent(contentNode);
             return objectMapper.readValue(content, responseType);
         } catch (IOException e) {
             throw new IllegalStateException("Failed to call Gemini API", e);
@@ -269,6 +270,30 @@ public class GeminiClient {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while calling Gemini API", e);
         }
+    }
+
+    static String extractMessageContent(JsonNode contentNode) {
+        if (contentNode == null || contentNode.isMissingNode() || contentNode.isNull()) {
+            throw new IllegalStateException("AI response contained empty message content");
+        }
+        if (contentNode.isString()) {
+            return contentNode.asString();
+        }
+        if (contentNode.isArray()) {
+            // Reasoning models (e.g. Mistral 5 Flash) return an array of content parts:
+            // [{"type":"thinking",...}, {"type":"text","text":"{...json...}"}]
+            for (JsonNode part : contentNode) {
+                if ("text".equals(part.path("type").asString("")) && part.has("text")) {
+                    return part.path("text").asString();
+                }
+            }
+            for (JsonNode part : contentNode) {
+                if (part.has("text")) {
+                    return part.path("text").asString();
+                }
+            }
+        }
+        throw new IllegalStateException("Unsupported AI message content node type: " + contentNode.getNodeType());
     }
 
     private void captureRateLimitHeaders(HttpResponse<String> response) {

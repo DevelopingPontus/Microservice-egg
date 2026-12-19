@@ -1,6 +1,7 @@
 package com.egg.conceptsexplorer.ai;
 
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -8,6 +9,21 @@ import java.time.Instant;
 import static org.junit.jupiter.api.Assertions.*;
 
 class GeminiClientTest {
+
+    @Test
+    void extractMessageContent_handlesPlainStringAndMistralArrayParts() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        var plain = mapper.readTree("\"{\\\"ok\\\":true}\"");
+        assertEquals("{\"ok\":true}", GeminiClient.extractMessageContent(plain));
+
+        var mistralArray = mapper.readTree("""
+                [
+                  {"type": "thinking", "thinking": [{"type": "text", "text": "reasoning..."}]},
+                  {"type": "text", "text": "{\\"ok\\":true}"}
+                ]
+                """);
+        assertEquals("{\"ok\":true}", GeminiClient.extractMessageContent(mistralArray));
+    }
 
     @Test
     void normalizeModelName_stripsProviderRoutingTags() {
