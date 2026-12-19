@@ -244,6 +244,9 @@ public class AutoExploreScheduler {
                         var created = aiService.resolveOrCreateConcepts(seedConcept);
                         recordUsageIfPaid(client, enforceTokenBudget);
                         seedId = created.isEmpty() ? null : created.get(0).conceptId();
+                        if (enforceTokenBudget && paidRemainingTokenBudget.get() <= 0) {
+                            break;
+                        }
                     }
                     if (seedId != null) {
                         aiService.expandConcept(seedId);

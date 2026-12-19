@@ -113,4 +113,89 @@ class AutoExploreSchedulerTest {
         assertThrows(IllegalStateException.class, () -> noPaidScheduler.setTokenBudget(10_000));
         assertFalse(noPaidScheduler.getStatus().paidConfigured());
     }
+
+    @Test
+    void phase0_seedsEmptyModelDagFromExistingDevOpsConcept() {
+        when(freeGemini.isUserRecentlyActive(any(Duration.class))).thenReturn(false);
+        when(freeGemini.hasSpareQuota()).thenReturn(false);
+        when(paidGemini.hasSpareQuota()).thenReturn(true);
+        when(paidGemini.effectiveBatchSize(3)).thenReturn(1);
+        when(paidAiService.getActiveModelId()).thenReturn(3);
+        when(repo.countExpansionsForModel(3)).thenReturn(0L);
+        var devops = new ConceptView(1097, "computer-science/software-engineering/devops", "devops", "DevOps",
+                java.time.Instant.now(), 1, "software-engineering", "Software Engineering",
+                1, "computer-science", "Computer Science");
+        when(repo.searchConcepts("DevOps", "name", 10, 0)).thenReturn(List.of(devops));
+        when(paidGemini.getLastCallTokens()).thenReturn(1000L);
+
+        scheduler.setTokenBudget(5000);
+        scheduler.runBackgroundExplore();
+
+        verify(paidAiService, never()).resolveOrCreateConcepts(anyString());
+        verify(paidAiService, times(1)).expandConcept(1097);
+        assertEquals(4000, scheduler.getStatus().paidRemainingTokenBudget());
+    }
+
+    @Test
+    void phase2_expandsPeakUpwardWhenAllDownwardNodesDone() {
+        when(freeGemini.isUserRecentlyActive(any(Duration.class))).thenReturn(false);
+        when(freeGemini.hasSpareQuota()).thenReturn(true);
+        when(freeGemini.effectiveBatchSize(3)).thenReturn(1);
+        when(freeAiService.getActiveModelId()).thenReturn(2);
+        when(repo.countExpansionsForModel(2)).thenReturn(5L);
+        when(repo.findUnexpandedConceptIdsForModel(2, 1)).thenReturn(List.of());
+        when(repo.findNextPeakToExpandUp(2)).thenReturn(java.util.Optional.of(1097));
+
+        scheduler.runBackgroundExplore();
+
+        verify(freeAiService, never()).expandConcept(anyInt());
+        verify(freeAiService, times(1)).expandParents(1097);
+    }
+
+    @Test
+    void userRecentlyActive_pausesBothFreeAndPaidTracks() {
+        when(freeGemini.isUserRecentlyActive(any(Duration.class))).thenReturn(true);
+        scheduler.setTokenBudget(10_000);
+
+        scheduler.runBackgroundExplore();
+
+        verifyNoInteractions(freeAiService, paidAiService);
+        assertEquals(10_000, scheduler.getStatus().paidRemainingTokenBudget());
+    }
+
+    @Test
+    void paidTrackCalculatesAccurateMistralUsdSpend() {
+        when(freeGemini.isUserRecentlyActive(any(Duration.class))).thenReturn(false);
+        when(freeGemini.hasSpareQuota()).thenReturn(false);
+        when(paidGemini.hasSpareQuota()).thenReturn(true);
+        when(paidGemini.effectiveBatchSize(3)).thenReturn(1);
+        when(paidAiService.getActiveModelId()).thenReturn(3);
+        when(repo.countExpansionsForModel(3)).thenReturn(1L);
+        when(repo.findUnexpandedConceptIdsForModel(3, 1)).thenReturn(List.of(300));
+        // 1,000,000 uncached input ($0.21) + 1,000,000 output ($0.60) = $0.81
+        when(paidGemini.getLastCallTokens()).thenReturn(2_000_000L);
+        when(paidGemini.getLastCallPromptTokens()).thenReturn(1_000_000L);
+        when(paidGemini.getLastCallCachedTokens()).thenReturn(0L);
+        when(paidGemini.getLastCallCompletionTokens()).thenReturn(1_000_000L);
+
+        scheduler.setTokenBudget(5_000_000L);
+        scheduler.runBackgroundExplore();
+
+        assertEquals(0.81, scheduler.getStatus().paidSessionCostUsd(), 0.0001);
+    }
+
+    @Test
+    void aiExceptionStopsBatchCleanlyWithoutThrowing() {
+        when(freeGemini.isUserRecentlyActive(any(Duration.class))).thenReturn(false);
+        when(freeGemini.hasSpareQuota()).thenReturn(true);
+        when(freeGemini.effectiveBatchSize(3)).thenReturn(3);
+        when(freeAiService.getActiveModelId()).thenReturn(2);
+        when(repo.countExpansionsForModel(2)).thenReturn(1L);
+        when(repo.findUnexpandedConceptIdsForModel(2, 1)).thenReturn(List.of(400));
+        when(freeAiService.expandConcept(400)).thenThrow(new IllegalStateException("AI API error (429)"));
+
+        assertDoesNotThrow(() -> scheduler.runBackgroundExplore());
+        verify(freeAiService, times(1)).expandConcept(400);
+        assertTrue(scheduler.getStatus().lastMessage().contains("429"));
+    }
 }

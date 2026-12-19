@@ -101,4 +101,23 @@ class AiClientTest {
         assertFalse(AiClient.hasSpareQuota(snapshot, t0.plus(Duration.ofMinutes(10))));
         assertTrue(AiClient.hasSpareQuota(snapshot, t0.plus(Duration.ofMinutes(16))));
     }
+
+    @Test
+    void extractMessageContent_rejectsEmptyOrThinkingOnlyArray() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        assertThrows(IllegalStateException.class, () -> AiClient.extractMessageContent(null));
+        assertThrows(IllegalStateException.class, () -> AiClient.extractMessageContent(mapper.readTree("[]")));
+        assertThrows(IllegalStateException.class, () -> AiClient.extractMessageContent(
+                mapper.readTree("[{\"type\":\"thinking\",\"thinking\":[]}]")));
+    }
+
+    @Test
+    void isPaidProvider_separatesFreeAndPaidEndpoints() {
+        ObjectMapper mapper = new ObjectMapper();
+        assertFalse(new AiClient("https://api.groq.com/openai/v1", "k", "openai/gpt-oss-120b", "low", mapper).isPaidProvider());
+        assertFalse(new AiClient("http://localhost:1234/v1", "k", "local-model", "", mapper).isPaidProvider());
+        assertFalse(new AiClient("https://openrouter.ai/api/v1", "k", "openai/gpt-oss-120b:free", "", mapper).isPaidProvider());
+        assertTrue(new AiClient("https://api.mistral.ai/v1", "k", "mistral-5-flash", "low", mapper).isPaidProvider());
+        assertTrue(new AiClient("https://openrouter.ai/api/v1", "k", "openai/gpt-oss-120b", "", mapper).isPaidProvider());
+    }
 }
