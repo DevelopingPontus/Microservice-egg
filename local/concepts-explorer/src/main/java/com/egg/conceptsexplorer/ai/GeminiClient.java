@@ -177,6 +177,7 @@ public class GeminiClient {
     public String getProvider() {
         String lower = baseUrl.toLowerCase(java.util.Locale.ROOT);
         if (lower.contains("groq")) return "groq";
+        if (lower.contains("mistral")) return "mistral";
         if (lower.contains("googleapis")) return "gemini";
         if (lower.contains("localhost") || lower.contains("127.0.0.1")) return "lm-studio";
         if (lower.contains("openrouter")) return "openrouter";
@@ -193,10 +194,11 @@ public class GeminiClient {
             throw new IllegalStateException("GEMINI_API_KEY is not configured.");
         }
 
+        boolean isMistral = "mistral".equals(getProvider());
         java.util.LinkedHashMap<String, Object> body = new java.util.LinkedHashMap<>();
         body.put("model", model);
-        body.put("max_completion_tokens", 2048);
-        if (reasoningEffort != null && !reasoningEffort.isBlank()) {
+        body.put(isMistral ? "max_tokens" : "max_completion_tokens", 2048);
+        if (!isMistral && reasoningEffort != null && !reasoningEffort.isBlank()) {
             body.put("reasoning_effort", reasoningEffort);
         }
         body.put("messages", List.of(
@@ -241,18 +243,33 @@ public class GeminiClient {
 
     private void captureRateLimitHeaders(HttpResponse<String> response) {
         var h = response.headers();
-        Integer limReq = parseIntHeader(h.firstValue("x-ratelimit-limit-requests").orElse(null));
-        Integer remReq = parseIntHeader(h.firstValue("x-ratelimit-remaining-requests").orElse(null));
-        Integer limTok = parseIntHeader(h.firstValue("x-ratelimit-limit-tokens").orElse(null));
-        Integer remTok = parseIntHeader(h.firstValue("x-ratelimit-remaining-tokens").orElse(null));
+        Integer limReq = firstIntHeader(h, "x-ratelimit-limit-requests", "x-ratelimit-limit-req-minute");
+        Integer remReq = firstIntHeader(h, "x-ratelimit-remaining-requests", "x-ratelimit-remaining-req-minute");
+        Integer limTok = firstIntHeader(h, "x-ratelimit-limit-tokens", "x-ratelimit-limit-tokens-minute");
+        Integer remTok = firstIntHeader(h, "x-ratelimit-remaining-tokens", "x-ratelimit-remaining-tokens-minute");
         String resetReq = h.firstValue("x-ratelimit-reset-requests").orElse(null);
         String resetTok = h.firstValue("x-ratelimit-reset-tokens").orElse(null);
+        // Mistral per-minute headers reset every 60s even when no reset header is sent
+        if (resetReq == null && h.firstValue("x-ratelimit-remaining-req-minute").isPresent()) {
+            resetReq = "60s";
+        }
+        if (resetTok == null && h.firstValue("x-ratelimit-remaining-tokens-minute").isPresent()) {
+            resetTok = "60s";
+        }
         Integer retryAfter = parseIntHeader(h.firstValue("retry-after").orElse(null));
         if (limReq != null || remReq != null || limTok != null || remTok != null
                 || resetReq != null || resetTok != null || retryAfter != null) {
             this.lastQuota = new QuotaSnapshot(
                     limReq, remReq, limTok, remTok, resetReq, resetTok, retryAfter, java.time.Instant.now());
         }
+    }
+
+    private static Integer firstIntHeader(java.net.http.HttpHeaders headers, String... names) {
+        for (String name : names) {
+            Integer val = parseIntHeader(headers.firstValue(name).orElse(null));
+            if (val != null) return val;
+        }
+        return null;
     }
 
     private static Integer parseIntHeader(String val) {
