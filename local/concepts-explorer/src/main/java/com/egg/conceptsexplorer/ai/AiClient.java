@@ -222,7 +222,7 @@ public class AiClient {
         boolean isMistral = "mistral".equals(getProvider());
         java.util.LinkedHashMap<String, Object> body = new java.util.LinkedHashMap<>();
         body.put("model", model);
-        body.put(isMistral ? "max_tokens" : "max_completion_tokens", 2048);
+        body.put(isMistral ? "max_tokens" : "max_completion_tokens", isMistral ? 4096 : 2048);
         if (!isMistral && reasoningEffort != null && !reasoningEffort.isBlank()) {
             body.put("reasoning_effort", reasoningEffort);
         }
@@ -288,12 +288,17 @@ public class AiClient {
                 }
             }
             for (JsonNode part : contentNode) {
-                if (part.has("text")) {
-                    return part.path("text").asString();
+                if (part.has("text") && part.get("text").isString()) {
+                    return part.get("text").asString();
+                }
+                if (part.has("content") && part.get("content").isString()) {
+                    return part.get("content").asString();
                 }
             }
         }
-        throw new IllegalStateException("Unsupported AI message content node type: " + contentNode.getNodeType());
+        String preview = contentNode.toString();
+        if (preview.length() > 300) preview = preview.substring(0, 300) + "...";
+        throw new IllegalStateException("Unsupported AI message content (" + contentNode.getNodeType() + "): " + preview);
     }
 
     private void captureRateLimitHeaders(HttpResponse<String> response) {
