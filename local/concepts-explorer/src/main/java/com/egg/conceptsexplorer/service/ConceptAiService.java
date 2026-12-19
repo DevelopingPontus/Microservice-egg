@@ -129,17 +129,26 @@ public class ConceptAiService {
                     - Always use singular, spaced Title Case names (e.g., 'Table', 'Primary Key', 'Clock Signal' — NEVER plural like 'Tables' and NEVER PascalCase without spaces like 'ClockSignal').
                     - Strip redundant subject prefixes (e.g., 'Index' under 'databases', NOT 'Database Index').
                     - NEVER include the concept itself, a synonym, or a shorter/longer form of the same concept (e.g., do NOT list 'Index' as a child of 'Database Index').
-                    - Assign each child its most accurate domain categorySlug and subjectSlug so its context is unambiguous (e.g. 'Conflict Resolution' belongs in 'management/organizational-behavior', not 'computer-science/software-engineering'). Reuse existing categories/subjects when they fit, and NEVER repeat the same slug for both categorySlug and subjectSlug.
+                    - Assign each child its most accurate, specific domain categorySlug and subjectSlug so homonyms stay unambiguous (e.g., use 'incident-management' or 'programming-languages' instead of a broad catch-all like 'software-engineering' when a narrower subject fits). Reuse existing categories/subjects when they fit, and NEVER repeat the same slug for both categorySlug and subjectSlug.
                     - If the concept is atomic and cannot be meaningfully broken down further, set isLeaf = true and composedOf = [].
                     """;
+            String parentsCsv = repo.findParentsOf(conceptId, modelId).stream()
+                    .map(ConceptRelationView::parentName)
+                    .collect(Collectors.joining(", "));
             String userPrompt = """
                     Concept: %s
                     Category: %s
                     Subject: %s
+                    Parent concepts: %s
                     Existing categories: %s
                     Existing subjects: %s
-                    """.formatted(concept.conceptName(), concept.categorySlug(), concept.subjectSlug(),
-                    helpers.existingCategoriesCsvForModel(modelId), helpers.existingSubjectsCsvForModel(modelId));
+                    """.formatted(
+                    concept.conceptName(),
+                    concept.categorySlug(),
+                    concept.subjectSlug(),
+                    parentsCsv.isEmpty() ? "(none yet)" : parentsCsv,
+                    helpers.existingCategoriesCsvForModel(modelId),
+                    helpers.existingSubjectsCsvForModel(modelId));
 
             DiscoverComponentsResult result = gemini.callStructured(
                     systemPrompt, userPrompt, "discover_components",
