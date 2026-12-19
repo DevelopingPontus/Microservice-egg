@@ -324,6 +324,10 @@ public class ConceptRepository {
                 .update();
     }
 
+    /**
+     * Depth-first downward queue: newest child stubs (highest id) are expanded first,
+     * drilling all the way down to LEAF nodes before backtracking.
+     */
     public List<Integer> findUnexpandedConceptIdsForModel(int modelId, int limit) {
         return jdbc.sql("""
                 SELECT c.id
@@ -331,13 +335,34 @@ public class ConceptRepository {
                 LEFT JOIN concept_model_expansions cme
                     ON cme.concept_id = c.id AND cme.model_id = :modelId
                 WHERE cme.expansion_status IS NULL OR cme.expansion_status = 'UNEXPANDED'
-                ORDER BY c.id ASC
+                ORDER BY c.id DESC
                 LIMIT :limit
                 """)
                 .param("modelId", modelId)
                 .param("limit", Math.clamp(limit, 1, 50))
                 .query(Integer.class)
                 .list();
+    }
+
+    /**
+     * Finds top-level concepts (fewest parents first) that have not yet been expanded upward.
+     */
+    public Optional<Integer> findNextPeakToExpandUp(int modelId) {
+        return jdbc.sql("""
+                SELECT c.id
+                FROM concepts c
+                LEFT JOIN concept_model_expansions cme
+                    ON cme.concept_id = c.id AND cme.model_id = :modelId
+                LEFT JOIN concept_components cc
+                    ON cc.child_concept_id = c.id AND cc.model_id = :modelId
+                WHERE cme.parent_expansion_status IS NULL OR cme.parent_expansion_status = 'UNEXPANDED'
+                GROUP BY c.id
+                ORDER BY COUNT(cc.parent_concept_id) ASC, c.id ASC
+                LIMIT 1
+                """)
+                .param("modelId", modelId)
+                .query(Integer.class)
+                .optional();
     }
 
     // ============================================================
@@ -541,9 +566,24 @@ public class ConceptRepository {
     // FULL GRAPH EXPORT (For 3D Force-Directed Graph View)
     // ============================================================
 
-    public List<GraphNode> findAllGraphNodes() {
+    public List<GraphNode> findAllGraphNodes(Integer modelId) {
+        if (modelId != null) {
+            return jdbc.sql("""
+                    SELECT v.concept_id AS id, v.concept_name AS name, v.full_slug, v.subject_name, v.category_name,
+                           COALESCE(cme.expansion_status, 'UNEXPANDED') AS expansion_status,
+                           COALESCE(cme.parent_expansion_status, 'UNEXPANDED') AS parent_expansion_status
+                    FROM v_concept_catalog v
+                    LEFT JOIN concept_model_expansions cme
+                        ON cme.concept_id = v.concept_id AND cme.model_id = :modelId
+                    ORDER BY v.concept_id ASC
+                    """)
+                    .param("modelId", modelId)
+                    .query(GraphNode.class)
+                    .list();
+        }
         return jdbc.sql("""
-                SELECT concept_id AS id, concept_name AS name, full_slug, subject_name, category_name
+                SELECT concept_id AS id, concept_name AS name, full_slug, subject_name, category_name,
+                       'UNEXPANDED' AS expansion_status, 'UNEXPANDED' AS parent_expansion_status
                 FROM v_concept_catalog
                 ORDER BY concept_id ASC
                 """).query(GraphNode.class).list();

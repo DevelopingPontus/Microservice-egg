@@ -1,6 +1,5 @@
 package com.egg.conceptsexplorer.service;
 
-import com.egg.conceptsexplorer.ai.AiDtos.*;
 import com.egg.conceptsexplorer.ai.GeminiClient;
 import com.egg.conceptsexplorer.model.ConceptModels.*;
 import com.egg.conceptsexplorer.repository.ConceptRepository;

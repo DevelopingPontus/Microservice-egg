@@ -79,8 +79,7 @@ class ConceptAiHelpersTest {
     void existingCategoriesCsvJoinsSlugsCleanly() {
         when(repo.findAllCategories()).thenReturn(List.of(
                 new LookupItem(1, "computer-science", "Computer Science"),
-                new LookupItem(2, "mathematics", "Mathematics")
-        ));
+                new LookupItem(2, "mathematics", "Mathematics")));
 
         assertEquals("computer-science, mathematics", helpers.existingCategoriesCsv());
     }

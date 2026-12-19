@@ -110,25 +110,42 @@ public class AutoExploreScheduler {
         }
 
         int modelId = aiService.getActiveModelId();
-        List<Integer> pending = repo.findUnexpandedConceptIdsForModel(modelId, batchSize);
-        if (pending.isEmpty()) {
-            lastMessage = "No UNEXPANDED concepts left for model #" + modelId;
-            return;
-        }
-
         int expandedInBatch = 0;
-        for (int conceptId : pending) {
+
+        for (int step = 0; step < batchSize; step++) {
             if (gemini.isUserRecentlyActive(Duration.ofSeconds(60))
                     || !gemini.hasSpareQuota(reserveRequests, reserveTokens)) {
                 break;
             }
             try {
-                aiService.expandConcept(conceptId);
-                expandedInBatch++;
-                int total = totalExpanded.incrementAndGet();
-                lastMessage = "Expanded concept #" + conceptId + " (session total: " + total + ")";
-                log.info("Auto-explore ({}) expanded concept #{} for model #{} (total: {})",
-                        mode, conceptId, modelId, total);
+                // Phase 1 (DFS Down): drill down newest unexpanded concept until LEAFs are reached
+                List<Integer> nextDown = repo.findUnexpandedConceptIdsForModel(modelId, 1);
+                if (!nextDown.isEmpty()) {
+                    int conceptId = nextDown.get(0);
+                    aiService.expandConcept(conceptId);
+                    expandedInBatch++;
+                    int total = totalExpanded.incrementAndGet();
+                    lastMessage = "DFS-down expanded concept #" + conceptId + " (session total: " + total + ")";
+                    log.info("Auto-explore ({}) DFS-down concept #{} for model #{} (total: {})",
+                            mode, conceptId, modelId, total);
+                    continue;
+                }
+
+                // Phase 2 (Expand Peak Up): all downward nodes done -> expand a top concept upward
+                var nextPeak = repo.findNextPeakToExpandUp(modelId);
+                if (nextPeak.isPresent()) {
+                    int peakId = nextPeak.get();
+                    aiService.expandParents(peakId);
+                    expandedInBatch++;
+                    int total = totalExpanded.incrementAndGet();
+                    lastMessage = "Expanded peak #" + peakId + " upward (session total: " + total + ")";
+                    log.info("Auto-explore ({}) expanded peak #{} upward for model #{} (total: {})",
+                            mode, peakId, modelId, total);
+                    continue;
+                }
+
+                lastMessage = "All concepts fully explored down to LEAFs and up to ROOTs for model #" + modelId;
+                break;
             } catch (RuntimeException e) {
                 lastMessage = "Stopped batch: " + e.getMessage();
                 log.warn("Auto-explore stopping batch (likely quota/rate limit): {}", e.getMessage());

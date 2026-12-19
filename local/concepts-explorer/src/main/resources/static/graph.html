@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Concepts Explorer — 3D Graph View</title>
+    <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
     <script src="https://unpkg.com/3d-force-graph@1"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -105,7 +106,8 @@
 </div>
 
 <div class="legend">
-    <strong>Controls:</strong> Drag to orbit &bull; Scroll to zoom &bull; Click any node to focus &bull; Curved arrows highlight 2-way circular relations.
+    <strong>Controls:</strong> Drag to orbit &bull; Scroll to zoom &bull; Click node to focus &bull; Esc/bg to unfocus.<br>
+    <strong>Shapes:</strong> &#9650; Pyramid = ROOT Peak &bull; &#9670; Diamond = LEAF Origin &bull; &#9679; Sphere = Concept
 </div>
 
 <script>
@@ -190,7 +192,25 @@
                 .width(window.innerWidth)
                 .height(window.innerHeight)
                 .backgroundColor('#0b1120')
-                .nodeLabel(n => `${n.name} (${n.subjectName})`)
+                .nodeLabel(n => {
+                    const role = n.parentExpansionStatus === 'ROOT' ? ' [ROOT]' : (n.expansionStatus === 'LEAF' ? ' [LEAF]' : '');
+                    return `${n.name}${role} (${n.subjectName})`;
+                })
+                .nodeThreeObject(n => {
+                    const isRoot = n.parentExpansionStatus === 'ROOT';
+                    const isLeaf = n.expansionStatus === 'LEAF';
+                    if (!isRoot && !isLeaf) return false; // default sphere for normal concepts
+                    const size = Math.cbrt(n.val || 1) * 4.2;
+                    const geom = isRoot
+                        ? new THREE.ConeGeometry(size * 0.95, size * 1.9, 4)   // Pyramid / Triangle Peak
+                        : new THREE.OctahedronGeometry(size * 1.15);           // Diamond / Origin Crystal
+                    const mat = new THREE.MeshLambertMaterial({
+                        color: isRoot ? '#fbbf24' : '#34d399',
+                        transparent: true,
+                        opacity: 0.92
+                    });
+                    return new THREE.Mesh(geom, mat);
+                })
                 .nodeColor(n => {
                     if (!focusedNodeId) return n.color;
                     if (n.id === focusedNodeId) return '#ffffff';

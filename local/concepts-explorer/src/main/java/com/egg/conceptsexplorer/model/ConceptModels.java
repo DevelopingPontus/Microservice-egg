@@ -97,7 +97,15 @@ public final class ConceptModels {
 
     public record ReusedConceptReport(int conceptId, String conceptName, long parentCount) {}
 
-    public record GraphNode(int id, String name, String fullSlug, String subjectName, String categoryName) {}
+    public record GraphNode(
+            int id,
+            String name,
+            String fullSlug,
+            String subjectName,
+            String categoryName,
+            String expansionStatus,
+            String parentExpansionStatus
+    ) {}
 
     public record GraphEdge(int source, int target, int modelId) {}
 
