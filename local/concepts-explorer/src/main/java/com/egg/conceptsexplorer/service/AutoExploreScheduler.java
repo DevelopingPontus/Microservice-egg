@@ -49,6 +49,7 @@ public class AutoExploreScheduler {
     private final int reserveTokens;
     private final LocalTime resetTimeUtc;
     private final int secondsPerCall;
+    private final String seedConcept;
 
     private final AtomicInteger totalExpanded = new AtomicInteger(0);
     private volatile Instant lastRunAt = null;
@@ -64,7 +65,8 @@ public class AutoExploreScheduler {
             @Value("${app.auto-explore.reserve-requests:20}") int reserveRequests,
             @Value("${app.auto-explore.reserve-tokens:10000}") int reserveTokens,
             @Value("${app.auto-explore.reset-time-utc:00:00}") String resetTimeUtc,
-            @Value("${app.auto-explore.seconds-per-call:5}") int secondsPerCall) {
+            @Value("${app.auto-explore.seconds-per-call:5}") int secondsPerCall,
+            @Value("${app.auto-explore.seed-concept:DevOps}") String seedConcept) {
         this.repo = repo;
         this.aiService = aiService;
         this.gemini = gemini;
@@ -75,6 +77,7 @@ public class AutoExploreScheduler {
         this.reserveTokens = reserveTokens;
         this.resetTimeUtc = LocalTime.parse(resetTimeUtc);
         this.secondsPerCall = Math.max(1, secondsPerCall);
+        this.seedConcept = seedConcept;
     }
 
     public AutoExploreStatus getStatus() {
@@ -118,6 +121,16 @@ public class AutoExploreScheduler {
                 break;
             }
             try {
+                // Phase 0 (Bootstrap empty DB): if no concepts exist at all, ask AI to resolve the seed concept
+                if (repo.searchConcepts("", "name", 1, 0).isEmpty()
+                        && seedConcept != null && !seedConcept.isBlank()) {
+                    aiService.resolveOrCreateConcepts(seedConcept);
+                    expandedInBatch++;
+                    lastMessage = "Bootstrapped empty DB with seed concept: " + seedConcept;
+                    log.info("Auto-explore bootstrapped empty DB with seed concept '{}'", seedConcept);
+                    continue;
+                }
+
                 // Phase 1 (DFS Down): drill down newest unexpanded concept until LEAFs are reached
                 List<Integer> nextDown = repo.findUnexpandedConceptIdsForModel(modelId, 1);
                 if (!nextDown.isEmpty()) {
