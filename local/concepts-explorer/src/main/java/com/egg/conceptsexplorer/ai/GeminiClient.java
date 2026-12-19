@@ -32,6 +32,8 @@ public class GeminiClient {
 
     private volatile QuotaSnapshot lastQuota = new QuotaSnapshot(null, null, null, null, null, null, null, null);
     private volatile java.time.Instant lastInteractiveCallAt = java.time.Instant.EPOCH;
+    private final java.util.concurrent.atomic.AtomicLong totalTokensUsed = new java.util.concurrent.atomic.AtomicLong(0);
+    private volatile long lastCallTokens = 0;
 
     public record QuotaSnapshot(
             Integer limitRequests,
@@ -81,6 +83,14 @@ public class GeminiClient {
 
     public QuotaSnapshot getQuotaSnapshot() {
         return lastQuota;
+    }
+
+    public long getTotalTokensUsed() {
+        return totalTokensUsed.get();
+    }
+
+    public long getLastCallTokens() {
+        return lastCallTokens;
     }
 
     public void markInteractiveActivity() {
@@ -231,6 +241,11 @@ public class GeminiClient {
             }
 
             JsonNode root = objectMapper.readTree(response.body());
+            long tokens = root.path("usage").path("total_tokens").asLong(0);
+            this.lastCallTokens = tokens;
+            if (tokens > 0) {
+                this.totalTokensUsed.addAndGet(tokens);
+            }
             String content = root.path("choices").get(0).path("message").path("content").asString();
             return objectMapper.readValue(content, responseType);
         } catch (IOException e) {

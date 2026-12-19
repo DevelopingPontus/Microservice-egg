@@ -41,6 +41,11 @@
       "description": "Maximum number of UNEXPANDED concepts to expand per background batch."
     },
     {
+      "name": "app.auto-explore.token-budget",
+      "type": "java.lang.Long",
+      "description": "Token budget for background auto-exploration (0 = paused until budget is set, -1 = unlimited)."
+    },
+    {
       "name": "app.auto-explore.reset-time-utc",
       "type": "java.lang.String",
       "description": "Daily quota reset time in UTC (HH:mm) used by 'jit' mode."

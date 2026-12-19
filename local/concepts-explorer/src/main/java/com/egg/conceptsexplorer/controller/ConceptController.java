@@ -127,6 +127,11 @@ public class ConceptController {
         return autoExploreScheduler.getStatus();
     }
 
+    @PostMapping("/auto-explore/budget")
+    public AutoExploreScheduler.AutoExploreStatus setAutoExploreBudget(@RequestParam long tokens) {
+        return autoExploreScheduler.setTokenBudget(tokens);
+    }
+
     @GetMapping("/admin/audit")
     public ConceptAuditService.AuditReport audit() {
         return auditService.runAudit();

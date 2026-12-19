@@ -16,6 +16,7 @@ import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Background Auto-Explorer with two modes:
@@ -33,6 +34,8 @@ public class AutoExploreScheduler {
             boolean insideRunWindow,
             boolean userRecentlyActive,
             boolean hasSpareQuota,
+            long remainingTokenBudget,
+            long sessionTokensUsed,
             int totalExpandedThisSession,
             Instant lastRunAt,
             String lastMessage
@@ -50,6 +53,8 @@ public class AutoExploreScheduler {
     private final String seedConcept;
 
     private final AtomicInteger totalExpanded = new AtomicInteger(0);
+    private final AtomicLong remainingTokenBudget;
+    private final AtomicLong sessionTokensUsed = new AtomicLong(0);
     private volatile Instant lastRunAt = null;
     private volatile String lastMessage = "Idle";
 
@@ -60,6 +65,7 @@ public class AutoExploreScheduler {
             @Value("${app.auto-explore.enabled:false}") boolean enabled,
             @Value("${app.auto-explore.mode:jit}") String mode,
             @Value("${app.auto-explore.batch-size:3}") int batchSize,
+            @Value("${app.auto-explore.token-budget:0}") long initialTokenBudget,
             @Value("${app.auto-explore.reset-time-utc:00:00}") String resetTimeUtc,
             @Value("${app.auto-explore.seconds-per-call:5}") int secondsPerCall,
             @Value("${app.auto-explore.seed-concept:DevOps}") String seedConcept) {
@@ -69,9 +75,19 @@ public class AutoExploreScheduler {
         this.enabled = enabled;
         this.mode = mode == null ? "jit" : mode.trim().toLowerCase(Locale.ROOT);
         this.batchSize = Math.max(1, batchSize);
+        this.remainingTokenBudget = new AtomicLong(initialTokenBudget);
         this.resetTimeUtc = LocalTime.parse(resetTimeUtc);
         this.secondsPerCall = Math.max(1, secondsPerCall);
         this.seedConcept = seedConcept;
+    }
+
+    public AutoExploreStatus setTokenBudget(long tokens) {
+        remainingTokenBudget.set(tokens);
+        lastMessage = tokens == 0
+                ? "Paused: token budget set to 0"
+                : (tokens < 0 ? "Token budget set to unlimited" : "Token budget set to " + tokens + " tokens");
+        log.info("Auto-explore: {}", lastMessage);
+        return getStatus();
     }
 
     public AutoExploreStatus getStatus() {
@@ -81,10 +97,24 @@ public class AutoExploreScheduler {
                 isInsideRunWindow(),
                 gemini.isUserRecentlyActive(Duration.ofSeconds(60)),
                 gemini.hasSpareQuota(),
+                remainingTokenBudget.get(),
+                sessionTokensUsed.get(),
                 totalExpanded.get(),
                 lastRunAt,
                 lastMessage
         );
+    }
+
+    private boolean hasTokenBudget() {
+        long budget = remainingTokenBudget.get();
+        return budget < 0 || budget > 0;
+    }
+
+    private void recordTokenUsage() {
+        long used = gemini.getLastCallTokens();
+        if (used <= 0) return;
+        sessionTokensUsed.addAndGet(used);
+        remainingTokenBudget.updateAndGet(cur -> cur < 0 ? cur : Math.max(0, cur - used));
     }
 
     @Scheduled(fixedDelayString = "${app.auto-explore.interval-ms:60000}", initialDelay = 15000)
@@ -92,6 +122,10 @@ public class AutoExploreScheduler {
         if (!enabled) return;
         lastRunAt = Instant.now();
 
+        if (!hasTokenBudget()) {
+            lastMessage = "Paused: token budget exhausted (POST /api/auto-explore/budget?tokens=N to run)";
+            return;
+        }
         if (gemini.isUserRecentlyActive(Duration.ofSeconds(60))) {
             lastMessage = "Paused: user was recently active";
             return;
@@ -111,7 +145,8 @@ public class AutoExploreScheduler {
         int expandedInBatch = 0;
 
         for (int step = 0; step < dynamicBatchSize; step++) {
-            if (gemini.isUserRecentlyActive(Duration.ofSeconds(60))
+            if (!hasTokenBudget()
+                    || gemini.isUserRecentlyActive(Duration.ofSeconds(60))
                     || !gemini.hasSpareQuota()) {
                 break;
             }
@@ -120,9 +155,11 @@ public class AutoExploreScheduler {
                 if (repo.searchConcepts("", "name", 1, 0).isEmpty()
                         && seedConcept != null && !seedConcept.isBlank()) {
                     aiService.resolveOrCreateConcepts(seedConcept);
+                    recordTokenUsage();
                     expandedInBatch++;
                     lastMessage = "Bootstrapped empty DB with seed concept: " + seedConcept;
-                    log.info("Auto-explore bootstrapped empty DB with seed concept '{}'", seedConcept);
+                    log.info("Auto-explore bootstrapped empty DB with seed concept '{}' (budget left: {})",
+                            seedConcept, remainingTokenBudget.get());
                     continue;
                 }
 
@@ -131,11 +168,12 @@ public class AutoExploreScheduler {
                 if (!nextDown.isEmpty()) {
                     int conceptId = nextDown.get(0);
                     aiService.expandConcept(conceptId);
+                    recordTokenUsage();
                     expandedInBatch++;
                     int total = totalExpanded.incrementAndGet();
                     lastMessage = "DFS-down expanded concept #" + conceptId + " (session total: " + total + ")";
-                    log.info("Auto-explore ({}) DFS-down concept #{} for model #{} (total: {})",
-                            mode, conceptId, modelId, total);
+                    log.info("Auto-explore ({}) DFS-down concept #{} for model #{} (total: {}, budget left: {})",
+                            mode, conceptId, modelId, total, remainingTokenBudget.get());
                     continue;
                 }
 
@@ -144,11 +182,12 @@ public class AutoExploreScheduler {
                 if (nextPeak.isPresent()) {
                     int peakId = nextPeak.get();
                     aiService.expandParents(peakId);
+                    recordTokenUsage();
                     expandedInBatch++;
                     int total = totalExpanded.incrementAndGet();
                     lastMessage = "Expanded peak #" + peakId + " upward (session total: " + total + ")";
-                    log.info("Auto-explore ({}) expanded peak #{} upward for model #{} (total: {})",
-                            mode, peakId, modelId, total);
+                    log.info("Auto-explore ({}) expanded peak #{} upward for model #{} (total: {}, budget left: {})",
+                            mode, peakId, modelId, total, remainingTokenBudget.get());
                     continue;
                 }
 
