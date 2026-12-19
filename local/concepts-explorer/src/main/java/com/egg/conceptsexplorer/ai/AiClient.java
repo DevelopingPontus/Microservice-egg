@@ -1,5 +1,7 @@
 package com.egg.conceptsexplorer.ai;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -19,6 +21,7 @@ import java.util.concurrent.ThreadLocalRandom;
 @Component
 public class AiClient {
 
+    private static final Logger log = LoggerFactory.getLogger(AiClient.class);
     private static final Set<Integer> RETRYABLE_STATUS = Set.of(429, 500, 502, 503, 504);
 
     private final String baseUrl;
@@ -256,10 +259,14 @@ public class AiClient {
             }
 
             JsonNode root = objectMapper.readTree(response.body());
-            long tokens = root.path("usage").path("total_tokens").asLong(0);
+            JsonNode usage = root.path("usage");
+            long tokens = usage.path("total_tokens").asLong(0);
             this.lastCallTokens = tokens;
             if (tokens > 0) {
                 this.totalTokensUsed.addAndGet(tokens);
+            }
+            if (isMistral) {
+                log.info("Mistral response usage={} rawBody={}", usage, response.body());
             }
             JsonNode contentNode = root.path("choices").get(0).path("message").path("content");
             String content = extractMessageContent(contentNode);
