@@ -194,6 +194,21 @@ public class GeminiClient {
         return "openai-compatible";
     }
 
+    /**
+     * Returns true for pay-as-you-go providers (e.g. Mistral, paid OpenRouter, OpenAI)
+     * so auto-explore defaults to budgeted mode (0 until granted) instead of running freely.
+     */
+    public boolean isPaidProvider() {
+        String provider = getProvider();
+        if ("groq".equals(provider) || "lm-studio".equals(provider) || "gemini".equals(provider)) {
+            return false;
+        }
+        if ("openrouter".equals(provider) && model != null && model.trim().endsWith(":free")) {
+            return false;
+        }
+        return true;
+    }
+
     public <T> T callStructured(
             String systemPrompt,
             String userPrompt,

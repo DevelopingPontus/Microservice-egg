@@ -42,8 +42,8 @@
     },
     {
       "name": "app.auto-explore.token-budget",
-      "type": "java.lang.Long",
-      "description": "Token budget for background auto-exploration (0 = paused until budget is set, -1 = unlimited)."
+      "type": "java.lang.String",
+      "description": "Token budget for background auto-exploration: 'auto' (unlimited for free APIs, 0 for paid APIs), 0 (paused), -1 (unlimited), or a positive token count."
     },
     {
       "name": "app.auto-explore.reset-time-utc",

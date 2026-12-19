@@ -31,6 +31,7 @@ public class AutoExploreScheduler {
     public record AutoExploreStatus(
             boolean enabled,
             String mode,
+            boolean paidProvider,
             boolean insideRunWindow,
             boolean userRecentlyActive,
             boolean hasSpareQuota,
@@ -65,7 +66,7 @@ public class AutoExploreScheduler {
             @Value("${app.auto-explore.enabled:false}") boolean enabled,
             @Value("${app.auto-explore.mode:jit}") String mode,
             @Value("${app.auto-explore.batch-size:3}") int batchSize,
-            @Value("${app.auto-explore.token-budget:0}") long initialTokenBudget,
+            @Value("${app.auto-explore.token-budget:auto}") String initialTokenBudget,
             @Value("${app.auto-explore.reset-time-utc:00:00}") String resetTimeUtc,
             @Value("${app.auto-explore.seconds-per-call:5}") int secondsPerCall,
             @Value("${app.auto-explore.seed-concept:DevOps}") String seedConcept) {
@@ -75,10 +76,19 @@ public class AutoExploreScheduler {
         this.enabled = enabled;
         this.mode = mode == null ? "jit" : mode.trim().toLowerCase(Locale.ROOT);
         this.batchSize = Math.max(1, batchSize);
-        this.remainingTokenBudget = new AtomicLong(initialTokenBudget);
+        long resolvedBudget = resolveInitialBudget(initialTokenBudget, gemini.isPaidProvider());
+        this.remainingTokenBudget = new AtomicLong(resolvedBudget);
         this.resetTimeUtc = LocalTime.parse(resetTimeUtc);
         this.secondsPerCall = Math.max(1, secondsPerCall);
         this.seedConcept = seedConcept;
+    }
+
+    private static long resolveInitialBudget(String raw, boolean paidProvider) {
+        if (raw == null || raw.isBlank() || "auto".equalsIgnoreCase(raw.trim())) {
+            // Free APIs run automatically (-1); paid APIs stay paused (0) until given a budget
+            return paidProvider ? 0L : -1L;
+        }
+        return Long.parseLong(raw.trim());
     }
 
     public AutoExploreStatus setTokenBudget(long tokens) {
@@ -94,6 +104,7 @@ public class AutoExploreScheduler {
         return new AutoExploreStatus(
                 enabled,
                 mode,
+                gemini.isPaidProvider(),
                 isInsideRunWindow(),
                 gemini.isUserRecentlyActive(Duration.ofSeconds(60)),
                 gemini.hasSpareQuota(),
