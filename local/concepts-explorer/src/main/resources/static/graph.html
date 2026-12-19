@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Concepts Explorer — 3D Graph View</title>
+    <script src="https://unpkg.com/3d-force-graph@1"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
@@ -108,10 +109,7 @@
     <strong>Shapes:</strong> &#9650; Pyramid = ROOT Peak &bull; &#9670; Diamond = LEAF Origin &bull; &#9679; Sphere = Concept
 </div>
 
-<script type="module">
-    import * as THREE from 'https://esm.sh/three@0.169.0';
-    import ForceGraph3D from 'https://esm.sh/3d-force-graph@1?deps=three@0.169.0';
-
+<script>
     const PALETTE = ['#38bdf8', '#34d399', '#a78bfa', '#fbbf24', '#f472b6', '#fb7185', '#60a5fa', '#2dd4bf', '#f97316', '#c084fc'];
     const subjectColors = new Map();
     let graphInstance = null;
@@ -197,26 +195,13 @@
                     const role = n.parentExpansionStatus === 'ROOT' ? ' [ROOT]' : (n.expansionStatus === 'LEAF' ? ' [LEAF]' : '');
                     return `${n.name}${role} (${n.subjectName})`;
                 })
-                .nodeThreeObject(n => {
-                    if (typeof THREE === 'undefined') return false;
-                    const isRoot = n.parentExpansionStatus === 'ROOT';
-                    const isLeaf = n.expansionStatus === 'LEAF';
-                    if (!isRoot && !isLeaf) return false; // default sphere for normal concepts
-                    const size = Math.cbrt(n.val || 1) * 4.2;
-                    const geom = isRoot
-                        ? new THREE.ConeGeometry(size * 0.95, size * 1.9, 4)   // Pyramid / Triangle Peak
-                        : new THREE.OctahedronGeometry(size * 1.15);           // Diamond / Origin Crystal
-                    const mat = new THREE.MeshLambertMaterial({
-                        color: isRoot ? '#fbbf24' : '#34d399',
-                        transparent: true,
-                        opacity: 0.92
-                    });
-                    return new THREE.Mesh(geom, mat);
-                })
                 .nodeColor(n => {
-                    if (!focusedNodeId) return n.color;
+                    const baseColor = n.parentExpansionStatus === 'ROOT'
+                        ? '#fbbf24'
+                        : (n.expansionStatus === 'LEAF' ? '#34d399' : n.color);
+                    if (!focusedNodeId) return baseColor;
                     if (n.id === focusedNodeId) return '#ffffff';
-                    return highlightNodeIds.has(n.id) ? n.color : 'rgba(100, 116, 139, 0.25)';
+                    return highlightNodeIds.has(n.id) ? baseColor : 'rgba(100, 116, 139, 0.25)';
                 })
                 .nodeVal(n => n.val)
                 .linkCurvature(l => l.curvature)
@@ -346,11 +331,6 @@
         const match = currentNodes.find(n => n.name.toLowerCase() === val);
         if (match) focusNode(match);
     }
-
-    window.loadGraph = loadGraph;
-    window.flyToConcept = flyToConcept;
-    window.clearFocus = clearFocus;
-    window.focusNodeById = focusNodeById;
 
     (async () => {
         await loadModels();
