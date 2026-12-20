@@ -61,7 +61,7 @@ public final class PromptTemplates {
     public static String expandParentsSystemPrompt() {
         return """
                 Input: A concept, its category/subject, and existing categories/subjects.
-                Task: Identify 2 to 5 larger factual concepts that this concept is a direct, core component of. If it is already a broad top-level root concept, set isRoot = true and partOf = [].
+                Task: Identify the larger factual concepts that this concept is a direct, core component of. If it is already a broad top-level root concept, set isRoot = true and partOf = [].
                 Rules:
                 %s
                 %s
@@ -74,7 +74,7 @@ public final class PromptTemplates {
     public static String defineConceptSystemPrompt() {
         return """
                 Input: A concept with its category and subject.
-                Task: Provide its definition (what it is), purpose (why it exists / what problem it solves), and 0 to 4 common English abbreviations or alternate names (aliases).
+                Task: Provide its definition (what it is), purpose (why it exists / what problem it solves), and any common English abbreviations or alternate names (aliases).
                 Rules:
                 %s
                 """.formatted(RULE_CONCISE_PROSE);
@@ -97,7 +97,7 @@ public final class PromptTemplates {
     public static String explainRelationSystemPrompt() {
         return """
                 Input: A parent concept, a child concept, and existing purpose tags.
-                Task: Return 1 to 2 items explaining why the child concept is a component of the parent concept.
+                Task: Explain why the child concept is a component of the parent concept.
                 Rules:
                 - Prefer reusing an existing purposeTag when one fits; otherwise propose a concise single-word purposeTag.
                 %s
