@@ -7,6 +7,14 @@
   <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="../docs.css" />
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+  </script>
+  <style>
+    .diagram-box { background: rgba(15, 23, 42, 0.7); border: 1px solid #334155; border-radius: 10px; padding: 14px; margin-top: 14px; overflow-x: auto; }
+    .screenshot-todo { border: 1px dashed #fbbf24; background: rgba(251, 191, 36, 0.08); border-radius: 8px; padding: 10px 14px; margin-top: 12px; font-size: 0.88rem; color: #fde68a; }
+  </style>
 </head>
 <body>
   <main class="container">
@@ -77,9 +85,9 @@
 
       <div class="arrow">↓ Tightened prompts, added max_completion_tokens &amp; rejectionReason</div>
 
-      <article class="node final">
+      <article class="node">
         <div class="node-top">
-          <span class="ver">v0.4 · Dec 14 (Beta)</span>
+          <span class="ver">v0.4 · Dec 14</span>
           <h2>Clean Canonical Naming &amp; Semantic Gatekeeping</h2>
         </div>
         <div class="cols">
@@ -87,10 +95,52 @@
             <h4>What Was Built</h4>
             <p>Enforced singular Title Case names, distinct broad category vs. specific subject slugs, anti-prefix rules (<code>databases/index</code> instead of <code>database-index</code>), <code>max_completion_tokens: 2048</code> with <code>reasoning_effort: low</code>, and a concise <code>rejectionReason</code> when non-factual queries (e.g., <code>"Batman"</code>) are declined.</p>
           </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>Prompt rules were duplicated across 7 methods and drifted; context-free expansion caused homonym pivots (e.g., <code>Scope</code> jumping from incident blast radius to lexical scope); older <code>20b</code> taxonomy biased newer models; and Groq's rolling <code>24h0m0s</code> reset header paused auto-explore too long.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Refactored to DRY PromptTemplates, plain-name slugs, 2-step reconciliation &amp; dual-track auto-explore</div>
+
+      <article class="node final">
+        <div class="node-top">
+          <span class="ver">v0.5 · Dec 19–20 (Current)</span>
+          <h2>DRY <code>PromptTemplates</code>, 2-Step Reconciliation &amp; Dual-Track Auto-Explorer</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Extracted <code>ConceptAiHelpers</code> and centralized all 7 system prompts in <code>PromptTemplates</code> (positive-only <code>Input → Task → Rules</code>). The LLM now outputs plain Title Case names while Java computes all slugs deterministically. <code>expandConcept</code> passes grouped <code>Parent (other children)</code> context and runs a 2-step alias + batched candidate reconciliation flow. Separated <code>AutoExploreScheduler</code> into a free auto track (Groq, 15m rolling re-probe) and a fast budgeted paid track (Mistral 5 Flash, 5s / batch 20 + live USD spend), with 34 JUnit 5 tests.</p>
+          </div>
           <div class="col win">
             <h4>Why This Meets the Goal</h4>
-            <p>Every AI call is fast (~1s), strictly typed, provider-agnostic (works with Groq, Gemini, OpenAI, or LM Studio), and keeps the shared MySQL graph clean and deduplicated.</p>
+            <p>From a single <code>DevOps</code> seed, Mistral 5 Flash organically grew 474 clean edges across 10 categories (CS, Math, Physics, Chemistry, Biology, Security, Earth Science) with zero homonym drift and strict per-model isolation.</p>
           </div>
+        </div>
+        <div class="diagram-box">
+          <pre class="mermaid">
+flowchart LR
+    A["Step 1: Expand + Aliases\n(Parent &amp; Other Children Context)"] --> B["Step 2: Local MySQL Search\n(0 tokens)"]
+    B -->|Exact match| C["Reuse Existing ID"]
+    B -->|No candidates| D["Create New Concept\n+ Save Aliases"]
+    B -->|Ambiguous candidates| E["Step 3: Batched LLM Reconcile\n({proposedIndex, matchedConceptId})"]
+    E -->|Matched| C
+    E -->|Distinct| D
+          </pre>
+        </div>
+        <div class="diagram-box">
+          <pre class="mermaid">
+flowchart LR
+    S["AutoExploreScheduler"] --> F["Free Track (Groq)\n60s · batch 3 · 15m re-probe"]
+    S --> P["Paid Track (Mistral 5 Flash)\n5s · batch 20 · token budget &amp; USD log"]
+    F --> M1["Isolated Model DAG\nDFS-Down → Expand-Peak-Up"]
+    P --> M2["Isolated Model DAG\nDFS-Down → Expand-Peak-Up"]
+          </pre>
+        </div>
+        <div class="screenshot-todo">
+          <strong>📸 Screenshot TODO:</strong> Capture terminal log showing Mistral 5 Flash live USD spend (<code>Mistral spend: +$0.00050 ...</code>) and <code>GET /api/auto-explore/status</code> JSON output.
         </div>
       </article>
     </section>

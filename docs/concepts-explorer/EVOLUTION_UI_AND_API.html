@@ -7,6 +7,14 @@
   <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="../docs.css" />
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+  </script>
+  <style>
+    .diagram-box { background: rgba(15, 23, 42, 0.7); border: 1px solid #334155; border-radius: 10px; padding: 14px; margin-top: 14px; overflow-x: auto; }
+    .screenshot-todo { border: 1px dashed #fbbf24; background: rgba(251, 191, 36, 0.08); border-radius: 8px; padding: 10px 14px; margin-top: 12px; font-size: 0.88rem; color: #fde68a; }
+  </style>
 </head>
 <body>
   <main class="container">
@@ -58,9 +66,9 @@
 
       <div class="arrow">↓ Added upward expansion, multi-concept picker &amp; collapsible grouped properties</div>
 
-      <article class="node final">
+      <article class="node">
         <div class="node-top">
-          <span class="ver">v0.3 · Dec 13–14 (Beta)</span>
+          <span class="ver">v0.3 · Dec 13–14</span>
           <h2>Bidirectional Exploration &amp; Polished On-Demand UX</h2>
         </div>
         <div class="cols">
@@ -68,10 +76,45 @@
             <h4>What Was Built</h4>
             <p>Added independent <code>↑ Expand Parents</code> and <code>↓ Expand Components</code> controls, a browser-side <strong>Resolved Query Results</strong> pill bar for multi-concept queries, chained Define → Suggest Properties, a collapsible <strong>Learn / Apply / Metrics</strong> panel that remembers its open/closed state while traversing, and clean toast messages for rejected queries.</p>
           </div>
+          <div class="col flaw">
+            <h4>What Went Wrong</h4>
+            <p>Once the graph grew to hundreds of concepts across multiple models, a single-node hourglass view couldn't show global topology, cross-domain bridges, or circular pairs.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓ Added multi-model pickers, walkable 3D WebGL graph &amp; scheduled SQL audit API</div>
+
+      <article class="node final">
+        <div class="node-top">
+          <span class="ver">v0.4 · Dec 18–20 (Current)</span>
+          <h2>Multi-Model UI, Walkable 3D Graph (<code>graph.html</code>) &amp; Audit API</h2>
+        </div>
+        <div class="cols">
+          <div class="col">
+            <h4>What Was Built</h4>
+            <p>Added independent <strong>Structure Model</strong> and <strong>Definition Model</strong> pickers in <code>index.html</code>, a full-viewport 3D WebGL force-directed graph (<code>graph.html</code>) with walkable neighbor focus, auto-fit camera zoom, category-colored links/arrows, gold <code>ROOT</code> / emerald <code>LEAF</code> / pink mutual-cycle highlights, plus <code>GET /api/admin/audit</code> and <code>POST /api/admin/merge</code>.</p>
+          </div>
           <div class="col win">
             <h4>Why This Meets the Goal</h4>
-            <p>Users can explore upward and downward smoothly with zero frontend build tooling, while every click maps directly to clean, parameterized SQL and on-demand AI calls.</p>
+            <p>You can compare different LLMs' DAGs side-by-side in 2D or 3D, visually spot domain transitions (e.g. Computer Science → Physics → Mathematics) by link color, and audit/merge duplicates safely via SQL.</p>
           </div>
+        </div>
+        <div class="diagram-box">
+          <pre class="mermaid">
+flowchart LR
+    UI["index.html\nHourglass View + Model Pickers"] --> API["ConceptController\n/api/concepts · /api/graph"]
+    G3D["graph.html\n3D WebGL Force Graph"] --> API
+    ADM["Admin Endpoints\n/api/admin/audit · /api/admin/merge"] --> AUD["ConceptAuditService\nPure SQL Checks + @Transactional Merge"]
+    API --> DB[("MySQL 8.4\nMulti-Model 3NF DAG")]
+    AUD --> DB
+          </pre>
+        </div>
+        <div class="screenshot-todo">
+          <strong>📸 Screenshot TODOs:</strong><br/>
+          1. <code>graph.html</code> on <code>mistral-5-flash</code> showing the 10-category 3D graph with category-colored links.<br/>
+          2. <code>graph.html</code> with a focused node showing walkable parent/child pills and dimmed non-neighbors.<br/>
+          3. <code>index.html</code> showing the Structure Model &amp; Definition Model pickers.
         </div>
       </article>
     </section>
