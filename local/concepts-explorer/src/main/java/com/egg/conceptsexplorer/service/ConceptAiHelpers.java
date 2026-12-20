@@ -165,11 +165,34 @@ public class ConceptAiHelpers {
                                 "items", Map.of(
                                         "type", "object",
                                         "additionalProperties", false,
-                                        "required", List.of("name", "category", "subject"),
+                                        "required", List.of("name", "category", "subject", "aliases"),
                                         "properties", Map.of(
                                                 "name", Map.of("type", "string"),
                                                 "category", Map.of("type", "string"),
-                                                "subject", Map.of("type", "string")
+                                                "subject", Map.of("type", "string"),
+                                                "aliases", Map.of("type", "array", "items", Map.of("type", "string"))
+                                        )
+                                )
+                        )
+                )
+        );
+    }
+
+    public Map<String, Object> reconcileConceptsSchema() {
+        return Map.of(
+                "type", "object",
+                "additionalProperties", false,
+                "required", List.of("matches"),
+                "properties", Map.of(
+                        "matches", Map.of(
+                                "type", "array",
+                                "items", Map.of(
+                                        "type", "object",
+                                        "additionalProperties", false,
+                                        "required", List.of("proposedIndex", "matchedConceptId"),
+                                        "properties", Map.of(
+                                                "proposedIndex", Map.of("type", "integer"),
+                                                "matchedConceptId", Map.of("type", List.of("integer", "null"))
                                         )
                                 )
                         )

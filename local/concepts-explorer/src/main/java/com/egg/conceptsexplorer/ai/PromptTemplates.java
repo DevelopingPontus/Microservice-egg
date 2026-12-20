@@ -111,4 +111,14 @@ public final class PromptTemplates {
                 Task: Provide a concise, factual value for that parameter.
                 """;
     }
+
+    public static String reconcileConceptsSystemPrompt() {
+        return """
+                Input: Proposed concepts (each with proposedIndex, name, category, subject, aliases) and candidate existing concepts from the database (each with id, name, category, subject).
+                Task: For each proposed concept, return its proposedIndex and the matchedConceptId of the existing candidate that represents the exact same concept (including synonyms, abbreviations, or redundant-prefix variants), or null if it is genuinely distinct.
+                Rules:
+                - Match only when both represent the same underlying concept in the same sense.
+                - Return one entry per proposedIndex.
+                """;
+    }
 }

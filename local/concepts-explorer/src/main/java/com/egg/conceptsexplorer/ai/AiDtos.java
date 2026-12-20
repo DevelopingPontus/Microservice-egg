@@ -9,7 +9,17 @@ public final class AiDtos {
     public record DiscoveredConcept(
             String name,
             String category,
-            String subject
+            String subject,
+            List<String> aliases
+    ) {}
+
+    public record ReconcileMatch(
+            int proposedIndex,
+            Integer matchedConceptId
+    ) {}
+
+    public record ReconcileConceptsResult(
+            List<ReconcileMatch> matches
     ) {}
 
     public record DiscoverComponentsResult(
