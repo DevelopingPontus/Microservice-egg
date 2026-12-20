@@ -125,7 +125,7 @@ public class ConceptAiService {
                                 .collect(Collectors.joining(", "));
                         return sibs.isEmpty()
                                 ? "- " + p.parentName()
-                                : "- " + p.parentName() + " (siblings: " + sibs + ")";
+                                : "- " + p.parentName() + " (other children: " + sibs + ")";
                     })
                     .distinct()
                     .collect(Collectors.joining("\n"));
@@ -133,7 +133,7 @@ public class ConceptAiService {
                     Concept: %s
                     Category: %s
                     Subject: %s
-                    Parent & sibling context:
+                    Parent concepts (and their other children):
                     %s
                     Existing categories: %s
                     Existing subjects: %s
