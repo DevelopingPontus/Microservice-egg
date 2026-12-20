@@ -334,11 +334,26 @@
         document.getElementById('infoPanel').classList.remove('open');
         if (graphInstance) {
             graphInstance
-                .nodeColor(graphInstance.nodeColor())
-                .linkWidth(graphInstance.linkWidth())
-                .linkColor(graphInstance.linkColor())
-                .linkDirectionalArrowLength(graphInstance.linkDirectionalArrowLength())
-                .linkDirectionalArrowColor(graphInstance.linkDirectionalArrowColor());
+                .nodeColor(n => {
+                    const baseColor = n.parentExpansionStatus === 'ROOT'
+                        ? '#fbbf24'
+                        : (n.expansionStatus === 'LEAF' ? '#34d399' : n.color);
+                    if (!focusedNodeId) return baseColor;
+                    if (n.id === focusedNodeId) return '#ffffff';
+                    return highlightNodeIds.has(n.id) ? baseColor : 'rgba(100, 116, 139, 0.25)';
+                })
+                .linkWidth(l => highlightLinks.has(l) ? 2.4 : (l.isMutual ? 1.6 : 0.8))
+                .linkColor(l => {
+                    const catColor = l.isMutual ? '#f472b6' : linkCategoryColor(l);
+                    if (!focusedNodeId || highlightLinks.has(l)) return catColor;
+                    return 'rgba(71, 85, 105, 0.14)';
+                })
+                .linkDirectionalArrowLength(l => highlightLinks.has(l) ? 6.5 : 4.5)
+                .linkDirectionalArrowColor(l => {
+                    const catColor = l.isMutual ? '#f472b6' : linkCategoryColor(l);
+                    if (!focusedNodeId || highlightLinks.has(l)) return catColor;
+                    return 'rgba(71, 85, 105, 0.25)';
+                });
         }
     }
 
