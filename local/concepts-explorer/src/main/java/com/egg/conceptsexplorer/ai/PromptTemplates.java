@@ -2,7 +2,7 @@ package com.egg.conceptsexplorer.ai;
 
 /**
  * Single source of truth for shared LLM prompt rules and system prompt templates.
- * Every prompt follows the same Input -> Task -> Rules structure.
+ * Every prompt follows the same Input -> Task -> Rules structure using positive-only rules.
  * All slugs are computed deterministically in Java from plain text names.
  */
 public final class PromptTemplates {
@@ -11,22 +11,22 @@ public final class PromptTemplates {
 
     // 1. Gatekeeping & Scope
     public static final String RULE_FACTUAL_ONLY =
-            "- Only list factual building-block concepts (nouns/systems/ideas), never procedural steps, tasks, or essay sections.";
+            "- Only list established, standalone, context-free factual concepts.";
 
     // 2. Text Output Formatting & Naming
     public static final String RULE_TEXT_FORMAT =
-            "- Format all names, categories, subjects, and tags in singular, spaced Title Case (never plural, never unspaced PascalCase, never kebab-case).";
+            "- Format all names, categories, subjects, and tags in singular, spaced Title Case.";
 
     public static final String RULE_NAMING =
-            "- Strip redundant subject prefixes from concept names.";
+            "- Use the concise canonical name without redundant subject prefixes.";
 
     // 3. Taxonomy
     public static final String RULE_TAXONOMY =
-            "- Assign each concept its true, canonical broad field as category and its specific sub-domain as subject — NOT just the parent's category/subject. Place universal or cross-domain concepts in their fundamental home field, even if that category is not in the existing list yet. Reuse an existing category/subject ONLY when it truly fits, and NEVER use the same name for both.";
+            "- Assign each concept its true, canonical broad field as category and a distinct, specific sub-domain as subject. Place universal or cross-domain concepts in their fundamental home field, even if that category is not in the existing list yet. Reuse an existing category/subject only when it truly fits.";
 
     // 4. Graph Boundaries
     public static final String RULE_NO_SELF_OR_SYNONYM =
-            "- NEVER include the concept itself, a synonym, or a shorter/longer form of the same concept.";
+            "- List only distinct concepts different from the input concept itself.";
 
     // 5. Prose & Conciseness
     public static final String RULE_CONCISE_PROSE =
@@ -88,7 +88,7 @@ public final class PromptTemplates {
                 - APPLY: how to use it well in practice.
                 - METRIC: objective measurable values, formulas, or limits.
                 Rules:
-                - Do NOT suggest sub-components, sub-systems, or child concepts.
+                - Suggest attributes and properties only (rather than sub-components or child concepts).
                 - Prefer reusing existing parameter types when they fit; otherwise propose a new name and short description.
                 %s
                 """.formatted(RULE_TEXT_FORMAT);
