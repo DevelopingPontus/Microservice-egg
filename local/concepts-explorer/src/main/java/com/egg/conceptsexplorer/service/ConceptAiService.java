@@ -87,7 +87,7 @@ public class ConceptAiService {
                     continue;
                 }
             }
-            OptionalInt createdId = helpers.upsertCanonicalConcept(item.categorySlug(), item.subjectSlug(), item.name());
+            OptionalInt createdId = helpers.upsertCanonicalConcept(item.category(), item.subject(), item.name());
             if (createdId.isPresent()) {
                 repo.findById(createdId.getAsInt()).ifPresent(resolved::add);
             }
@@ -153,7 +153,7 @@ public class ConceptAiService {
                 repo.updateExpansionStatus(conceptId, modelId, "LEAF");
             } else {
                 for (DiscoveredConcept child : result.composedOf()) {
-                    OptionalInt childId = helpers.upsertCanonicalConcept(child.categorySlug(), child.subjectSlug(), child.name());
+                    OptionalInt childId = helpers.upsertCanonicalConcept(child.category(), child.subject(), child.name());
                     if (childId.isPresent() && childId.getAsInt() != conceptId) {
                         repo.linkComponent(conceptId, childId.getAsInt(), modelId);
                     }
@@ -198,7 +198,7 @@ public class ConceptAiService {
                 repo.updateParentExpansionStatus(conceptId, modelId, "ROOT");
             } else {
                 for (DiscoveredConcept parent : result.partOf()) {
-                    OptionalInt parentId = helpers.upsertCanonicalConcept(parent.categorySlug(), parent.subjectSlug(), parent.name());
+                    OptionalInt parentId = helpers.upsertCanonicalConcept(parent.category(), parent.subject(), parent.name());
                     if (parentId.isPresent() && parentId.getAsInt() != conceptId) {
                         repo.linkComponent(parentId.getAsInt(), conceptId, modelId);
                     }
@@ -266,9 +266,9 @@ public class ConceptAiService {
         List<ParameterTypeItem> suggested = new ArrayList<>();
         if (result.parameterTypes() != null) {
             for (SuggestedParameterType item : result.parameterTypes()) {
-                String slug = helpers.truncate(helpers.toSlug(item.slug()), 80);
+                String name = item.name() == null ? "" : helpers.truncate(item.name().trim(), 100);
+                String slug = helpers.truncate(helpers.toSlug(name), 80);
                 if (slug.isEmpty()) continue;
-                String name = helpers.truncate((item.name() == null || item.name().isBlank()) ? helpers.toTitle(slug) : item.name().trim(), 100);
                 String group = item.parameterGroup() == null ? "APPLY" : item.parameterGroup().trim().toUpperCase(Locale.ROOT);
                 String desc = (item.description() == null || item.description().isBlank()) ? null : helpers.truncate(item.description().trim(), 255);
                 int id = repo.findOrCreateParameterType(slug, name, group, desc);
@@ -304,9 +304,10 @@ public class ConceptAiService {
         int modelId = helpers.getActiveModelId();
         if (result.purposes() != null) {
             for (TaggedExplanation item : result.purposes()) {
-                String tagSlug = helpers.truncate(helpers.toSlug(item.purposeTagSlug()), 80);
+                String tagName = item.purposeTag() == null ? "" : item.purposeTag().trim();
+                String tagSlug = helpers.truncate(helpers.toSlug(tagName), 80);
                 if (tagSlug.isEmpty()) continue;
-                int tagId = repo.findOrCreatePurposeTag(tagSlug, helpers.truncate(helpers.toTitle(tagSlug), 100));
+                int tagId = repo.findOrCreatePurposeTag(tagSlug, helpers.truncate(tagName, 100));
                 repo.addRelationPurpose(parentConceptId, childConceptId, modelId, tagId, item.explanation().trim());
             }
         }

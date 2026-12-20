@@ -98,19 +98,26 @@ public class ConceptAiHelpers {
      * Atomically normalizes and upserts Category -> Subject -> Concept stub.
      * Returns empty if the concept name produces an empty slug.
      */
-    public OptionalInt upsertCanonicalConcept(String rawCategorySlug, String rawSubjectSlug, String rawName) {
+    public OptionalInt upsertCanonicalConcept(String rawCategory, String rawSubject, String rawName) {
         if (rawName == null || rawName.isBlank()) return OptionalInt.empty();
 
         String conceptSlug = truncate(toSlug(rawName), 150);
         if (conceptSlug.isEmpty()) return OptionalInt.empty();
 
-        String catSlug = truncate(toSlug(rawCategorySlug), 120);
-        String subSlug = truncate(toSlug(rawSubjectSlug), 120);
+        String catSlug = truncate(toSlug(rawCategory), 120);
+        String subSlug = truncate(toSlug(rawSubject), 120);
         if (catSlug.isEmpty()) catSlug = "general";
         if (subSlug.isEmpty()) subSlug = "general";
 
-        int catId = repo.findOrCreateCategory(catSlug, truncate(toTitle(catSlug), 120));
-        int subId = repo.findOrCreateSubject(catId, subSlug, truncate(toTitle(subSlug), 120));
+        String catName = (rawCategory != null && !rawCategory.isBlank() && !rawCategory.contains("-"))
+                ? truncate(rawCategory.trim(), 120)
+                : truncate(toTitle(catSlug), 120);
+        String subName = (rawSubject != null && !rawSubject.isBlank() && !rawSubject.contains("-"))
+                ? truncate(rawSubject.trim(), 120)
+                : truncate(toTitle(subSlug), 120);
+
+        int catId = repo.findOrCreateCategory(catSlug, catName);
+        int subId = repo.findOrCreateSubject(catId, subSlug, subName);
         int conceptId = repo.findOrCreateConceptStub(subId, conceptSlug, truncate(rawName.trim(), 150));
         return OptionalInt.of(conceptId);
     }
@@ -132,12 +139,12 @@ public class ConceptAiHelpers {
                                 "items", Map.of(
                                         "type", "object",
                                         "additionalProperties", false,
-                                        "required", List.of("matchedConceptId", "name", "categorySlug", "subjectSlug"),
+                                        "required", List.of("matchedConceptId", "name", "category", "subject"),
                                         "properties", Map.of(
                                                 "matchedConceptId", Map.of("type", List.of("integer", "null")),
                                                 "name", Map.of("type", List.of("string", "null")),
-                                                "categorySlug", Map.of("type", List.of("string", "null")),
-                                                "subjectSlug", Map.of("type", List.of("string", "null"))
+                                                "category", Map.of("type", List.of("string", "null")),
+                                                "subject", Map.of("type", List.of("string", "null"))
                                         )
                                 )
                         )
@@ -158,11 +165,11 @@ public class ConceptAiHelpers {
                                 "items", Map.of(
                                         "type", "object",
                                         "additionalProperties", false,
-                                        "required", List.of("name", "categorySlug", "subjectSlug"),
+                                        "required", List.of("name", "category", "subject"),
                                         "properties", Map.of(
                                                 "name", Map.of("type", "string"),
-                                                "categorySlug", Map.of("type", "string"),
-                                                "subjectSlug", Map.of("type", "string")
+                                                "category", Map.of("type", "string"),
+                                                "subject", Map.of("type", "string")
                                         )
                                 )
                         )
@@ -194,9 +201,8 @@ public class ConceptAiHelpers {
                                 "items", Map.of(
                                         "type", "object",
                                         "additionalProperties", false,
-                                        "required", List.of("slug", "name", "parameterGroup", "description"),
+                                        "required", List.of("name", "parameterGroup", "description"),
                                         "properties", Map.of(
-                                                "slug", Map.of("type", "string"),
                                                 "name", Map.of("type", "string"),
                                                 "parameterGroup", Map.of("type", "string", "enum", List.of("LEARN", "APPLY", "METRIC")),
                                                 "description", Map.of("type", "string")
@@ -218,9 +224,9 @@ public class ConceptAiHelpers {
                                 "items", Map.of(
                                         "type", "object",
                                         "additionalProperties", false,
-                                        "required", List.of("purposeTagSlug", "explanation"),
+                                        "required", List.of("purposeTag", "explanation"),
                                         "properties", Map.of(
-                                                "purposeTagSlug", Map.of("type", "string"),
+                                                "purposeTag", Map.of("type", "string"),
                                                 "explanation", Map.of("type", "string")
                                         )
                                 )
