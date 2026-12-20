@@ -61,6 +61,7 @@ public class AutoExploreScheduler {
     private final boolean enabled;
     private final String mode;
     private final int batchSize;
+    private final int paidBatchSize;
     private final LocalTime resetTimeUtc;
     private final int secondsPerCall;
     private final String seedConcept;
@@ -88,6 +89,7 @@ public class AutoExploreScheduler {
             @Value("${app.auto-explore.enabled:false}") boolean enabled,
             @Value("${app.auto-explore.mode:jit}") String mode,
             @Value("${app.auto-explore.batch-size:3}") int batchSize,
+            @Value("${app.auto-explore.paid-batch-size:20}") int paidBatchSize,
             @Value("${app.auto-explore.reset-time-utc:00:00}") String resetTimeUtc,
             @Value("${app.auto-explore.seconds-per-call:5}") int secondsPerCall,
             @Value("${app.auto-explore.seed-concept:DevOps}") String seedConcept) {
@@ -101,6 +103,7 @@ public class AutoExploreScheduler {
                 enabled,
                 mode,
                 batchSize,
+                paidBatchSize,
                 resetTimeUtc,
                 secondsPerCall,
                 seedConcept
@@ -115,6 +118,7 @@ public class AutoExploreScheduler {
             boolean enabled,
             String mode,
             int batchSize,
+            int paidBatchSize,
             String resetTimeUtc,
             int secondsPerCall,
             String seedConcept) {
@@ -127,6 +131,7 @@ public class AutoExploreScheduler {
                 enabled,
                 mode,
                 batchSize,
+                paidBatchSize,
                 resetTimeUtc,
                 secondsPerCall,
                 seedConcept
@@ -145,6 +150,23 @@ public class AutoExploreScheduler {
             String resetTimeUtc,
             int secondsPerCall,
             String seedConcept) {
+        this(repo, freeAiService, freeGemini, paidAiService, paidGemini,
+                enabled, mode, batchSize, batchSize, resetTimeUtc, secondsPerCall, seedConcept);
+    }
+
+    AutoExploreScheduler(
+            ConceptRepository repo,
+            ConceptAiService freeAiService,
+            AiClient freeGemini,
+            ConceptAiService paidAiService,
+            AiClient paidGemini,
+            boolean enabled,
+            String mode,
+            int batchSize,
+            int paidBatchSize,
+            String resetTimeUtc,
+            int secondsPerCall,
+            String seedConcept) {
         this.repo = repo;
         this.freeAiService = freeAiService;
         this.freeGemini = freeGemini;
@@ -153,6 +175,7 @@ public class AutoExploreScheduler {
         this.enabled = enabled;
         this.mode = mode == null ? "jit" : mode.trim().toLowerCase(Locale.ROOT);
         this.batchSize = Math.max(1, batchSize);
+        this.paidBatchSize = Math.max(1, paidBatchSize);
         this.resetTimeUtc = LocalTime.parse(resetTimeUtc);
         this.secondsPerCall = Math.max(1, secondsPerCall);
         this.seedConcept = seedConcept;
@@ -207,13 +230,21 @@ public class AutoExploreScheduler {
 
         // 1. Free track: runs automatically whenever limits allow
         if (freeGemini.hasSpareQuota() && isInsideRunWindow()) {
-            runBatch("free", freeAiService, freeGemini, freeExpanded, false);
+            runBatch("free", freeAiService, freeGemini, freeExpanded, batchSize, false);
         }
 
         // 2. Paid track (Mistral): runs only when given an explicit token budget
         if (paidAiService != null && paidRemainingTokenBudget.get() > 0 && paidGemini.hasSpareQuota()) {
-            runBatch("mistral", paidAiService, paidGemini, paidExpanded, true);
+            runBatch("mistral", paidAiService, paidGemini, paidExpanded, paidBatchSize, true);
         }
+    }
+
+    @Scheduled(fixedDelayString = "${app.auto-explore.paid-interval-ms:5000}", initialDelay = 10000)
+    public void runPaidExplore() {
+        if (!enabled || paidAiService == null || paidRemainingTokenBudget.get() <= 0) return;
+        if (freeGemini.isUserRecentlyActive(Duration.ofSeconds(60)) || !paidGemini.hasSpareQuota()) return;
+        lastRunAt = Instant.now();
+        runBatch("mistral", paidAiService, paidGemini, paidExpanded, paidBatchSize, true);
     }
 
     private void runBatch(
@@ -221,9 +252,10 @@ public class AutoExploreScheduler {
             ConceptAiService aiService,
             AiClient client,
             AtomicInteger counter,
+            int maxSteps,
             boolean enforceTokenBudget) {
         int modelId = aiService.getActiveModelId();
-        int dynamicBatchSize = client.effectiveBatchSize(batchSize);
+        int dynamicBatchSize = client.effectiveBatchSize(maxSteps);
 
         for (int step = 0; step < dynamicBatchSize; step++) {
             if (freeGemini.isUserRecentlyActive(Duration.ofSeconds(60)) || !client.hasSpareQuota()) {
