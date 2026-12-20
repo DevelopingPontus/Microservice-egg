@@ -225,11 +225,7 @@ public class ConceptAiService {
             return existingDef.get();
         }
 
-        String systemPrompt = """
-                Provide a concise, objective, context-free definition (what it is), purpose (why it exists / what problem it solves),
-                and 0 to 4 common English abbreviations or alternate names (aliases, e.g. 'DB', 'RDBMS', 'FK') for the given concept.
-                Keep definition and purpose to 1-2 clear sentences each.
-                """;
+        String systemPrompt = PromptTemplates.defineConceptSystemPrompt();
         String userPrompt = "Concept: %s (Category: %s, Subject: %s)"
                 .formatted(concept.conceptName(), concept.categoryName(), concept.subjectName());
 
@@ -258,14 +254,7 @@ public class ConceptAiService {
                 .map(pt -> pt.slug() + " [" + pt.parameterGroup() + "] (" + pt.name() + ")")
                 .collect(Collectors.joining(", "));
 
-        String systemPrompt = """
-                Suggest the genuinely relevant factual attributes for the given concept, classified into 3 strict lenses:
-                - LEARN: how to study/understand it (e.g., 'difficulty', 'estimated-study-minutes', 'mental-model', 'analogy').
-                - APPLY: how to use it well in practice (e.g., 'key-tradeoff', 'common-pitfall', 'when-to-use', 'best-practice').
-                - METRIC: objective measurable values, formulas, or limits (e.g., 'time-complexity', 'space-complexity', 'formula', 'typical-latency').
-                Do NOT suggest sub-components, sub-systems, or child concepts (e.g., do NOT suggest 'Storage Engine Architecture' for 'Database' or 'Cost Model' for 'Query Optimizer').
-                Prefer reusing existing parameter types from the list when they fit; otherwise propose a new concise lowercase kebab-case slug with a clean name and short description.
-                """;
+        String systemPrompt = PromptTemplates.suggestParametersSystemPrompt();
         String userPrompt = """
                 Concept: %s (Category: %s, Subject: %s)
                 Existing parameter types: %s
@@ -302,11 +291,7 @@ public class ConceptAiService {
                 .map(LookupItem::slug)
                 .collect(Collectors.joining(", "));
 
-        String systemPrompt = """
-                Explain why the child concept is a component of the parent concept.
-                Return 1 to 2 items. Prefer reusing an existing purposeTagSlug from the list when one fits; if none fit well, propose a new concise single-word lowercase kebab-case purposeTagSlug (e.g., 'secure', 'modular').
-                Keep each explanation to 1 clear sentence.
-                """;
+        String systemPrompt = PromptTemplates.explainRelationSystemPrompt();
         String userPrompt = """
                 Parent concept: %s (%s)
                 Child concept: %s (%s)
@@ -339,7 +324,7 @@ public class ConceptAiService {
         ParameterTypeItem paramType = repo.findParameterTypeBySlug(parameterTypeSlug)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Parameter type not found"));
 
-        String systemPrompt = "Provide a concise, factual value for the requested parameter of the given concept.";
+        String systemPrompt = PromptTemplates.crystallizeParameterSystemPrompt();
         String userPrompt = """
                 Concept: %s (Subject: %s)
                 Parameter: %s — %s
