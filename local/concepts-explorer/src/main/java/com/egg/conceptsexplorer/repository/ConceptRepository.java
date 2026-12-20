@@ -324,20 +324,112 @@ public class ConceptRepository {
                 .update();
     }
 
+    public List<String> findCategorySlugsForModel(int modelId) {
+        return jdbc.sql("""
+                SELECT DISTINCT cat.slug
+                FROM categories cat
+                JOIN subjects s ON s.category_id = cat.id
+                JOIN concepts c ON c.subject_id = s.id
+                WHERE EXISTS (
+                    SELECT 1 FROM concept_model_expansions cme
+                    WHERE cme.concept_id = c.id AND cme.model_id = :modelId
+                ) OR EXISTS (
+                    SELECT 1 FROM concept_components cc
+                    WHERE cc.model_id = :modelId
+                      AND (cc.parent_concept_id = c.id OR cc.child_concept_id = c.id)
+                )
+                ORDER BY cat.slug
+                """)
+                .param("modelId", modelId)
+                .query(String.class)
+                .list();
+    }
+
+    public List<String> findSubjectSlugsForModel(int modelId) {
+        return jdbc.sql("""
+                SELECT DISTINCT s.slug
+                FROM subjects s
+                JOIN concepts c ON c.subject_id = s.id
+                WHERE EXISTS (
+                    SELECT 1 FROM concept_model_expansions cme
+                    WHERE cme.concept_id = c.id AND cme.model_id = :modelId
+                ) OR EXISTS (
+                    SELECT 1 FROM concept_components cc
+                    WHERE cc.model_id = :modelId
+                      AND (cc.parent_concept_id = c.id OR cc.child_concept_id = c.id)
+                )
+                ORDER BY s.slug
+                """)
+                .param("modelId", modelId)
+                .query(String.class)
+                .list();
+    }
+
+    public long countExpansionsForModel(int modelId) {
+        Long count = jdbc.sql("SELECT COUNT(*) FROM concept_model_expansions WHERE model_id = :modelId")
+                .param("modelId", modelId)
+                .query(Long.class)
+                .single();
+        return count != null ? count : 0L;
+    }
+
+    /**
+     * Depth-first downward queue scoped strictly to this model's own DAG:
+     * newest unexpanded child stubs (highest id) belonging to this model are expanded first,
+     * drilling all the way down to LEAF nodes before backtracking.
+     */
     public List<Integer> findUnexpandedConceptIdsForModel(int modelId, int limit) {
         return jdbc.sql("""
                 SELECT c.id
                 FROM concepts c
                 LEFT JOIN concept_model_expansions cme
                     ON cme.concept_id = c.id AND cme.model_id = :modelId
-                WHERE cme.expansion_status IS NULL OR cme.expansion_status = 'UNEXPANDED'
-                ORDER BY c.id ASC
+                WHERE (cme.expansion_status IS NULL OR cme.expansion_status = 'UNEXPANDED')
+                  AND (
+                      cme.concept_id IS NOT NULL
+                      OR EXISTS (
+                          SELECT 1 FROM concept_components cc
+                          WHERE cc.model_id = :modelId
+                            AND (cc.parent_concept_id = c.id OR cc.child_concept_id = c.id)
+                      )
+                  )
+                ORDER BY c.id DESC
                 LIMIT :limit
                 """)
                 .param("modelId", modelId)
                 .param("limit", Math.clamp(limit, 1, 50))
                 .query(Integer.class)
                 .list();
+    }
+
+    /**
+     * Finds top-level concepts (fewest parents first) inside this model's own DAG
+     * that have not yet been expanded upward.
+     */
+    public Optional<Integer> findNextPeakToExpandUp(int modelId) {
+        return jdbc.sql("""
+                SELECT c.id
+                FROM concepts c
+                LEFT JOIN concept_model_expansions cme
+                    ON cme.concept_id = c.id AND cme.model_id = :modelId
+                LEFT JOIN concept_components cc
+                    ON cc.child_concept_id = c.id AND cc.model_id = :modelId
+                WHERE (cme.parent_expansion_status IS NULL OR cme.parent_expansion_status = 'UNEXPANDED')
+                  AND (
+                      cme.concept_id IS NOT NULL
+                      OR EXISTS (
+                          SELECT 1 FROM concept_components cc2
+                          WHERE cc2.model_id = :modelId
+                            AND (cc2.parent_concept_id = c.id OR cc2.child_concept_id = c.id)
+                      )
+                  )
+                GROUP BY c.id
+                ORDER BY COUNT(cc.parent_concept_id) ASC, c.id ASC
+                LIMIT 1
+                """)
+                .param("modelId", modelId)
+                .query(Integer.class)
+                .optional();
     }
 
     // ============================================================
@@ -541,9 +633,24 @@ public class ConceptRepository {
     // FULL GRAPH EXPORT (For 3D Force-Directed Graph View)
     // ============================================================
 
-    public List<GraphNode> findAllGraphNodes() {
+    public List<GraphNode> findAllGraphNodes(Integer modelId) {
+        if (modelId != null) {
+            return jdbc.sql("""
+                    SELECT v.concept_id AS id, v.concept_name AS name, v.full_slug, v.subject_name, v.category_name,
+                           COALESCE(cme.expansion_status, 'UNEXPANDED') AS expansion_status,
+                           COALESCE(cme.parent_expansion_status, 'UNEXPANDED') AS parent_expansion_status
+                    FROM v_concept_catalog v
+                    LEFT JOIN concept_model_expansions cme
+                        ON cme.concept_id = v.concept_id AND cme.model_id = :modelId
+                    ORDER BY v.concept_id ASC
+                    """)
+                    .param("modelId", modelId)
+                    .query(GraphNode.class)
+                    .list();
+        }
         return jdbc.sql("""
-                SELECT concept_id AS id, concept_name AS name, full_slug, subject_name, category_name
+                SELECT concept_id AS id, concept_name AS name, full_slug, subject_name, category_name,
+                       'UNEXPANDED' AS expansion_status, 'UNEXPANDED' AS parent_expansion_status
                 FROM v_concept_catalog
                 ORDER BY concept_id ASC
                 """).query(GraphNode.class).list();

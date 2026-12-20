@@ -105,12 +105,14 @@
 </div>
 
 <div class="legend">
-    <strong>Controls:</strong> Drag to orbit &bull; Scroll to zoom &bull; Click any node to focus &bull; Curved arrows highlight 2-way circular relations.
+    <strong>Controls:</strong> Drag to orbit &bull; Scroll to zoom &bull; Click node to focus &bull; Esc/bg to unfocus.<br>
+    <strong>Shapes:</strong> &#9650; Pyramid = ROOT Peak &bull; &#9670; Diamond = LEAF Origin &bull; &#9679; Sphere = Concept
 </div>
 
 <script>
     const PALETTE = ['#38bdf8', '#34d399', '#a78bfa', '#fbbf24', '#f472b6', '#fb7185', '#60a5fa', '#2dd4bf', '#f97316', '#c084fc'];
     const subjectColors = new Map();
+    const categoryColors = new Map();
     let graphInstance = null;
     let currentNodes = [];
     let currentLinks = [];
@@ -124,6 +126,20 @@
             subjectColors.set(subject, PALETTE[subjectColors.size % PALETTE.length]);
         }
         return subjectColors.get(subject);
+    }
+
+    function colorForCategory(category) {
+        const key = category || 'General';
+        if (!categoryColors.has(key)) {
+            categoryColors.set(key, PALETTE[categoryColors.size % PALETTE.length]);
+        }
+        return categoryColors.get(key);
+    }
+
+    function linkCategoryColor(link) {
+        const targetId = linkEndpointId(link.target);
+        const child = nodeById.get(targetId);
+        return child ? colorForCategory(child.categoryName) : '#64748b';
     }
 
     async function api(url) {
@@ -190,24 +206,35 @@
                 .width(window.innerWidth)
                 .height(window.innerHeight)
                 .backgroundColor('#0b1120')
-                .nodeLabel(n => `${n.name} (${n.subjectName})`)
+                .nodeLabel(n => {
+                    const role = n.parentExpansionStatus === 'ROOT' ? ' [ROOT]' : (n.expansionStatus === 'LEAF' ? ' [LEAF]' : '');
+                    return `${n.name}${role} (${n.subjectName})`;
+                })
                 .nodeColor(n => {
-                    if (!focusedNodeId) return n.color;
+                    const baseColor = n.parentExpansionStatus === 'ROOT'
+                        ? '#fbbf24'
+                        : (n.expansionStatus === 'LEAF' ? '#34d399' : n.color);
+                    if (!focusedNodeId) return baseColor;
                     if (n.id === focusedNodeId) return '#ffffff';
-                    return highlightNodeIds.has(n.id) ? n.color : 'rgba(100, 116, 139, 0.25)';
+                    return highlightNodeIds.has(n.id) ? baseColor : 'rgba(100, 116, 139, 0.25)';
                 })
                 .nodeVal(n => n.val)
                 .linkCurvature(l => l.curvature)
                 .linkWidth(l => highlightLinks.has(l) ? 2.4 : (l.isMutual ? 1.6 : 0.8))
                 .linkOpacity(0.8)
                 .linkColor(l => {
-                    if (!focusedNodeId) return l.isMutual ? '#f472b6' : '#64748b';
-                    if (highlightLinks.has(l)) return l.isMutual ? '#f472b6' : '#38bdf8';
+                    const catColor = l.isMutual ? '#f472b6' : linkCategoryColor(l);
+                    if (!focusedNodeId) return catColor;
+                    if (highlightLinks.has(l)) return catColor;
                     return 'rgba(71, 85, 105, 0.14)';
                 })
                 .linkDirectionalArrowLength(l => highlightLinks.has(l) ? 6.5 : 4.5)
                 .linkDirectionalArrowRelPos(1)
-                .linkDirectionalArrowColor(l => highlightLinks.has(l) ? (l.isMutual ? '#f472b6' : '#38bdf8') : '#94a3b8')
+                .linkDirectionalArrowColor(l => {
+                    const catColor = l.isMutual ? '#f472b6' : linkCategoryColor(l);
+                    if (!focusedNodeId || highlightLinks.has(l)) return catColor;
+                    return 'rgba(71, 85, 105, 0.25)';
+                })
                 .onNodeClick(node => focusNode(node))
                 .onBackgroundClick(() => clearFocus());
 
@@ -307,11 +334,26 @@
         document.getElementById('infoPanel').classList.remove('open');
         if (graphInstance) {
             graphInstance
-                .nodeColor(graphInstance.nodeColor())
-                .linkWidth(graphInstance.linkWidth())
-                .linkColor(graphInstance.linkColor())
-                .linkDirectionalArrowLength(graphInstance.linkDirectionalArrowLength())
-                .linkDirectionalArrowColor(graphInstance.linkDirectionalArrowColor());
+                .nodeColor(n => {
+                    const baseColor = n.parentExpansionStatus === 'ROOT'
+                        ? '#fbbf24'
+                        : (n.expansionStatus === 'LEAF' ? '#34d399' : n.color);
+                    if (!focusedNodeId) return baseColor;
+                    if (n.id === focusedNodeId) return '#ffffff';
+                    return highlightNodeIds.has(n.id) ? baseColor : 'rgba(100, 116, 139, 0.25)';
+                })
+                .linkWidth(l => highlightLinks.has(l) ? 2.4 : (l.isMutual ? 1.6 : 0.8))
+                .linkColor(l => {
+                    const catColor = l.isMutual ? '#f472b6' : linkCategoryColor(l);
+                    if (!focusedNodeId || highlightLinks.has(l)) return catColor;
+                    return 'rgba(71, 85, 105, 0.14)';
+                })
+                .linkDirectionalArrowLength(l => highlightLinks.has(l) ? 6.5 : 4.5)
+                .linkDirectionalArrowColor(l => {
+                    const catColor = l.isMutual ? '#f472b6' : linkCategoryColor(l);
+                    if (!focusedNodeId || highlightLinks.has(l)) return catColor;
+                    return 'rgba(71, 85, 105, 0.25)';
+                });
         }
     }
 

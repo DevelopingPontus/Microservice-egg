@@ -8,8 +8,18 @@ public final class AiDtos {
 
     public record DiscoveredConcept(
             String name,
-            String categorySlug,
-            String subjectSlug
+            String category,
+            String subject,
+            List<String> aliases
+    ) {}
+
+    public record ReconcileMatch(
+            int proposedIndex,
+            Integer matchedConceptId
+    ) {}
+
+    public record ReconcileConceptsResult(
+            List<ReconcileMatch> matches
     ) {}
 
     public record DiscoverComponentsResult(
@@ -25,7 +35,6 @@ public final class AiDtos {
     ) {}
 
     public record SuggestedParameterType(
-            String slug,
             String name,
             String parameterGroup,
             String description
@@ -42,7 +51,7 @@ public final class AiDtos {
     ) {}
 
     public record TaggedExplanation(
-            String purposeTagSlug,
+            String purposeTag,
             String explanation
     ) {}
 
@@ -57,8 +66,8 @@ public final class AiDtos {
     public record ResolvedConceptItem(
             Integer matchedConceptId,
             String name,
-            String categorySlug,
-            String subjectSlug
+            String category,
+            String subject
     ) {}
 
     public record ResolveConceptsResult(
