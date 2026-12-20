@@ -13,13 +13,16 @@ public final class PromptTemplates {
     public static final String RULE_FACTUAL_ONLY =
             "- Only list factual building-block concepts (nouns/systems/ideas), never procedural steps, tasks, or essay sections.";
 
-    // 2. Naming
+    // 2. Text Output Formatting & Naming
+    public static final String RULE_TEXT_FORMAT =
+            "- Format all names, categories, subjects, and tags in singular, spaced Title Case (never plural, never unspaced PascalCase, never kebab-case).";
+
     public static final String RULE_NAMING =
-            "- Always use singular, spaced Title Case names (never plural, never unspaced PascalCase). Strip redundant subject prefixes.";
+            "- Strip redundant subject prefixes from concept names.";
 
     // 3. Taxonomy
     public static final String RULE_TAXONOMY =
-            "- Assign each concept its true, canonical broad field as category and its specific sub-domain as subject in plain Title Case — NOT just the parent's category/subject. Place universal or cross-domain concepts in their fundamental home field, even if that category is not in the existing list yet. Reuse an existing category/subject ONLY when it truly fits, and NEVER use the same name for both.";
+            "- Assign each concept its true, canonical broad field as category and its specific sub-domain as subject — NOT just the parent's category/subject. Place universal or cross-domain concepts in their fundamental home field, even if that category is not in the existing list yet. Reuse an existing category/subject ONLY when it truly fits, and NEVER use the same name for both.";
 
     // 4. Graph Boundaries
     public static final String RULE_NO_SELF_OR_SYNONYM =
@@ -38,7 +41,8 @@ public final class PromptTemplates {
                 - Otherwise set matchedConceptId = null and provide non-null name, category, and subject:
                 %s
                 %s
-                """.formatted(RULE_NAMING, RULE_TAXONOMY);
+                %s
+                """.formatted(RULE_TEXT_FORMAT, RULE_NAMING, RULE_TAXONOMY);
     }
 
     public static String expandComponentsSystemPrompt() {
@@ -50,7 +54,8 @@ public final class PromptTemplates {
                 %s
                 %s
                 %s
-                """.formatted(RULE_FACTUAL_ONLY, RULE_NAMING, RULE_NO_SELF_OR_SYNONYM, RULE_TAXONOMY);
+                %s
+                """.formatted(RULE_FACTUAL_ONLY, RULE_TEXT_FORMAT, RULE_NAMING, RULE_NO_SELF_OR_SYNONYM, RULE_TAXONOMY);
     }
 
     public static String expandParentsSystemPrompt() {
@@ -62,7 +67,8 @@ public final class PromptTemplates {
                 %s
                 %s
                 %s
-                """.formatted(RULE_FACTUAL_ONLY, RULE_NAMING, RULE_NO_SELF_OR_SYNONYM, RULE_TAXONOMY);
+                %s
+                """.formatted(RULE_FACTUAL_ONLY, RULE_TEXT_FORMAT, RULE_NAMING, RULE_NO_SELF_OR_SYNONYM, RULE_TAXONOMY);
     }
 
     public static String defineConceptSystemPrompt() {
@@ -83,8 +89,9 @@ public final class PromptTemplates {
                 - METRIC: objective measurable values, formulas, or limits.
                 Rules:
                 - Do NOT suggest sub-components, sub-systems, or child concepts.
-                - Prefer reusing existing parameter types when they fit; otherwise propose a clean Title Case name and short description.
-                """;
+                - Prefer reusing existing parameter types when they fit; otherwise propose a new name and short description.
+                %s
+                """.formatted(RULE_TEXT_FORMAT);
     }
 
     public static String explainRelationSystemPrompt() {
@@ -92,9 +99,10 @@ public final class PromptTemplates {
                 Input: A parent concept, a child concept, and existing purpose tags.
                 Task: Return 1 to 2 items explaining why the child concept is a component of the parent concept.
                 Rules:
-                - Prefer reusing an existing purposeTag when one fits; otherwise propose a concise single-word Title Case purposeTag.
+                - Prefer reusing an existing purposeTag when one fits; otherwise propose a concise single-word purposeTag.
                 %s
-                """.formatted(RULE_CONCISE_PROSE);
+                %s
+                """.formatted(RULE_TEXT_FORMAT, RULE_CONCISE_PROSE);
     }
 
     public static String crystallizeParameterSystemPrompt() {
