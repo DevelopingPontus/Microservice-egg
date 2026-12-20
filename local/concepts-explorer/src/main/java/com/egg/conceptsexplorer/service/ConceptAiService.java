@@ -133,21 +133,42 @@ public class ConceptAiService {
                     - If the concept is atomic and cannot be meaningfully broken down further, set isLeaf = true and composedOf = [].
                     """;
             List<ConceptRelationView> parents = repo.findParentsOf(conceptId, modelId);
+            java.util.Set<Integer> parentIds = parents.stream()
+                    .map(ConceptRelationView::parentConceptId)
+                    .collect(Collectors.toSet());
             String parentsCsv = parents.stream()
                     .map(ConceptRelationView::parentName)
                     .distinct()
                     .collect(Collectors.joining(", "));
-            String grandparentsCsv = parents.stream()
+            String siblingsCsv = parents.stream()
+                    .flatMap(p -> repo.findChildrenOf(p.parentConceptId(), modelId).stream())
+                    .filter(c -> c.childConceptId() != conceptId)
+                    .map(ConceptRelationView::childName)
+                    .distinct()
+                    .limit(12)
+                    .collect(Collectors.joining(", "));
+            List<ConceptRelationView> grandparents = parents.stream()
                     .flatMap(p -> repo.findParentsOf(p.parentConceptId(), modelId).stream())
+                    .toList();
+            String grandparentsCsv = grandparents.stream()
                     .map(ConceptRelationView::parentName)
                     .distinct()
+                    .collect(Collectors.joining(", "));
+            String parentSiblingsCsv = grandparents.stream()
+                    .flatMap(gp -> repo.findChildrenOf(gp.parentConceptId(), modelId).stream())
+                    .filter(c -> !parentIds.contains(c.childConceptId()))
+                    .map(ConceptRelationView::childName)
+                    .distinct()
+                    .limit(12)
                     .collect(Collectors.joining(", "));
             String userPrompt = """
                     Concept: %s
                     Category: %s
                     Subject: %s
                     Parent concepts: %s
+                    Sibling concepts: %s
                     Grandparent concepts: %s
+                    Parent's sibling concepts: %s
                     Existing categories: %s
                     Existing subjects: %s
                     """.formatted(
@@ -155,7 +176,9 @@ public class ConceptAiService {
                     concept.categorySlug(),
                     concept.subjectSlug(),
                     parentsCsv.isEmpty() ? "(none yet)" : parentsCsv,
+                    siblingsCsv.isEmpty() ? "(none yet)" : siblingsCsv,
                     grandparentsCsv.isEmpty() ? "(none yet)" : grandparentsCsv,
+                    parentSiblingsCsv.isEmpty() ? "(none yet)" : parentSiblingsCsv,
                     helpers.existingCategoriesCsvForModel(modelId),
                     helpers.existingSubjectsCsvForModel(modelId));
 
