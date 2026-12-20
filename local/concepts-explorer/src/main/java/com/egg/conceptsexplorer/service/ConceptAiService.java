@@ -114,34 +114,34 @@ public class ConceptAiService {
 
         try {
             String systemPrompt = PromptTemplates.expandComponentsSystemPrompt();
-            List<ConceptRelationView> parents = repo.findParentsOf(conceptId, modelId).stream()
-                    .limit(5)
-                    .toList();
-            String parentsCsv = parents.stream()
-                    .map(ConceptRelationView::parentName)
+            List<ConceptRelationView> parents = repo.findParentsOf(conceptId, modelId);
+            String parentContext = parents.stream()
+                    .map(p -> {
+                        String sibs = repo.findChildrenOf(p.parentConceptId(), modelId).stream()
+                                .filter(c -> c.childConceptId() != conceptId)
+                                .map(ConceptRelationView::childName)
+                                .distinct()
+                                .limit(10)
+                                .collect(Collectors.joining(", "));
+                        return sibs.isEmpty()
+                                ? "- " + p.parentName()
+                                : "- " + p.parentName() + " (siblings: " + sibs + ")";
+                    })
                     .distinct()
-                    .collect(Collectors.joining(", "));
-            String siblingsCsv = parents.stream()
-                    .flatMap(p -> repo.findChildrenOf(p.parentConceptId(), modelId).stream())
-                    .filter(c -> c.childConceptId() != conceptId)
-                    .map(ConceptRelationView::childName)
-                    .distinct()
-                    .limit(12)
-                    .collect(Collectors.joining(", "));
+                    .collect(Collectors.joining("\n"));
             String userPrompt = """
                     Concept: %s
                     Category: %s
                     Subject: %s
-                    Parent concepts: %s
-                    Sibling concepts: %s
+                    Parent & sibling context:
+                    %s
                     Existing categories: %s
                     Existing subjects: %s
                     """.formatted(
                     concept.conceptName(),
-                    concept.categorySlug(),
-                    concept.subjectSlug(),
-                    parentsCsv.isEmpty() ? "(none yet)" : parentsCsv,
-                    siblingsCsv.isEmpty() ? "(none yet)" : siblingsCsv,
+                    concept.categoryName(),
+                    concept.subjectName(),
+                    parentContext.isEmpty() ? "(none yet)" : parentContext,
                     helpers.existingCategoriesCsvForModel(modelId),
                     helpers.existingSubjectsCsvForModel(modelId));
 
@@ -187,7 +187,7 @@ public class ConceptAiService {
                     Subject: %s
                     Existing categories: %s
                     Existing subjects: %s
-                    """.formatted(concept.conceptName(), concept.categorySlug(), concept.subjectSlug(),
+                    """.formatted(concept.conceptName(), concept.categoryName(), concept.subjectName(),
                     helpers.existingCategoriesCsvForModel(modelId), helpers.existingSubjectsCsvForModel(modelId));
 
             DiscoverParentsResult result = gemini.callStructured(
