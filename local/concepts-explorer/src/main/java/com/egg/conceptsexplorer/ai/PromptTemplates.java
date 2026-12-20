@@ -2,7 +2,8 @@ package com.egg.conceptsexplorer.ai;
 
 /**
  * Single source of truth for shared LLM prompt rules and system prompt templates.
- * All slugs are computed deterministically in Java from plain text names — the LLM never formats slugs.
+ * Every prompt follows the same Input -> Task -> Rules structure.
+ * All slugs are computed deterministically in Java from plain text names.
  */
 public final class PromptTemplates {
 
@@ -14,15 +15,15 @@ public final class PromptTemplates {
 
     // 2. Naming
     public static final String RULE_NAMING =
-            "- Always use singular, spaced Title Case names (e.g., 'Table', 'Primary Key', 'Clock Signal' — NEVER plural like 'Tables' and NEVER PascalCase without spaces like 'ClockSignal'). Strip redundant subject prefixes (e.g., 'Index' under 'Databases', NOT 'Database Index').";
+            "- Always use singular, spaced Title Case names (never plural, never unspaced PascalCase). Strip redundant subject prefixes.";
 
     // 3. Taxonomy
     public static final String RULE_TAXONOMY =
-            "- Assign each concept its true, canonical domain category and subject in plain Title Case (e.g., 'Computer Science' / 'Incident Management', 'Physics' / 'Metrology', 'Mathematics' / 'Order Theory') — NOT just the parent's category/subject. Universal physical/math concepts belong in 'Physics' or 'Mathematics' even if not in the existing list yet. Reuse an existing category/subject ONLY when it truly fits, and NEVER use the same name for both category and subject.";
+            "- Assign each concept its true, canonical broad field as category and its specific sub-domain as subject in plain Title Case — NOT just the parent's category/subject. Place universal or cross-domain concepts in their fundamental home field, even if that category is not in the existing list yet. Reuse an existing category/subject ONLY when it truly fits, and NEVER use the same name for both.";
 
     // 4. Graph Boundaries
     public static final String RULE_NO_SELF_OR_SYNONYM =
-            "- NEVER include the concept itself, a synonym, or a shorter/longer form of the same concept (e.g., do NOT list 'Index' as a child of 'Database Index').";
+            "- NEVER include the concept itself, a synonym, or a shorter/longer form of the same concept.";
 
     // 5. Prose & Conciseness
     public static final String RULE_CONCISE_PROSE =
@@ -30,13 +31,11 @@ public final class PromptTemplates {
 
     public static String resolveSystemPrompt() {
         return """
-                You are a factual knowledge-graph gatekeeper.
-                Given a user query, extract 1 or more valid, context-free factual concepts (NOT personal notes, tasks, or nonsense).
-                - If the query contains no valid factual concepts, set isValidQuery = false, concepts = [], and provide a concise 1-sentence rejectionReason explaining why (e.g., fictional character, personal task, or gibberish).
-                - Otherwise set rejectionReason = null.
-                - For each concept:
-                  * If it matches one of the existing concepts, set matchedConceptId to its ID and set name, category, subject to null.
-                  * Otherwise set matchedConceptId to null and ALWAYS provide non-null name, category, and subject:
+                Input: A user query, existing categories/subjects, and closest existing concepts.
+                Task: Extract 1 or more valid, context-free factual concepts. If none are valid, set isValidQuery = false, concepts = [], and give a 1-sentence rejectionReason; otherwise set rejectionReason = null.
+                Rules:
+                - If a concept matches an existing one, set matchedConceptId and leave name, category, and subject null.
+                - Otherwise set matchedConceptId = null and provide non-null name, category, and subject:
                 %s
                 %s
                 """.formatted(RULE_NAMING, RULE_TAXONOMY);
@@ -44,54 +43,64 @@ public final class PromptTemplates {
 
     public static String expandComponentsSystemPrompt() {
         return """
-                You decompose a single factual concept into the core constituent concepts that make it up.
+                Input: A concept, its category/subject, its parent concepts (and their other children), and existing categories/subjects.
+                Task: Decompose the concept into the core constituent concepts that make it up. If it is atomic and cannot be meaningfully broken down further, set isLeaf = true and composedOf = [].
+                Rules:
                 %s
                 %s
                 %s
                 %s
-                - If the concept is atomic and cannot be meaningfully broken down further, set isLeaf = true and composedOf = [].
                 """.formatted(RULE_FACTUAL_ONLY, RULE_NAMING, RULE_NO_SELF_OR_SYNONYM, RULE_TAXONOMY);
     }
 
     public static String expandParentsSystemPrompt() {
         return """
-                Identify 2 to 5 larger factual concepts that the given concept is a direct, core component of.
+                Input: A concept, its category/subject, and existing categories/subjects.
+                Task: Identify 2 to 5 larger factual concepts that this concept is a direct, core component of. If it is already a broad top-level root concept, set isRoot = true and partOf = [].
+                Rules:
                 %s
                 %s
                 %s
                 %s
-                - If this concept is already a broad top-level root concept, set isRoot = true and partOf = [].
                 """.formatted(RULE_FACTUAL_ONLY, RULE_NAMING, RULE_NO_SELF_OR_SYNONYM, RULE_TAXONOMY);
     }
 
     public static String defineConceptSystemPrompt() {
         return """
-                Provide an objective, context-free definition (what it is), purpose (why it exists / what problem it solves),
-                and 0 to 4 common English abbreviations or alternate names (aliases, e.g. 'DB', 'RDBMS', 'FK') for the given concept.
+                Input: A concept with its category and subject.
+                Task: Provide its definition (what it is), purpose (why it exists / what problem it solves), and 0 to 4 common English abbreviations or alternate names (aliases).
+                Rules:
                 %s
                 """.formatted(RULE_CONCISE_PROSE);
     }
 
     public static String suggestParametersSystemPrompt() {
         return """
-                Suggest the genuinely relevant factual attributes for the given concept, classified into 3 strict lenses:
-                - LEARN: how to study/understand it (e.g., 'Difficulty', 'Estimated Study Minutes', 'Mental Model', 'Analogy').
-                - APPLY: how to use it well in practice (e.g., 'Key Tradeoff', 'Common Pitfall', 'When To Use', 'Best Practice').
-                - METRIC: objective measurable values, formulas, or limits (e.g., 'Time Complexity', 'Space Complexity', 'Formula', 'Typical Latency').
-                Do NOT suggest sub-components, sub-systems, or child concepts (e.g., do NOT suggest 'Storage Engine Architecture' for 'Database').
-                Prefer reusing existing parameter types from the list when they fit; otherwise propose a clean Title Case name and short description.
+                Input: A concept with its category/subject and a list of existing parameter types.
+                Task: Suggest genuinely relevant factual attributes for the concept, classified into 3 strict lenses:
+                - LEARN: how to study/understand it.
+                - APPLY: how to use it well in practice.
+                - METRIC: objective measurable values, formulas, or limits.
+                Rules:
+                - Do NOT suggest sub-components, sub-systems, or child concepts.
+                - Prefer reusing existing parameter types when they fit; otherwise propose a clean Title Case name and short description.
                 """;
     }
 
     public static String explainRelationSystemPrompt() {
         return """
-                Explain why the child concept is a component of the parent concept.
-                Return 1 to 2 items. Prefer reusing an existing purposeTag from the list when one fits; otherwise propose a concise single-word Title Case purposeTag (e.g., 'Secure', 'Modular').
+                Input: A parent concept, a child concept, and existing purpose tags.
+                Task: Return 1 to 2 items explaining why the child concept is a component of the parent concept.
+                Rules:
+                - Prefer reusing an existing purposeTag when one fits; otherwise propose a concise single-word Title Case purposeTag.
                 %s
                 """.formatted(RULE_CONCISE_PROSE);
     }
 
     public static String crystallizeParameterSystemPrompt() {
-        return "Provide a concise, factual value for the requested parameter of the given concept.";
+        return """
+                Input: A concept and a requested parameter with its description.
+                Task: Provide a concise, factual value for that parameter.
+                """;
     }
 }
