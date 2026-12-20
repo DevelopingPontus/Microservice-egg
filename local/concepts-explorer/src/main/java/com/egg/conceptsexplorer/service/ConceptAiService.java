@@ -2,6 +2,7 @@ package com.egg.conceptsexplorer.service;
 
 import com.egg.conceptsexplorer.ai.AiDtos.*;
 import com.egg.conceptsexplorer.ai.AiClient;
+import com.egg.conceptsexplorer.ai.PromptTemplates;
 import com.egg.conceptsexplorer.model.ConceptModels.*;
 import com.egg.conceptsexplorer.repository.ConceptRepository;
 import org.springframework.http.HttpStatus;
@@ -54,18 +55,7 @@ public class ConceptAiService {
         String subjectsList = helpers.existingSubjectsCsv();
         String candidateList = helpers.candidateConceptsList(rawQuery, 10);
 
-        String systemPrompt = """
-                You are a factual knowledge-graph gatekeeper.
-                Given a user query, extract 1 or more valid, context-free factual concepts (NOT personal notes, tasks, or nonsense).
-                - If the query contains no valid factual concepts, set isValidQuery = false, concepts = [], and provide a concise 1-sentence rejectionReason explaining why (e.g., fictional character, personal task, or gibberish).
-                - Otherwise set rejectionReason = null.
-                - For each concept:
-                  * If it matches one of the existing concepts, set matchedConceptId to its ID and set name, categorySlug, subjectSlug to null.
-                  * Otherwise set matchedConceptId to null and ALWAYS provide non-null name, categorySlug, and subjectSlug:
-                    - name: Singular, Title Case noun (e.g., 'Table', 'Primary Key', 'SQL' — NEVER plural like 'Tables' or lowercase like 'table'). Strip redundant subject prefixes (e.g., 'Database Index' under 'databases' MUST be named 'Index', NOT 'Database Index').
-                    - categorySlug: Broad field (e.g., 'computer-science', 'mathematics').
-                    - subjectSlug: Specific sub-domain inside that category (e.g., 'databases', 'networking'). NEVER repeat the same slug for both categorySlug and subjectSlug.
-                """;
+        String systemPrompt = PromptTemplates.resolveSystemPrompt();
         String userPrompt = """
                 Requested query: %s
                 Existing categories: %s
@@ -123,19 +113,10 @@ public class ConceptAiService {
         }
 
         try {
-            String systemPrompt = """
-                    You decompose a single factual concept into the core constituent concepts that make it up.
-                    - Only list factual building-block concepts (nouns/ideas), never procedural steps or essay sections.
-                    - Always use singular, spaced Title Case names (e.g., 'Table', 'Primary Key', 'Clock Signal' — NEVER plural like 'Tables' and NEVER PascalCase without spaces like 'ClockSignal').
-                    - Strip redundant subject prefixes (e.g., 'Index' under 'databases', NOT 'Database Index').
-                    - NEVER include the concept itself, a synonym, or a shorter/longer form of the same concept (e.g., do NOT list 'Index' as a child of 'Database Index').
-                    - Assign each child its true, canonical domain categorySlug and subjectSlug — NOT just the parent's category/subject. Universal physical/math concepts (e.g. 'Hertz', 'Second', 'Supremum') belong in 'physics' or 'mathematics' even if those categories are not in the existing list yet. Use specific subjects (e.g. 'incident-management', 'programming-languages', 'metrology') instead of broad catch-alls. Reuse an existing category/subject ONLY when it truly fits, and NEVER repeat the same slug for both categorySlug and subjectSlug.
-                    - If the concept is atomic and cannot be meaningfully broken down further, set isLeaf = true and composedOf = [].
-                    """;
-            List<ConceptRelationView> parents = repo.findParentsOf(conceptId, modelId);
-            java.util.Set<Integer> parentIds = parents.stream()
-                    .map(ConceptRelationView::parentConceptId)
-                    .collect(Collectors.toSet());
+            String systemPrompt = PromptTemplates.expandComponentsSystemPrompt();
+            List<ConceptRelationView> parents = repo.findParentsOf(conceptId, modelId).stream()
+                    .limit(5)
+                    .toList();
             String parentsCsv = parents.stream()
                     .map(ConceptRelationView::parentName)
                     .distinct()
@@ -147,28 +128,12 @@ public class ConceptAiService {
                     .distinct()
                     .limit(12)
                     .collect(Collectors.joining(", "));
-            List<ConceptRelationView> grandparents = parents.stream()
-                    .flatMap(p -> repo.findParentsOf(p.parentConceptId(), modelId).stream())
-                    .toList();
-            String grandparentsCsv = grandparents.stream()
-                    .map(ConceptRelationView::parentName)
-                    .distinct()
-                    .collect(Collectors.joining(", "));
-            String parentSiblingsCsv = grandparents.stream()
-                    .flatMap(gp -> repo.findChildrenOf(gp.parentConceptId(), modelId).stream())
-                    .filter(c -> !parentIds.contains(c.childConceptId()))
-                    .map(ConceptRelationView::childName)
-                    .distinct()
-                    .limit(12)
-                    .collect(Collectors.joining(", "));
             String userPrompt = """
                     Concept: %s
                     Category: %s
                     Subject: %s
                     Parent concepts: %s
                     Sibling concepts: %s
-                    Grandparent concepts: %s
-                    Parent's sibling concepts: %s
                     Existing categories: %s
                     Existing subjects: %s
                     """.formatted(
@@ -177,8 +142,6 @@ public class ConceptAiService {
                     concept.subjectSlug(),
                     parentsCsv.isEmpty() ? "(none yet)" : parentsCsv,
                     siblingsCsv.isEmpty() ? "(none yet)" : siblingsCsv,
-                    grandparentsCsv.isEmpty() ? "(none yet)" : grandparentsCsv,
-                    parentSiblingsCsv.isEmpty() ? "(none yet)" : parentSiblingsCsv,
                     helpers.existingCategoriesCsvForModel(modelId),
                     helpers.existingSubjectsCsvForModel(modelId));
 
@@ -217,14 +180,7 @@ public class ConceptAiService {
         }
 
         try {
-            String systemPrompt = """
-                    Identify 2 to 5 larger factual concepts that the given concept is a direct, core component of.
-                    - Only list factual parent concepts (nouns/systems/ideas), never vague categories or tasks.
-                    - Always use singular, Title Case names (e.g., 'Relational Database', 'Storage Engine' — NEVER plural).
-                    - Do NOT repeat the subject name as a prefix if redundant.
-                    - categorySlug must be the broad field (e.g., 'computer-science') and subjectSlug the specific sub-domain (e.g., 'databases'); NEVER repeat the same slug for both. Reuse existing ones when appropriate.
-                    - If this concept is already a broad top-level root concept, set isRoot = true and partOf = [].
-                    """;
+            String systemPrompt = PromptTemplates.expandParentsSystemPrompt();
             String userPrompt = """
                     Concept: %s
                     Category: %s
