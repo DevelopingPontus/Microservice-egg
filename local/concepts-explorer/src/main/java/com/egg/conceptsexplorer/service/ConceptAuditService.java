@@ -120,6 +120,7 @@ public class ConceptAuditService {
      * into the most fundamental home realm (rewiring all edges, definitions, and aliases).
      */
     public List<HealAction> healCrossSubjectDuplicates(boolean dryRun) {
+        aiClient.markInteractiveActivity();
         List<CrossSubjectDuplicate> groups = runAudit().crossSubjectDuplicates();
         List<HealAction> actions = new ArrayList<>();
 
