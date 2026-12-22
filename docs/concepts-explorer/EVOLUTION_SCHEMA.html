@@ -3,113 +3,153 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Evolution: Schema &amp; 3NF Graph Modeling — Concepts Explorer</title>
+  <title>Track 1: Schema &amp; Multi-Model 3NF Modeling — Concepts Explorer</title>
   <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="../docs.css" />
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+  </script>
 </head>
 <body>
   <main class="container">
     <div class="nav">← Back to <a href="index.html">Concepts Explorer Docs</a></div>
 
     <header>
-      <h1>Evolution: Schema &amp; 3NF Graph Modeling</h1>
-      <p class="goal">
-        <strong>Goal:</strong> Build a clean, 3NF MySQL schema that crystallizes factual, context-free knowledge into a reusable Directed Acyclic Graph (DAG) without homonym collisions or redundant storage.
-      </p>
+      <div class="eyebrow">Track 1 · Database Engineering</div>
+      <h1>Multi-Model 3NF Concept Graph Schema</h1>
+      <div class="meta-row">
+        <span class="pill">12 InnoDB Tables · 3NF</span>
+        <span class="pill">3 Read Views</span>
+        <span class="pill">Flyway V1 → V2 Live Migration</span>
+        <span class="pill">6 Iterations</span>
+      </div>
     </header>
+
+    <article class="snapshot">
+      <div class="node-top">
+        <span class="num">Current State (10-Second Snapshot)</span>
+        <span class="dates">v0.6 · Dec 19</span>
+      </div>
+      <p style="margin-top: 0.6rem;">
+        A strict 3NF MySQL 8.4 schema that stores concepts once under a <code>Category → Subject → Concept</code> taxonomy while isolating each LLM's edges, definitions, and expansion state via <code>ai_models</code> — evolved live from single-model V1 to multi-model V2 via Flyway without losing a single row.
+      </p>
+      <div class="diagram-box">
+        <pre class="mermaid">
+flowchart LR
+    CAT["categories"] --> SUB["subjects"] --> CON["concepts\nUNIQUE(subject_id, slug)"]
+    CON --> AL["concept_aliases"]
+    CON --> PAR["concept_parameters"]
+    MOD["ai_models"] --> COMP["concept_components\nPK(parent, child, model)"]
+    MOD --> DEF["concept_definitions\nPK(concept, model)"]
+    MOD --> EXP["concept_model_expansions\nPK(concept, model)"]
+    CON --> COMP
+    CON --> DEF
+    CON --> EXP
+        </pre>
+      </div>
+      <div class="screenshot-todo">
+        <strong>📸 Screenshot TODO:</strong> Save as <code>docs/concepts-explorer/images/schema-er-dbeaver.png</code> — DBeaver ER diagram of the 12-table <code>concepts_explorer</code> V2 schema showing the composite FKs and <code>ai_models</code> links.
+      </div>
+    </article>
+
+    <div class="section-label">How We Got Here (Trigger → Change → Proof)</div>
 
     <section class="path">
       <article class="node">
         <div class="node-top">
-          <span class="ver">v0.1 · Dec 7</span>
-          <h2>Procedural Topic Tree + Private User Layer</h2>
+          <span class="ver">v0.1 → v0.2 · Dec 7–8</span>
+          <h2>Pivot from Procedural Topic Tree to 3-Level Concept DAG</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Started with an 11-table schema pairing a public <code>topics</code> + <code>topic_how</code> (ordered steps) graph with private <code>users</code>, <code>user_contexts</code>, <code>user_mastery</code>, and <code>concept_requests</code>.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>An initial 11-table "how-to topic tree" mixed personal user progress with procedural steps, steering LLMs into vague essay sections instead of reusable facts.</p>
           </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>Procedural "how-to" steps depend heavily on personal context, and the word "topic" steered LLMs toward vague essay sections. Carrying all user tables upfront also diluted focus from the core knowledge graph.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Scoped v1 strictly to compositional factual concepts under <code>categories → subjects → concepts</code> with <code>UNIQUE(subject_id, slug)</code> and case-sensitive kebab-case <code>CHECK (REGEXP_LIKE(..., 'c'))</code>.</p>
+          </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Homonyms like <code>mathematics/function</code> and <code>computer-science/function</code> coexist cleanly while MySQL rejects uppercase or malformed slugs at the DB boundary.</p>
           </div>
         </div>
       </article>
 
-      <div class="arrow">↓ Pivoted to compositional Concepts &amp; scoped v1 to the public DAG</div>
+      <div class="arrow">↓</div>
 
       <article class="node">
         <div class="node-top">
-          <span class="ver">v0.2 · Dec 8</span>
-          <h2>3-Level Taxonomy &amp; Core 6-Table Concept DAG</h2>
+          <span class="ver">v0.3 → v0.4 · Dec 8–9</span>
+          <h2>Composite PKs, Reverse B-Tree Index &amp; 3NF Read Views</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Renamed <code>topics</code> to <code>concepts</code> (strictly *"what makes up X"*), added a <code>categories → subjects → concepts</code> hierarchy with <code>UNIQUE(subject_id, slug)</code>, added case-sensitive lowercase kebab-case <code>CHECK (REGEXP_LIKE(..., 'c'))</code> constraints, and deferred user tables.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>Upward hourglass lookups (<code>WHERE child_concept_id = ?</code>) missed the leftmost prefix of <code>PK(parent, child)</code>, and repeated 3-table joins cluttered queries.</p>
           </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p><code>concept_components</code> still had a <code>sort_order</code> column (redundant for unordered compositional parts) and no way to explain <em>why</em> a child concept contributes to its parent.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Dropped redundant <code>sort_order</code>, added <code>CHECK (parent &lt;&gt; child)</code>, created reverse index <code>(child_concept_id, parent_concept_id)</code>, and added <code>v_concept_catalog</code> (computing <code>full_slug</code> via <code>CONCAT_WS</code>), <code>v_concept_relations</code>, and <code>v_concept_parameters</code>.</p>
+          </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Both upward and downward traversal hit covering B-Tree indexes with zero transitive 3NF violations in stored columns.</p>
           </div>
         </div>
       </article>
 
-      <div class="arrow">↓ Dropped sort_order &amp; added optional tagged relation explanations</div>
+      <div class="arrow">↓</div>
 
       <article class="node">
         <div class="node-top">
-          <span class="ver">v0.3 · Dec 8</span>
-          <h2>Composite PK + Optional <code>relation_purposes</code></h2>
+          <span class="ver">v0.5 · Dec 13–14</span>
+          <h2>Aliases, Bidirectional Status &amp; <code>LEARN | APPLY | METRIC</code> Lenses</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Made <code>concept_components</code> use a natural composite <code>PRIMARY KEY (parent_concept_id, child_concept_id)</code> with <code>CHECK (parent_concept_id &lt;&gt; child_concept_id)</code> to block self-loops, and added <code>purpose_tags</code> + <code>relation_purposes</code> (3-column PK + composite FK).</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>Abbreviations like <code>"DB"</code> missed <code>"Database"</code>, upward expansion lacked status tracking, and flat parameter types let LLMs propose sub-concepts as parameters.</p>
           </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>The focal-node UI needed fast upward lookups (<code>WHERE child_concept_id = ?</code>), which wasn't covered by the leftmost prefix of <code>(parent, child)</code>. Repeated 3-table joins also cluttered queries.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Added indexed <code>concept_aliases</code>, independent <code>parent_expansion_status</code>, and <code>ENUM('LEARN', 'APPLY', 'METRIC')</code> on <code>parameter_types</code>.</p>
           </div>
-        </div>
-      </article>
-
-      <div class="arrow">↓ Added reverse B-Tree index, dynamic VIEWs &amp; explicit defaults</div>
-
-      <article class="node">
-        <div class="node-top">
-          <span class="ver">v0.4 · Dec 9</span>
-          <h2>Bidirectional Indexing &amp; 3 Read Views</h2>
-        </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Added <code>INDEX index_concept_components_child_parent (child_concept_id, parent_concept_id)</code>, created <code>v_concept_catalog</code> (computing <code>full_slug</code> via <code>CONCAT_WS('/', ...)</code> in 3NF), <code>v_concept_relations</code>, and <code>v_concept_parameters</code>, and made <code>ENGINE=InnoDB</code>, <code>utf8mb4_unicode_ci</code>, and <code>ON UPDATE RESTRICT</code> explicit.</p>
-          </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>Abbreviations like <code>"DB"</code> didn't match <code>"Database"</code> in search, upward expansion had no status tracking, and a flat <code>parameter_types</code> table caused the LLM to confuse sub-concepts with parameters.</p>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Instant abbreviation search and clean separation between compositional graph edges vs. concept attributes.</p>
           </div>
         </div>
       </article>
 
-      <div class="arrow">↓ Added concept_aliases, parent_expansion_status &amp; 3 parameter lenses</div>
+      <div class="arrow">↓</div>
 
       <article class="node final">
         <div class="node-top">
-          <span class="ver">v0.5 · Dec 13–14 (Beta)</span>
-          <h2>9-Table 3NF Concept DAG</h2>
+          <span class="ver">v0.6 · Dec 18–19</span>
+          <h2>Multi-Model DAG &amp; Zero-Data-Loss Flyway V2 Migration</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Added <code>concept_aliases</code> (indexed for instant abbreviation lookup), independent <code>parent_expansion_status</code> (<code>UNEXPANDED | EXPANDING | EXPANDED | ROOT</code>), and <code>parameter_group ENUM('LEARN', 'APPLY', 'METRIC')</code> on <code>parameter_types</code>.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>Needed to compare DAGs and definitions across different LLMs (Groq 20b, Groq 120b, Mistral 5 Flash) side-by-side without losing existing live data.</p>
           </div>
-          <div class="col win">
-            <h4>Why This Meets the Goal</h4>
-            <p>Every table is in strict 3NF, homonyms coexist cleanly across subjects, both directions of the hourglass DAG are B-Tree indexed, and all structural rules are enforced directly by MySQL InnoDB.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Wrote Flyway <code>V2__multi_model_dag.sql</code> adding <code>ai_models</code>, <code>concept_definitions</code>, and <code>concept_model_expansions</code>, and extending edge PKs to <code>(parent, child, model_id)</code>. Fixed MySQL Error 1826 (duplicate FK name) by splitting <code>DROP FOREIGN KEY</code> and <code>ADD CONSTRAINT</code> into separate <code>ALTER TABLE</code> statements.</p>
           </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Migrated 800+ live V1 rows cleanly in-place, repaired failed validation cleanly, and enabled isolated 4,400+ edge multi-model graphs.</p>
+          </div>
+        </div>
+        <div class="diagram-box">
+          <pre class="mermaid">
+flowchart LR
+    V1["V1 Single-Model\nconcept_components(parent, child)"] -->|"Flyway V2 Migration\n(Split DROP/ADD FK)"| V2["V2 Multi-Model\nconcept_components(parent, child, model_id)\n+ ai_models · concept_definitions · concept_model_expansions"]
+          </pre>
         </div>
       </article>
     </section>

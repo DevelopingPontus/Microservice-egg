@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Evolution: AI Pipeline &amp; Deduplication — Concepts Explorer</title>
+  <title>Track 2: AI Pipeline, Reconciliation &amp; Auto-Explore — Concepts Explorer</title>
   <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="../docs.css" />
@@ -11,136 +11,148 @@
     import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
     mermaid.initialize({ startOnLoad: true, theme: 'dark' });
   </script>
-  <style>
-    .diagram-box { background: rgba(15, 23, 42, 0.7); border: 1px solid #334155; border-radius: 10px; padding: 14px; margin-top: 14px; overflow-x: auto; }
-    .screenshot-todo { border: 1px dashed #fbbf24; background: rgba(251, 191, 36, 0.08); border-radius: 8px; padding: 10px 14px; margin-top: 12px; font-size: 0.88rem; color: #fde68a; }
-  </style>
 </head>
 <body>
   <main class="container">
     <div class="nav">← Back to <a href="index.html">Concepts Explorer Docs</a></div>
 
     <header>
-      <h1>Evolution: AI Pipeline &amp; Deduplication</h1>
-      <p class="goal">
-        <strong>Goal:</strong> Keep every LLM call tiny, context-free, and strictly structured — minimizing token waste by reusing existing MySQL nodes before ever calling an AI model.
-      </p>
+      <div class="eyebrow">Track 2 · LLM Architecture &amp; Data Quality</div>
+      <h1>DRY Prompts, 3-Step Reconciliation &amp; Dual-Track Auto-Explorer</h1>
+      <div class="meta-row">
+        <span class="pill">4,406 Edges · 10 Domains</span>
+        <span class="pill">29/29 Duplicate Heal Precision</span>
+        <span class="pill">Free Groq + Budgeted Mistral</span>
+        <span class="pill">6 Iterations</span>
+      </div>
     </header>
+
+    <article class="snapshot">
+      <div class="node-top">
+        <span class="num">Current State (10-Second Snapshot)</span>
+        <span class="dates">v0.6 · Dec 22</span>
+      </div>
+      <p style="margin-top: 0.6rem;">
+        Every LLM call uses strict JSON Schema, centralized positive-only <code>PromptTemplates</code>, and plain Title Case names (Java computes all slugs deterministically). Expansions run a 3-step <em>Expand → Exact/Fuzzy SQL Match → Batched LLM Reconcile</em> loop — growing <strong>4,406 clean edges across 10 domains</strong> from a single <code>DevOps</code> seed with zero category explosion.
+      </p>
+      <div class="diagram-box">
+        <pre class="mermaid">
+flowchart LR
+    S1["1. Expand + Aliases\n(Parent &amp; Other Children)"] --> S2["2. MySQL Match (0 tokens)\nExact slug → FULLTEXT → Aliases"]
+    S2 -->|Exact subject+slug| REUSE["Reuse Existing ID"]
+    S2 -->|No candidates| NEW["Insert Concept + Aliases"]
+    S2 -->|Ambiguous| S3["3. Batched LLM Reconcile\n(+ Optional Realm Promotion)"]
+    S3 -->|Match| REUSE
+    S3 -->|Distinct| NEW
+        </pre>
+      </div>
+      <div class="screenshot-todo">
+        <strong>📸 Screenshot TODO #1:</strong> Save as <code>docs/concepts-explorer/images/ai-heal-json.png</code> — <code>POST /api/admin/audit/heal?modelId=3&amp;dryRun=true</code> output showing Mistral 5 Flash merging <code>carbon</code> (4→1), <code>proton</code> (Chemistry→Physics), and partial-merging math <code>metric</code> while keeping CS <code>metric</code> separate.
+      </div>
+    </article>
+
+    <div class="section-label">How We Got Here (Trigger → Change → Proof)</div>
 
     <section class="path">
       <article class="node">
         <div class="node-top">
-          <span class="ver">v0.1 · Dec 9</span>
-          <h2>Single-Purpose 3-Stage Micro-Pipeline</h2>
+          <span class="ver">v0.1 → v0.3 · Dec 9–13</span>
+          <h2>Micro-Pipeline, FULLTEXT Candidates &amp; Provider Portability</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Split LLM work into focused <code>json_schema</code> (<code>strict: true</code>) calls: Discover components (names + category/subject only), Define concept on demand, Explain relations on demand, and Crystallize parameters on demand.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>Monolithic prompts wasted tokens and slow 60s Gemini timeouts stalled iteration; flat parameter prompts made the LLM propose sub-systems instead of attributes.</p>
           </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>Searching multi-concept queries like <code>"B-Tree and Normalization"</code> failed with a single <code>LIKE</code> check, and abbreviations like <code>"DB"</code> weren't recognized as existing concepts.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Split into atomic <code>json_schema</code> (<code>strict: true</code>) calls, added MySQL <code>FULLTEXT</code> + alias lookup before AI, enforced <code>LEARN | APPLY | METRIC</code> lenses, and abstracted an OpenAI-compatible <code>AiClient</code>.</p>
+          </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Response latency dropped from ~60s to ~1.2s on Groq while staying drop-in portable across Groq, Mistral, Gemini, OpenRouter, and LM Studio.</p>
           </div>
         </div>
       </article>
 
-      <div class="arrow">↓ Added FULLTEXT candidate search, multi-concept resolve &amp; aliases</div>
+      <div class="arrow">↓</div>
 
       <article class="node">
         <div class="node-top">
-          <span class="ver">v0.2 · Dec 13</span>
-          <h2>Multi-Concept Resolve, Aliases &amp; Organic Tags</h2>
+          <span class="ver">v0.4 · Dec 18–19</span>
+          <h2>Service Helper Refactor, DRY <code>PromptTemplates</code> &amp; Plain-Name Slugs</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Switched resolve candidates to MySQL <code>FULLTEXT</code> (with <code>LIKE</code> + alias fallback), allowed resolving multiple concepts in one query with nullable fields on matches, populated <code>concept_aliases</code> during Define (0 extra calls), and let <code>purpose_tags</code> grow organically via <code>findOrCreatePurposeTag</code>.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>Duplicated prompt rules drifted across 7 methods; LLMs emitted unspaced PascalCase (<code>ClockSignal</code>) and awkward kebab-case; testing private helpers required mocking HTTP calls.</p>
           </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>Free-tier Gemini quotas and 60s timeouts slowed iteration, and suggesting parameters in one flat bucket caused the LLM to suggest sub-concepts like <code>"Cost Model"</code> and <code>"Storage Engine Architecture"</code> as parameters.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Extracted atomic public helpers into <code>ConceptAiHelpers</code>, centralized all 7 prompts in <code>PromptTemplates</code> (positive-only <code>Input → Task → Rules</code>), and had LLMs return plain Title Case while Java computes every slug deterministically.</p>
+          </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Zero slug formatting errors, shorter prompts, and 34 fast JUnit 5 unit tests covering helpers, orchestration, and prompt contracts.</p>
           </div>
         </div>
       </article>
 
-      <div class="arrow">↓ Separated parameter lenses &amp; switched to fast OpenAI-compatible Groq</div>
+      <div class="arrow">↓</div>
 
       <article class="node">
         <div class="node-top">
-          <span class="ver">v0.3 · Dec 13</span>
-          <h2><code>LEARN | APPLY | METRIC</code> Lenses &amp; Provider Portability</h2>
+          <span class="ver">v0.5 · Dec 19–20</span>
+          <h2>Dual-Track Auto-Explorer, Mistral Optimization &amp; Per-Model Isolation</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Split parameter suggestions into a dedicated <code>/parameters/suggest</code> call enforcing <code>ENUM('LEARN', 'APPLY', 'METRIC')</code>, and switched the OpenAI-compatible client default to Groq (<code>openai/gpt-oss-20b</code>) — cutting response times to ~1.2 seconds.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>Paid Mistral 5 Flash burned 900 reasoning tokens on a 27-token JSON reply, returned array content blocks (<code>[thinking, text]</code>), Groq's rolling <code>24h0m0s</code> reset header slept 24h, and older <code>20b</code> taxonomy biased newer models.</p>
           </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>Live testing on a clean DB surfaced plural duplicates (<code>table</code> + <code>tables</code>), repeated category/subject slugs (<code>databases/databases/index</code>), redundant prefixes (<code>Database Index → Index</code>), and truncated JSON when reasoning tokens hit the default cap.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Built <code>AiClientRegistry</code> separating Free Groq (auto-running, 15m rolling re-probe) from Paid Mistral (100ms <code>fixedDelay</code>, explicit token budget, live USD spend, <code>reasoning_effort=low</code>, array content parser). Isolated DFS-down queues and category/subject lists per model.</p>
           </div>
-        </div>
-      </article>
-
-      <div class="arrow">↓ Tightened prompts, added max_completion_tokens &amp; rejectionReason</div>
-
-      <article class="node">
-        <div class="node-top">
-          <span class="ver">v0.4 · Dec 14</span>
-          <h2>Clean Canonical Naming &amp; Semantic Gatekeeping</h2>
-        </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Enforced singular Title Case names, distinct broad category vs. specific subject slugs, anti-prefix rules (<code>databases/index</code> instead of <code>database-index</code>), <code>max_completion_tokens: 2048</code> with <code>reasoning_effort: low</code>, and a concise <code>rejectionReason</code> when non-factual queries (e.g., <code>"Batman"</code>) are declined.</p>
-          </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>Prompt rules were duplicated across 7 methods and drifted; context-free expansion caused homonym pivots (e.g., <code>Scope</code> jumping from incident blast radius to lexical scope); older <code>20b</code> taxonomy biased newer models; and Groq's rolling <code>24h0m0s</code> reset header paused auto-explore too long.</p>
-          </div>
-        </div>
-      </article>
-
-      <div class="arrow">↓ Refactored to DRY PromptTemplates, plain-name slugs, 2-step reconciliation &amp; dual-track auto-explore</div>
-
-      <article class="node final">
-        <div class="node-top">
-          <span class="ver">v0.5 · Dec 19–20 (Current)</span>
-          <h2>DRY <code>PromptTemplates</code>, 2-Step Reconciliation &amp; Dual-Track Auto-Explorer</h2>
-        </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Extracted <code>ConceptAiHelpers</code> and centralized all 7 system prompts in <code>PromptTemplates</code> (positive-only <code>Input → Task → Rules</code>). The LLM now outputs plain Title Case names while Java computes all slugs deterministically. <code>expandConcept</code> passes grouped <code>Parent (other children)</code> context and runs a 2-step alias + batched candidate reconciliation flow. Separated <code>AutoExploreScheduler</code> into a free auto track (Groq, 15m rolling re-probe) and a fast budgeted paid track (Mistral 5 Flash, 5s / batch 20 + live USD spend), with 34 JUnit 5 tests.</p>
-          </div>
-          <div class="col win">
-            <h4>Why This Meets the Goal</h4>
-            <p>From a single <code>DevOps</code> seed, Mistral 5 Flash organically grew 474 clean edges across 10 categories (CS, Math, Physics, Chemistry, Biology, Security, Earth Science) with zero homonym drift and strict per-model isolation.</p>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Cut Mistral output tokens ~28%, ran overnight unattended on Groq, and grew 4,406 Mistral edges across 10 clean domains from a single <code>DevOps</code> seed (~$0.50 / 1,000 concepts).</p>
           </div>
         </div>
         <div class="diagram-box">
           <pre class="mermaid">
 flowchart LR
-    A["Step 1: Expand + Aliases\n(Parent &amp; Other Children Context)"] --> B["Step 2: Local MySQL Search\n(0 tokens)"]
-    B -->|Exact match| C["Reuse Existing ID"]
-    B -->|No candidates| D["Create New Concept\n+ Save Aliases"]
-    B -->|Ambiguous candidates| E["Step 3: Batched LLM Reconcile\n({proposedIndex, matchedConceptId})"]
-    E -->|Matched| C
-    E -->|Distinct| D
-          </pre>
-        </div>
-        <div class="diagram-box">
-          <pre class="mermaid">
-flowchart LR
-    S["AutoExploreScheduler"] --> F["Free Track (Groq)\n60s · batch 3 · 15m re-probe"]
-    S --> P["Paid Track (Mistral 5 Flash)\n5s · batch 20 · token budget &amp; USD log"]
-    F --> M1["Isolated Model DAG\nDFS-Down → Expand-Peak-Up"]
-    P --> M2["Isolated Model DAG\nDFS-Down → Expand-Peak-Up"]
+    REG["AiClientRegistry"] --> FREE["Free Track (Groq)\n60s · batch 3 · 15m rolling re-probe"]
+    REG --> PAID["Paid Track (Mistral 5 Flash)\n100ms fixedDelay · token budget · USD log"]
+    FREE --> DAG1["Isolated Model DAG\nDFS-Down → Expand-Peak-Up"]
+    PAID --> DAG2["Isolated Model DAG\nDFS-Down → Expand-Peak-Up"]
           </pre>
         </div>
         <div class="screenshot-todo">
-          <strong>📸 Screenshot TODO:</strong> Capture terminal log showing Mistral 5 Flash live USD spend (<code>Mistral spend: +$0.00050 ...</code>) and <code>GET /api/auto-explore/status</code> JSON output.
+          <strong>📸 Screenshot TODO #2:</strong> Save as <code>docs/concepts-explorer/images/ai-spend-log.png</code> — terminal log showing <code>Mistral spend: +$0.00050 this call | session total: ...</code> alongside <code>GET /api/auto-explore/status</code>.
+        </div>
+      </article>
+
+      <div class="arrow">↓</div>
+
+      <article class="node final">
+        <div class="node-top">
+          <span class="ver">v0.6 · Dec 20–22</span>
+          <h2>3-Step Reconciliation Bug Catch &amp; Model-Matched Duplicate Heal</h2>
+        </div>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>Context-free expansion caused homonym drift (<code>Scope</code> pivoting from incident blast radius to lexical scope), and <code>FULLTEXT LIMIT 5</code> crowded out exact slug <code>#1934 Proton</code> once 5+ compound "Proton ..." concepts existed.</p>
+          </div>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Passed grouped <code>Parent (other children)</code> context, prioritized unbounded exact <code>findByConceptSlug</code> before <code>FULLTEXT LIMIT 5</code>, added candidate parents/children + safe realm promotion to Step 3, and added model-matched <code>POST /api/admin/audit/heal</code> with auto-queueing on free rate limits.</p>
+          </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>29/29 precision on Mistral's live duplicate dry-run (20 true merges including partial math-only <code>metric</code> merge, 9 true homonyms preserved) with zero homonym drift across 4,406 edges.</p>
+          </div>
         </div>
       </article>
     </section>

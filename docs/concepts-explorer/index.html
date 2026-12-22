@@ -3,11 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Beta (In Testing) — Concepts Explorer</title>
-  <meta name="description" content="A shared MySQL concept graph that stores factual AI breakdowns once so you can explore what things are made of without regenerating the same answers." />
+  <title>Concepts Explorer — Engineering Process Docs</title>
+  <meta name="description" content="A multi-model 3NF MySQL knowledge graph + Spring Boot 4 backend that crystallizes factual LLM decompositions into a walkable 2D/3D DAG." />
   <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="../docs.css" />
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+  </script>
 </head>
 <body>
   <main class="container">
@@ -15,82 +19,113 @@
       <a href="../index.html">← Back to EGG Process Docs</a>
       <a href="https://github.com/DevelopingPontus/Microservice-egg" target="_blank" rel="noopener">GitHub Repo →</a>
     </nav>
+
     <header>
       <div style="display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap;">
         <img src="../egg-logo-clean.png" alt="EGG Logo" style="width: 84px; height: 84px; border-radius: 18px; border: 2px solid rgba(56, 189, 248, 0.45); object-fit: cover; flex-shrink: 0;" />
         <div style="flex: 1; min-width: 240px;">
-          <div class="eyebrow">Process Docs · Beta (In Testing)</div>
+          <div class="eyebrow">Engineering Process Docs · Live Multi-Model System</div>
           <h1>Concepts Explorer</h1>
         </div>
       </div>
       <p class="subtitle" style="margin-top: 0.9rem;">
-        A way to turn AI answers into a structured, reusable database of concepts. Instead of asking an AI to break down the same thing over and over, each concept is stored once in MySQL so anyone can explore what it is made of and what it is a part of. Below are the four goals this project delivers, and the process to get each one right.
+        Crystallizes factual, context-free LLM breakdowns into a shared <strong>3NF MySQL 8.4 Directed Acyclic Graph (DAG)</strong> — stored once, reconciled on write, comparable across models side-by-side, and explorable in 2D or WebGL 3D.
       </p>
       <div class="meta-row">
-        <span class="pill">4 Active Goals · Beta</span>
-        <span class="pill">Dec 7 – Dec 14</span>
-        <span class="pill">MySQL 8.4 + Spring Boot 4</span>
+        <span class="pill">12-Table 3NF · MySQL 8.4</span>
+        <span class="pill">4,400+ Edges · 10 Domains</span>
+        <span class="pill">Spring Boot 4 · Zero ORM</span>
+        <span class="pill">34 JUnit 5 Tests</span>
+        <span class="pill">Dec 7 – Dec 22</span>
       </div>
     </header>
+
+    <article class="snapshot">
+      <div class="node-top">
+        <span class="num">30-Second Overview</span>
+        <span class="dates">Architecture &amp; Quickstart</span>
+      </div>
+      <div class="diagram-box">
+        <pre class="mermaid">
+flowchart LR
+    UI["Hourglass UI + 3D Graph\n(index.html · graph.html)"] --> API["Spring Boot 4 REST API\n(Explicit JdbcClient SQL)"]
+    API --> AI["3-Step AI Pipeline\n(Expand → SQL Match → Reconcile)"]
+    API --> AUD["Audit &amp; Heal Service\n(Pure SQL + LLM Adjudicator)"]
+    AUTO["Dual-Track Auto-Explorer\n(Free Groq · Budgeted Mistral)"] --> AI
+    AI --> DB[("MySQL 8.4 3NF DAG\n12 Tables · 3 Views · Flyway")]
+    AUD --> DB
+        </pre>
+      </div>
+      <div class="screenshot-todo">
+        <strong>📸 Screenshot TODO (Hero):</strong> Save as <code>docs/concepts-explorer/images/hero-3d-graph.png</code> — full-viewport <code>graph.html</code> on <code>mistral-5-flash</code> showing the 4,400+ edge, 10-category DAG grown organically from a single <code>DevOps</code> seed.
+      </div>
+      <div class="run-box">
+        <strong>Run locally (2 commands — API key optional for browsing seeded data):</strong>
+        <pre><code>cd local/concepts-explorer &amp;&amp; docker compose up -d
+mvn spring-boot:run   # http://localhost:8080/index.html &amp; /graph.html</code></pre>
+      </div>
+    </article>
+
+    <div class="section-label">4 Engineering Deep-Dives (Outcome First → Trigger / Change / Proof)</div>
 
     <section class="goals">
       <article class="goal-card">
         <div class="card-top">
-          <span class="num">Goal 1 · Beta</span>
-          <span class="dates">Dec 7 – Dec 14</span>
+          <span class="num">Track 1 · Schema &amp; Migrations</span>
+          <span class="dates">Dec 7 – Dec 19</span>
         </div>
-        <h2>Concept Graph Database</h2>
+        <h2>Multi-Model 3NF Concept Graph</h2>
         <p class="delivers">
-          <strong>What it delivers:</strong> A 9-table MySQL database that stores concepts, how they connect up and down, optional explanations for why parts belong together, and reusable views.
+          <strong>Outcome:</strong> A 12-table MySQL 8.4 schema (evolved live from V1 → V2 via Flyway with zero data loss), bidirectional B-Tree indexing, case-sensitive slug <code>CHECK</code>s, and 3 read views.
+        </p>
+        <div class="card-footer">
+          <span class="iters">6 iterations</span>
+          <a class="cta" href="EVOLUTION_SCHEMA.html">Read engineering path →</a>
+        </div>
+      </article>
+
+      <article class="goal-card">
+        <div class="card-top">
+          <span class="num">Track 2 · AI Pipeline &amp; Auto-Explore</span>
+          <span class="dates">Dec 9 – Dec 22</span>
+        </div>
+        <h2>DRY Prompts, 3-Step Reconciliation &amp; Self-Healing</h2>
+        <p class="delivers">
+          <strong>Outcome:</strong> Positive-only <code>PromptTemplates</code>, deterministic Java slugs, exact-slug + alias reconciliation at write time, dual-track Free/Paid auto-explorer, and 29/29 precision LLM duplicate healing.
+        </p>
+        <div class="card-footer">
+          <span class="iters">6 iterations</span>
+          <a class="cta" href="EVOLUTION_AI_PIPELINE.html">Read engineering path →</a>
+        </div>
+      </article>
+
+      <article class="goal-card">
+        <div class="card-top">
+          <span class="num">Track 3 · UI &amp; Explicit SQL API</span>
+          <span class="dates">Dec 9 – Dec 22</span>
+        </div>
+        <h2>Hourglass UI, 60fps 3D WebGL Graph &amp; REST API</h2>
+        <p class="delivers">
+          <strong>Outcome:</strong> Zero-build 2D focal-node explorer with independent model pickers, 4,400-edge 3D WebGL force graph with category-colored links and walkable focus, backed by explicit parameterized <code>JdbcClient</code> SQL.
         </p>
         <div class="card-footer">
           <span class="iters">5 iterations</span>
-          <a class="cta" href="EVOLUTION_SCHEMA.html">See how we got here →</a>
+          <a class="cta" href="EVOLUTION_UI_AND_API.html">Read engineering path →</a>
         </div>
       </article>
 
       <article class="goal-card">
         <div class="card-top">
-          <span class="num">Goal 2 · Beta</span>
-          <span class="dates">Dec 9 – Dec 14</span>
+          <span class="num">Track 4 · Security, Reliability &amp; Ops</span>
+          <span class="dates">Dec 10 – Dec 22</span>
         </div>
-        <h2>Focused AI Breakdowns &amp; Search</h2>
+        <h2>Defense in Depth, Testing &amp; Incident Debugging</h2>
         <p class="delivers">
-          <strong>What it delivers:</strong> Small, single-job AI calls that expand, define, and explain concepts on demand — always checking existing MySQL concepts and aliases first so we don't waste AI calls.
+          <strong>Outcome:</strong> Least-privilege MySQL roles, atomic concurrency locks without holding DB connections during HTTP calls, 34 JUnit 5 tests, auto-queued rate-limit recovery, and live <code>mysqldump</code> backups.
         </p>
         <div class="card-footer">
           <span class="iters">4 iterations</span>
-          <a class="cta" href="EVOLUTION_AI_PIPELINE.html">See how we got here →</a>
-        </div>
-      </article>
-
-      <article class="goal-card">
-        <div class="card-top">
-          <span class="num">Goal 3 · Beta</span>
-          <span class="dates">Dec 9 – Dec 14</span>
-        </div>
-        <h2>Hourglass Concept Explorer UI</h2>
-        <p class="delivers">
-          <strong>What it delivers:</strong> A simple web view that puts the concept you are looking at in the middle, what it is a part of above, and what makes it up below. Clicking any node moves it to the center.
-        </p>
-        <div class="card-footer">
-          <span class="iters">3 iterations</span>
-          <a class="cta" href="EVOLUTION_UI_AND_API.html">See how we got here →</a>
-        </div>
-      </article>
-
-      <article class="goal-card">
-        <div class="card-top">
-          <span class="num">Goal 4 · Beta</span>
-          <span class="dates">Dec 10 – Dec 14</span>
-        </div>
-        <h2>Security, Safe Concurrency &amp; Docker</h2>
-        <p class="delivers">
-          <strong>What it delivers:</strong> Least-privilege database users, parameterized SQL queries to block SQL injection, safe locking so two clicks don't expand the same concept twice, and a one-command Docker database.
-        </p>
-        <div class="card-footer">
-          <span class="iters">3 iterations</span>
-          <a class="cta" href="EVOLUTION_SECURITY.html">See how we got here →</a>
+          <a class="cta" href="EVOLUTION_SECURITY.html">Read engineering path →</a>
         </div>
       </article>
     </section>

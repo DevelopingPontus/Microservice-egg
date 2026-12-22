@@ -3,21 +3,53 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Evolution: Security, Concurrency &amp; Docker Setup — Concepts Explorer</title>
+  <title>Track 4: Security, Testing &amp; Ops — Concepts Explorer</title>
   <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="../docs.css" />
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+  </script>
 </head>
 <body>
   <main class="container">
     <div class="nav">← Back to <a href="index.html">Concepts Explorer Docs</a></div>
 
     <header>
-      <h1>Evolution: Security, Concurrency &amp; Docker Setup</h1>
-      <p class="goal">
-        <strong>Goal:</strong> Protect the database with Defense in Depth — least-privilege roles, SQL injection prevention, safe concurrency, and reproducible one-command Docker startup.
-      </p>
+      <div class="eyebrow">Track 4 · Security, Concurrency &amp; Operations</div>
+      <h1>Defense in Depth, Automated Tests &amp; Incident Debugging</h1>
+      <div class="meta-row">
+        <span class="pill">Least-Privilege MySQL Roles</span>
+        <span class="pill">34 JUnit 5 Tests</span>
+        <span class="pill">Atomic Lock Hygiene</span>
+        <span class="pill">4 Iterations</span>
+      </div>
     </header>
+
+    <article class="snapshot">
+      <div class="node-top">
+        <span class="num">Current State (10-Second Snapshot)</span>
+        <span class="dates">v0.4 · Dec 22</span>
+      </div>
+      <p style="margin-top: 0.6rem;">
+        Protected at every boundary: environment-injected secrets, 100% parameterized <code>JdbcClient</code> SQL with allowlisted <code>ORDER BY</code>, least-privilege runtime DB user (Flyway DDL separated from app CRUD), non-blocking atomic expansion locks, <code>@Transactional</code> duplicate merges, 34 JUnit 5 unit tests, and live compressed <code>mysqldump</code> backups.
+      </p>
+      <div class="diagram-box">
+        <pre class="mermaid">
+flowchart LR
+    ENV["Env Secrets\n(.env gitignored)"] --> APP["Spring Boot App\nParameterized SQL + Allowlist"]
+    APP --> LOCK["Atomic EXPANDING Lock\n(Commits BEFORE HTTP)"]
+    LOCK --> ROLE["concepts_explorer_app\nSELECT/INSERT/UPDATE/DELETE only"]
+    ROLE --> DB[("MySQL 8.4 InnoDB\nCHECK · FK · UNIQUE · XSS Escaped UI")]
+        </pre>
+      </div>
+      <div class="screenshot-todo">
+        <strong>📸 Screenshot TODO:</strong> Save as <code>docs/concepts-explorer/images/ops-mvn-tests.png</code> — terminal screenshot of <code>mvn test</code> showing all 34 JUnit 5 tests passing across <code>AiClientTest</code>, <code>ConceptAiHelpersTest</code>, <code>ConceptAiServiceTest</code>, <code>AutoExploreSchedulerTest</code>, and <code>PromptTemplatesTest</code>.
+      </div>
+    </article>
+
+    <div class="section-label">How We Got Here (Trigger → Change → Proof)</div>
 
     <section class="path">
       <article class="node">
@@ -25,53 +57,96 @@
           <span class="ver">v0.1 · Dec 10</span>
           <h2>Least-Privilege MySQL Roles &amp; Docker Compose</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Created <code>security.sql</code> with <code>topic_tree_app</code> (<code>SELECT, INSERT, UPDATE, DELETE</code> only — no <code>DROP</code>/<code>ALTER</code>/<code>CREATE</code>) and <code>topic_tree_readonly</code> (<code>SELECT</code> only), plus <code>docker-compose.yml</code> running MySQL 8.4 with auto-mounted <code>schema.sql</code> and <code>seed.sql</code>.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>Connecting the web app as MySQL <code>root</code> gave the runtime unnecessary DDL/drop power, and manual DB installs weren't reproducible.</p>
           </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>An empty <code>DB_PASSWORD</code> fallback in <code>application.properties</code> caused <code>Access denied (using password: NO)</code> when running locally against Docker's default dev password.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Created <code>security.sql</code> with <code>concepts_explorer_app</code> (CRUD only — no <code>DROP</code>/<code>ALTER</code>/<code>CREATE</code>) and <code>concepts_explorer_readonly</code> (<code>SELECT</code> only), plus <code>docker-compose.yml</code> with MySQL 8.4 healthcheck and auto-seeded volumes.</p>
+          </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Schema DDL runs only via Flyway admin credentials while the running app stays locked to CRUD on <code>concepts_explorer.*</code>.</p>
           </div>
         </div>
       </article>
 
-      <div class="arrow">↓ Aligned local dev defaults &amp; kept secrets out of Git</div>
+      <div class="arrow">↓</div>
 
       <article class="node">
         <div class="node-top">
-          <span class="ver">v0.2 · Dec 11–13</span>
-          <h2>Parameterized SQL, Allowlists &amp; Environment Secrets</h2>
+          <span class="ver">v0.2 · Dec 11–14</span>
+          <h2>Concurrency Lock Fix, Truncation Guards &amp; Error Boundaries</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Bound every user value via <code>JdbcClient</code> named parameters (<code>:param</code>), guarded dynamic <code>ORDER BY</code> with a hardcoded Java <code>switch</code> allowlist, and kept API keys and DB passwords in shell environment variables (<code>~/.zshrc</code>) with <code>.env</code> gitignored.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>Code review caught that outer <code>@Transactional</code> on AI methods held HikariCP DB connections open during 2–10s HTTP calls (starving the pool and hiding the atomic <code>EXPANDING</code> lock from concurrent requests), and long LLM strings risked MySQL truncation errors.</p>
           </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>A code review caught that <code>@Transactional</code> on outer AI service methods held HikariCP DB connections open during external HTTP calls (weakening the atomic <code>EXPANDING</code> lock), and unbounded LLM strings could trigger MySQL <code>VARCHAR</code> truncation errors.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Removed outer <code>@Transactional</code> around external HTTP calls so <code>tryLockForExpansion</code> commits immediately, added <code>truncate()</code> guards matching column lengths, XSS-escaped <code>graph.html</code> labels, and set <code>include-stacktrace=never</code>.</p>
+          </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Duplicate concurrent expand clicks return immediately without double-charging the LLM or leaking DB connections.</p>
           </div>
         </div>
       </article>
 
-      <div class="arrow">↓ Removed outer @Transactional, added truncation guards &amp; hid stack traces</div>
+      <div class="arrow">↓</div>
+
+      <article class="node">
+        <div class="node-top">
+          <span class="ver">v0.3 · Dec 19–20</span>
+          <h2>Automated Unit Test Suite &amp; Paid Budget Guardrails</h2>
+        </div>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>Introducing a paid Mistral API alongside free Groq created real spend risk if a bug caused runaway loops or negative budgets.</p>
+          </div>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Wrote 34 mocked JUnit 5 tests covering mid-batch token budget cutoffs, negative-budget clamping to 0, Phase 0 seed budget guards, <code>429</code> backoff/reset parsing, Mistral array content parsing, and USD cost math.</p>
+          </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>34/34 tests pass in &lt;2 seconds with zero real API calls; caught a real CamelCase regex bug (<code>3NF → 3-nf</code>) and a Phase 0 budget edge case before runtime.</p>
+          </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓</div>
 
       <article class="node final">
         <div class="node-top">
-          <span class="ver">v0.3 · Dec 14 (Beta)</span>
-          <h2>Production-Ready Concurrency &amp; Clean Error Boundaries</h2>
+          <span class="ver">v0.4 · Dec 22</span>
+          <h2>Real Ops Catch: Disk-Full InnoDB Freeze, Auto-Queueing &amp; Live Backups</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Removed <code>@Transactional</code> around external HTTP calls so <code>tryLockForExpansion</code> commits immediately before calling the LLM, added <code>truncate(...)</code> guards matching MySQL column limits, and set <code>spring.web.error.include-stacktrace=never</code> so internal traces never leak to the browser.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p><code>POST /api/admin/audit/heal</code> stalled and threw <code>Lock wait timeout exceeded</code>; <code>WITH RECURSIVE</code> threw <code>/tmp table full</code>.</p>
           </div>
-          <div class="col win">
-            <h4>Why This Meets the Goal</h4>
-            <p>Structural integrity is enforced by MySQL constraints, semantic quality by the AI gatekeeper, access by least-privilege roles, and SQL safety by 100% parameterized queries — all reproducible with <code>docker compose up -d</code>.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Diagnosed via <code>SHOW FULL PROCESSLIST</code> (queries stuck in <code>waiting for handler commit</code>) and <code>df -h</code> (Docker VM <code>overlay</code> at 100% full). Reclaimed 2.25 GB via <code>docker image prune -a</code>, added auto-queueing (<code>drainHealQueue</code>) for interrupted heals, and established live <code>mysqldump --single-transaction | gzip</code> versioned backups.</p>
           </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Zero data loss during disk exhaustion, automatic lock recovery, and consistent sub-second live snapshots without stopping Spring Boot.</p>
+          </div>
+        </div>
+        <div class="diagram-box">
+          <pre class="mermaid">
+flowchart LR
+    SYM["Symptom: Lock wait timeout\n+ /tmp table full"] --> DIAG["SHOW FULL PROCESSLIST\nwaiting for handler commit"]
+    DIAG --> ROOT["df -h inside container\noverlay 7.8G / 100% full"]
+    ROOT --> FIX["docker image prune -a (2.25 GB freed)\n+ Auto-Queued Heal Recovery"]
+          </pre>
         </div>
       </article>
     </section>
