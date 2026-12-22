@@ -205,11 +205,13 @@ public class ConceptAiHelpers {
         return Map.of(
                 "type", "object",
                 "additionalProperties", false,
-                "required", List.of("shouldMerge", "keepId", "dropIds", "reason"),
+                "required", List.of("shouldMerge", "keepId", "dropIds", "targetCategory", "targetSubject", "reason"),
                 "properties", Map.of(
                         "shouldMerge", Map.of("type", "boolean"),
                         "keepId", Map.of("type", List.of("integer", "null")),
                         "dropIds", Map.of("type", "array", "items", Map.of("type", "integer")),
+                        "targetCategory", Map.of("type", List.of("string", "null")),
+                        "targetSubject", Map.of("type", List.of("string", "null")),
                         "reason", Map.of("type", "string")
                 )
         );

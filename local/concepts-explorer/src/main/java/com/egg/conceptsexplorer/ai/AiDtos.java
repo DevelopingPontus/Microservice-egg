@@ -27,6 +27,8 @@ public final class AiDtos {
             boolean shouldMerge,
             Integer keepId,
             List<Integer> dropIds,
+            String targetCategory,
+            String targetSubject,
             String reason
     ) {}
 

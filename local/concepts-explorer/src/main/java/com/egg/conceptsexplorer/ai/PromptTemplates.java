@@ -125,11 +125,11 @@ public final class PromptTemplates {
 
     public static String adjudicateDuplicateSystemPrompt() {
         return """
-                Input: A group of existing database concepts that share the same slug or singular/plural form (each with id, name, category, subject).
-                Task: Decide if they represent the exact same underlying concept (shouldMerge = true) or genuinely distinct senses (shouldMerge = false). If shouldMerge = true, set keepId to the concept in the most fundamental home realm and list the other IDs in dropIds; otherwise set keepId = null and dropIds = []. Provide a 1-sentence reason.
+                Input: A group of existing database concepts sharing the same slug (each with id, name, category, subject, plus its parent and child concepts).
+                Task: Decide if they mean the exact same thing (shouldMerge = true) or genuinely distinct meanings (shouldMerge = false). If shouldMerge = true, set keepId to the best existing record, list the other IDs in dropIds, and optionally set targetCategory and targetSubject (or null to keep keepId's current realm) if the merged concept belongs in a more accurate home realm. Otherwise set keepId = null, dropIds = [], targetCategory = null, targetSubject = null. Provide a 1-sentence reason.
                 Rules:
-                - Merge concepts that refer to the same physical, mathematical, or technical entity across fields.
-                - Keep homonyms with genuinely different meanings separate.
-                """;
+                %s
+                %s
+                """.formatted(RULE_TEXT_FORMAT, RULE_TAXONOMY);
     }
 }
