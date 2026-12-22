@@ -15,11 +15,19 @@ public final class AiDtos {
 
     public record ReconcileMatch(
             int proposedIndex,
-            Integer matchedConceptId
+            Integer matchedConceptId,
+            boolean moveToProposedRealm
     ) {}
 
     public record ReconcileConceptsResult(
             List<ReconcileMatch> matches
+    ) {}
+
+    public record DuplicateDecision(
+            boolean shouldMerge,
+            Integer keepId,
+            List<Integer> dropIds,
+            String reason
     ) {}
 
     public record DiscoverComponentsResult(

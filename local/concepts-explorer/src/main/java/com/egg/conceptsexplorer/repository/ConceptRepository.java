@@ -588,6 +588,29 @@ public class ConceptRepository {
                 .update();
     }
 
+    public boolean tryMoveConceptToSubject(int conceptId, int newSubjectId) {
+        Integer collision = jdbc.sql("""
+                SELECT COUNT(*)
+                FROM concepts c1
+                JOIN concepts c2
+                  ON c2.subject_id = :newSubjectId
+                 AND c2.slug = c1.slug
+                 AND c2.id <> c1.id
+                WHERE c1.id = :conceptId
+                """)
+                .param("conceptId", conceptId)
+                .param("newSubjectId", newSubjectId)
+                .query(Integer.class)
+                .single();
+        if (collision != null && collision > 0) {
+            return false;
+        }
+        return jdbc.sql("UPDATE concepts SET subject_id = :newSubjectId WHERE id = :conceptId AND subject_id <> :newSubjectId")
+                .param("conceptId", conceptId)
+                .param("newSubjectId", newSubjectId)
+                .update() > 0;
+    }
+
     public int addConceptAlias(int conceptId, String alias) {
         return jdbc.sql("""
                 INSERT IGNORE INTO concept_aliases (concept_id, alias)

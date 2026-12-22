@@ -1,5 +1,8 @@
 package com.egg.conceptsexplorer.service;
 
+import com.egg.conceptsexplorer.ai.AiClient;
+import com.egg.conceptsexplorer.ai.AiDtos.DuplicateDecision;
+import com.egg.conceptsexplorer.ai.PromptTemplates;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -10,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -22,11 +26,24 @@ public class ConceptAuditService {
     private static final Logger log = LoggerFactory.getLogger(ConceptAuditService.class);
 
     private final JdbcClient jdbc;
+    private final AiClient aiClient;
+    private final ConceptAiHelpers helpers;
     private volatile AuditReport lastScheduledReport = null;
 
-    public ConceptAuditService(JdbcClient jdbc) {
+    public ConceptAuditService(JdbcClient jdbc, AiClient aiClient, ConceptAiHelpers helpers) {
         this.jdbc = jdbc;
+        this.aiClient = aiClient;
+        this.helpers = helpers;
     }
+
+    public record HealAction(
+            String conceptSlug,
+            boolean shouldMerge,
+            Integer keepId,
+            List<Integer> dropIds,
+            boolean applied,
+            String reason
+    ) {}
 
     public record FlaggedConcept(int conceptId, String fullSlug, String conceptName) {}
 
@@ -96,6 +113,70 @@ public class ConceptAuditService {
                 """).query(CrossSubjectDuplicate.class).list();
 
         return new AuditReport(Instant.now(), camelCase, sameCatSub, pluralPairs, crossSubject);
+    }
+
+    /**
+     * Evaluates cross-subject duplicate groups with the LLM and optionally merges them
+     * into the most fundamental home realm (rewiring all edges, definitions, and aliases).
+     */
+    public List<HealAction> healCrossSubjectDuplicates(boolean dryRun) {
+        List<CrossSubjectDuplicate> groups = runAudit().crossSubjectDuplicates();
+        List<HealAction> actions = new ArrayList<>();
+
+        for (CrossSubjectDuplicate group : groups) {
+            List<FlaggedConcept> members = jdbc.sql("""
+                    SELECT concept_id, full_slug, concept_name
+                    FROM v_concept_catalog
+                    WHERE concept_slug = :slug
+                    ORDER BY concept_id ASC
+                    """)
+                    .param("slug", group.conceptSlug())
+                    .query(FlaggedConcept.class)
+                    .list();
+            if (members.size() < 2) continue;
+
+            StringBuilder prompt = new StringBuilder("Duplicate slug group: ")
+                    .append(group.conceptSlug()).append("\n");
+            for (FlaggedConcept m : members) {
+                prompt.append("- id=").append(m.conceptId())
+                        .append(": ").append(m.conceptName())
+                        .append(" (").append(m.fullSlug()).append(")\n");
+            }
+
+            DuplicateDecision decision = aiClient.callStructured(
+                    PromptTemplates.adjudicateDuplicateSystemPrompt(),
+                    prompt.toString(),
+                    "adjudicate_duplicate",
+                    helpers.duplicateDecisionSchema(),
+                    DuplicateDecision.class);
+
+            boolean applied = false;
+            if (decision != null && decision.shouldMerge()
+                    && decision.keepId() != null && decision.dropIds() != null) {
+                List<Integer> validIds = members.stream().map(FlaggedConcept::conceptId).toList();
+                if (validIds.contains(decision.keepId())) {
+                    List<Integer> validDrops = decision.dropIds().stream()
+                            .filter(id -> id != null && !id.equals(decision.keepId()) && validIds.contains(id))
+                            .distinct()
+                            .toList();
+                    if (!dryRun) {
+                        for (int dropId : validDrops) {
+                            mergeConcepts(decision.keepId(), dropId);
+                        }
+                        applied = !validDrops.isEmpty();
+                    }
+                    log.info("Audit heal ({}) slug='{}': MERGE {} -> #{} | {}",
+                            dryRun ? "dryRun" : "applied", group.conceptSlug(), validDrops, decision.keepId(), decision.reason());
+                    actions.add(new HealAction(group.conceptSlug(), true, decision.keepId(), validDrops, applied, decision.reason()));
+                    continue;
+                }
+            }
+            String reason = decision != null ? decision.reason() : "No decision";
+            log.info("Audit heal ({}) slug='{}': KEEP_SEPARATE | {}",
+                    dryRun ? "dryRun" : "applied", group.conceptSlug(), reason);
+            actions.add(new HealAction(group.conceptSlug(), false, null, List.of(), false, reason));
+        }
+        return actions;
     }
 
     /**

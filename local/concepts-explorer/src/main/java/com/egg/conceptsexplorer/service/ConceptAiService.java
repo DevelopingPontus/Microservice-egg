@@ -5,6 +5,8 @@ import com.egg.conceptsexplorer.ai.AiClient;
 import com.egg.conceptsexplorer.ai.PromptTemplates;
 import com.egg.conceptsexplorer.model.ConceptModels.*;
 import com.egg.conceptsexplorer.repository.ConceptRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -20,6 +22,8 @@ import java.util.stream.Collectors;
  */
 @Service
 public class ConceptAiService {
+
+    private static final Logger log = LoggerFactory.getLogger(ConceptAiService.class);
 
     private final ConceptRepository repo;
     private final AiClient gemini;
@@ -402,13 +406,36 @@ public class ConceptAiService {
                     ReconcileConceptsResult.class);
             if (rec != null && rec.matches() != null) {
                 for (ReconcileMatch m : rec.matches()) {
+                    DiscoveredConcept item = (m.proposedIndex() >= 0 && m.proposedIndex() < proposed.size())
+                            ? proposed.get(m.proposedIndex()) : null;
                     if (m.matchedConceptId() != null && m.matchedConceptId() != excludeConceptId) {
                         List<ConceptView> allowed = ambiguousCandidates.get(m.proposedIndex());
                         boolean validCandidate = allowed != null && allowed.stream()
                                 .anyMatch(c -> c.conceptId() == m.matchedConceptId());
                         if (validCandidate) {
                             resolvedByIndex.put(m.proposedIndex(), m.matchedConceptId());
+                            if (item != null) {
+                                log.info("Reconcile MATCHED '{}' ({} / {}) -> #{}",
+                                        item.name(), item.category(), item.subject(), m.matchedConceptId());
+                                if (m.moveToProposedRealm()) {
+                                    String catSlug = helpers.truncate(helpers.toSlug(item.category()), 120);
+                                    String subSlug = helpers.truncate(helpers.toSlug(item.subject()), 120);
+                                    if (!catSlug.isEmpty() && !subSlug.isEmpty()) {
+                                        int catId = repo.findOrCreateCategory(catSlug, helpers.truncate(item.category().trim(), 120));
+                                        int subId = repo.findOrCreateSubject(catId, subSlug, helpers.truncate(item.subject().trim(), 120));
+                                        if (repo.tryMoveConceptToSubject(m.matchedConceptId(), subId)) {
+                                            log.info("Reconcile MOVED #{} '{}' -> {} / {}",
+                                                    m.matchedConceptId(), item.name(), item.category(), item.subject());
+                                        }
+                                    }
+                                }
+                            }
                         }
+                    } else if (item != null && ambiguousCandidates.containsKey(m.proposedIndex())) {
+                        List<Integer> candIds = ambiguousCandidates.get(m.proposedIndex()).stream()
+                                .map(ConceptView::conceptId).toList();
+                        log.info("Reconcile KEPT_SEPARATE '{}' ({} / {}) vs candidates {}",
+                                item.name(), item.category(), item.subject(), candIds);
                     }
                 }
             }

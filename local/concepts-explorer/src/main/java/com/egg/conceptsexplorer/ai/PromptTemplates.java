@@ -115,10 +115,21 @@ public final class PromptTemplates {
     public static String reconcileConceptsSystemPrompt() {
         return """
                 Input: Proposed concepts (each with proposedIndex, name, category, subject, aliases) and candidate existing concepts from the database (each with id, name, category, subject).
-                Task: For each proposed concept, return its proposedIndex and the matchedConceptId of the existing candidate that represents the exact same concept (including synonyms, abbreviations, or redundant-prefix variants), or null if it is genuinely distinct.
+                Task: For each proposed concept, return its proposedIndex, the matchedConceptId of the existing candidate that represents the exact same concept (including synonyms, abbreviations, or redundant-prefix variants), or null if it is genuinely distinct, and moveToProposedRealm (true only if matchedConceptId is non-null AND the proposed category/subject is a strictly more fundamental home realm than the existing candidate's current realm).
                 Rules:
-                - Match only when both represent the same underlying concept in the same sense.
+                - Match even when category or subject differs if both refer to the same underlying entity or idea reused across fields.
+                - Keep moveToProposedRealm = false unless the proposed realm is clearly the concept's more fundamental home field.
                 - Return one entry per proposedIndex.
+                """;
+    }
+
+    public static String adjudicateDuplicateSystemPrompt() {
+        return """
+                Input: A group of existing database concepts that share the same slug or singular/plural form (each with id, name, category, subject).
+                Task: Decide if they represent the exact same underlying concept (shouldMerge = true) or genuinely distinct senses (shouldMerge = false). If shouldMerge = true, set keepId to the concept in the most fundamental home realm and list the other IDs in dropIds; otherwise set keepId = null and dropIds = []. Provide a 1-sentence reason.
+                Rules:
+                - Merge concepts that refer to the same physical, mathematical, or technical entity across fields.
+                - Keep homonyms with genuinely different meanings separate.
                 """;
     }
 }

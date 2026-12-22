@@ -137,6 +137,12 @@ public class ConceptController {
         return auditService.runAudit();
     }
 
+    @PostMapping("/admin/audit/heal")
+    public List<ConceptAuditService.HealAction> healDuplicates(
+            @RequestParam(defaultValue = "true") boolean dryRun) {
+        return auditService.healCrossSubjectDuplicates(dryRun);
+    }
+
     @PostMapping("/admin/merge")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void merge(@RequestParam int keepId, @RequestParam int dropId) {

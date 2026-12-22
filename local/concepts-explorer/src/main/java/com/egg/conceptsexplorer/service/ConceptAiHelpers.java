@@ -189,13 +189,28 @@ public class ConceptAiHelpers {
                                 "items", Map.of(
                                         "type", "object",
                                         "additionalProperties", false,
-                                        "required", List.of("proposedIndex", "matchedConceptId"),
+                                        "required", List.of("proposedIndex", "matchedConceptId", "moveToProposedRealm"),
                                         "properties", Map.of(
                                                 "proposedIndex", Map.of("type", "integer"),
-                                                "matchedConceptId", Map.of("type", List.of("integer", "null"))
+                                                "matchedConceptId", Map.of("type", List.of("integer", "null")),
+                                                "moveToProposedRealm", Map.of("type", "boolean")
                                         )
                                 )
                         )
+                )
+        );
+    }
+
+    public Map<String, Object> duplicateDecisionSchema() {
+        return Map.of(
+                "type", "object",
+                "additionalProperties", false,
+                "required", List.of("shouldMerge", "keepId", "dropIds", "reason"),
+                "properties", Map.of(
+                        "shouldMerge", Map.of("type", "boolean"),
+                        "keepId", Map.of("type", List.of("integer", "null")),
+                        "dropIds", Map.of("type", "array", "items", Map.of("type", "integer")),
+                        "reason", Map.of("type", "string")
                 )
         );
     }
