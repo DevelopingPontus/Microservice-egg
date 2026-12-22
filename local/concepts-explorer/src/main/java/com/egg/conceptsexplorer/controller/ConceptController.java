@@ -138,9 +138,10 @@ public class ConceptController {
     }
 
     @PostMapping("/admin/audit/heal")
-    public List<ConceptAuditService.HealAction> healDuplicates(
+    public ConceptAuditService.HealResponse healDuplicates(
+            @RequestParam(required = false) Integer modelId,
             @RequestParam(defaultValue = "true") boolean dryRun) {
-        return auditService.healCrossSubjectDuplicates(dryRun);
+        return auditService.healCrossSubjectDuplicates(modelId, dryRun);
     }
 
     @PostMapping("/admin/merge")

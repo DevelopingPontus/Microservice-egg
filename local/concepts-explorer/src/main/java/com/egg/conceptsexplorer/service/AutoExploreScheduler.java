@@ -1,13 +1,13 @@
 package com.egg.conceptsexplorer.service;
 
 import com.egg.conceptsexplorer.ai.AiClient;
+import com.egg.conceptsexplorer.ai.AiClientRegistry;
 import com.egg.conceptsexplorer.repository.ConceptRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -79,13 +79,7 @@ public class AutoExploreScheduler {
     public AutoExploreScheduler(
             ConceptRepository repo,
             ConceptAiService freeAiService,
-            AiClient freeGemini,
-            ObjectMapper objectMapper,
-            @Value("${app.ai.mistral.base-url:https://api.mistral.ai/v1}") String mistralBaseUrl,
-            @Value("${app.ai.mistral.api-key:}") String mistralApiKey,
-            @Value("${app.ai.mistral.model:mistral-5-flash}") String mistralModel,
-            @Value("${app.ai.mistral.reasoning-effort:low}") String mistralReasoningEffort,
-            @Value("${app.ai.mistral.temperature:#{null}}") Double mistralTemperature,
+            AiClientRegistry clientRegistry,
             @Value("${app.auto-explore.enabled:false}") boolean enabled,
             @Value("${app.auto-explore.mode:jit}") String mode,
             @Value("${app.auto-explore.batch-size:3}") int batchSize,
@@ -96,10 +90,8 @@ public class AutoExploreScheduler {
         this(
                 repo,
                 freeAiService,
-                freeGemini,
-                (mistralApiKey != null && !mistralApiKey.isBlank())
-                        ? new AiClient(mistralBaseUrl, mistralApiKey, mistralModel, mistralReasoningEffort, mistralTemperature, objectMapper)
-                        : null,
+                clientRegistry.getFreeClient(),
+                clientRegistry.getPaidClient().orElse(null),
                 enabled,
                 mode,
                 batchSize,

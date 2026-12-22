@@ -1,6 +1,7 @@
 package com.egg.conceptsexplorer.service;
 
 import com.egg.conceptsexplorer.ai.AiClient;
+import com.egg.conceptsexplorer.ai.AiClientRegistry;
 import com.egg.conceptsexplorer.ai.AiDtos.DuplicateDecision;
 import com.egg.conceptsexplorer.ai.PromptTemplates;
 import org.slf4j.Logger;
@@ -12,9 +13,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * Pure-SQL data quality auditor (runnable on demand or on a daily schedule)
@@ -26,14 +30,28 @@ public class ConceptAuditService {
     private static final Logger log = LoggerFactory.getLogger(ConceptAuditService.class);
 
     private final JdbcClient jdbc;
-    private final AiClient aiClient;
+    private final AiClientRegistry clientRegistry;
     private final ConceptAiHelpers helpers;
     private volatile AuditReport lastScheduledReport = null;
+    private final Queue<QueuedHealTask> healQueue = new ConcurrentLinkedQueue<>();
 
-    public ConceptAuditService(JdbcClient jdbc, AiClient aiClient, ConceptAiHelpers helpers) {
+    public ConceptAuditService(JdbcClient jdbc, AiClientRegistry clientRegistry, ConceptAiHelpers helpers) {
         this.jdbc = jdbc;
-        this.aiClient = aiClient;
+        this.clientRegistry = clientRegistry;
         this.helpers = helpers;
+    }
+
+    public record QueuedHealTask(String conceptSlug, Integer modelId, String provider, boolean dryRun) {}
+
+    public record HealResponse(
+            String provider,
+            int processedCount,
+            int queuedCount,
+            List<HealAction> actions
+    ) {}
+
+    public int getHealQueueSize() {
+        return healQueue.size();
     }
 
     public record HealAction(
@@ -116,68 +134,168 @@ public class ConceptAuditService {
     }
 
     /**
-     * Evaluates cross-subject duplicate groups with the LLM and optionally merges them
-     * into the most fundamental home realm (rewiring all edges, definitions, and aliases).
+     * Evaluates cross-subject duplicate groups using the exact model/provider that generated the DAG.
+     * If the provider's rate limit is reached (e.g. Groq free tier), remaining slugs are queued
+     * and automatically drained by {@link #drainHealQueue()} once quota refreshes.
      */
-    public List<HealAction> healCrossSubjectDuplicates(boolean dryRun) {
-        aiClient.markInteractiveActivity();
-        List<CrossSubjectDuplicate> groups = runAudit().crossSubjectDuplicates();
+    public HealResponse healCrossSubjectDuplicates(Integer modelId, boolean dryRun) {
+        String provider = resolveProviderForModel(modelId);
+        AiClient client = clientRegistry.getClientForProvider(provider);
+        clientRegistry.getFreeClient().markInteractiveActivity();
+
+        List<CrossSubjectDuplicate> groups = findCrossSubjectDuplicatesForModel(modelId);
         List<HealAction> actions = new ArrayList<>();
+        int queued = 0;
 
-        for (CrossSubjectDuplicate group : groups) {
-            List<FlaggedConcept> members = jdbc.sql("""
-                    SELECT concept_id, full_slug, concept_name
-                    FROM v_concept_catalog
-                    WHERE concept_slug = :slug
-                    ORDER BY concept_id ASC
-                    """)
-                    .param("slug", group.conceptSlug())
-                    .query(FlaggedConcept.class)
-                    .list();
-            if (members.size() < 2) continue;
-
-            StringBuilder prompt = new StringBuilder("Duplicate slug group: ")
-                    .append(group.conceptSlug()).append("\n");
-            for (FlaggedConcept m : members) {
-                prompt.append("- id=").append(m.conceptId())
-                        .append(": ").append(m.conceptName())
-                        .append(" (").append(m.fullSlug()).append(")\n");
+        for (int i = 0; i < groups.size(); i++) {
+            CrossSubjectDuplicate group = groups.get(i);
+            if (!client.hasSpareQuota()) {
+                enqueueRemaining(groups, i, modelId, provider, dryRun);
+                queued = groups.size() - i;
+                break;
             }
-
-            DuplicateDecision decision = aiClient.callStructured(
-                    PromptTemplates.adjudicateDuplicateSystemPrompt(),
-                    prompt.toString(),
-                    "adjudicate_duplicate",
-                    helpers.duplicateDecisionSchema(),
-                    DuplicateDecision.class);
-
-            boolean applied = false;
-            if (decision != null && decision.shouldMerge()
-                    && decision.keepId() != null && decision.dropIds() != null) {
-                List<Integer> validIds = members.stream().map(FlaggedConcept::conceptId).toList();
-                if (validIds.contains(decision.keepId())) {
-                    List<Integer> validDrops = decision.dropIds().stream()
-                            .filter(id -> id != null && !id.equals(decision.keepId()) && validIds.contains(id))
-                            .distinct()
-                            .toList();
-                    if (!dryRun) {
-                        for (int dropId : validDrops) {
-                            mergeConcepts(decision.keepId(), dropId);
-                        }
-                        applied = !validDrops.isEmpty();
-                    }
-                    log.info("Audit heal ({}) slug='{}': MERGE {} -> #{} | {}",
-                            dryRun ? "dryRun" : "applied", group.conceptSlug(), validDrops, decision.keepId(), decision.reason());
-                    actions.add(new HealAction(group.conceptSlug(), true, decision.keepId(), validDrops, applied, decision.reason()));
-                    continue;
+            try {
+                HealAction action = adjudicateAndHealGroup(group.conceptSlug(), client, dryRun);
+                if (action != null) {
+                    actions.add(action);
                 }
+            } catch (RuntimeException e) {
+                log.warn("Audit heal paused on slug '{}' (provider={}): {} — queueing remaining {} groups",
+                        group.conceptSlug(), provider, e.getMessage(), groups.size() - i);
+                enqueueRemaining(groups, i, modelId, provider, dryRun);
+                queued = groups.size() - i;
+                break;
             }
-            String reason = decision != null ? decision.reason() : "No decision";
-            log.info("Audit heal ({}) slug='{}': KEEP_SEPARATE | {}",
-                    dryRun ? "dryRun" : "applied", group.conceptSlug(), reason);
-            actions.add(new HealAction(group.conceptSlug(), false, null, List.of(), false, reason));
         }
-        return actions;
+        return new HealResponse(provider, actions.size(), queued, actions);
+    }
+
+    @Scheduled(fixedDelay = 60000, initialDelay = 30000)
+    public void drainHealQueue() {
+        if (healQueue.isEmpty()) return;
+        if (clientRegistry.getFreeClient().isUserRecentlyActive(Duration.ofSeconds(60))) return;
+
+        int processed = 0;
+        int maxPerTick = 3;
+        while (processed < maxPerTick && !healQueue.isEmpty()) {
+            QueuedHealTask task = healQueue.peek();
+            if (task == null) break;
+            AiClient client = clientRegistry.getClientForProvider(task.provider());
+            if (!client.hasSpareQuota()) {
+                log.debug("Heal queue waiting for {} quota ({} tasks remaining)", task.provider(), healQueue.size());
+                break;
+            }
+            healQueue.poll();
+            try {
+                adjudicateAndHealGroup(task.conceptSlug(), client, task.dryRun());
+                processed++;
+            } catch (RuntimeException e) {
+                log.warn("Queued heal failed for '{}': {} — re-queueing", task.conceptSlug(), e.getMessage());
+                healQueue.offer(task);
+                break;
+            }
+        }
+    }
+
+    private void enqueueRemaining(List<CrossSubjectDuplicate> groups, int startIndex, Integer modelId, String provider, boolean dryRun) {
+        for (int j = startIndex; j < groups.size(); j++) {
+            String slug = groups.get(j).conceptSlug();
+            boolean alreadyQueued = healQueue.stream()
+                    .anyMatch(t -> t.conceptSlug().equals(slug) && t.provider().equals(provider));
+            if (!alreadyQueued) {
+                healQueue.offer(new QueuedHealTask(slug, modelId, provider, dryRun));
+            }
+        }
+        log.info("Queued {} duplicate slug(s) for provider '{}' (total queue size: {})",
+                groups.size() - startIndex, provider, healQueue.size());
+    }
+
+    private String resolveProviderForModel(Integer modelId) {
+        if (modelId == null) {
+            return clientRegistry.getFreeClient().getProvider();
+        }
+        return jdbc.sql("SELECT provider FROM ai_models WHERE id = :id")
+                .param("id", modelId)
+                .query(String.class)
+                .optional()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Model not found: " + modelId));
+    }
+
+    private List<CrossSubjectDuplicate> findCrossSubjectDuplicatesForModel(Integer modelId) {
+        if (modelId == null) {
+            return runAudit().crossSubjectDuplicates();
+        }
+        return jdbc.sql("""
+                SELECT v.concept_slug,
+                       COUNT(*) AS count,
+                       GROUP_CONCAT(CONCAT(v.concept_id, ':', v.full_slug) ORDER BY v.concept_id SEPARATOR ' | ') AS locations
+                FROM v_concept_catalog v
+                WHERE EXISTS (
+                    SELECT 1 FROM concept_components cc
+                    WHERE cc.model_id = :modelId
+                      AND (cc.parent_concept_id = v.concept_id OR cc.child_concept_id = v.concept_id)
+                )
+                GROUP BY v.concept_slug
+                HAVING COUNT(*) > 1
+                ORDER BY count DESC, v.concept_slug ASC
+                LIMIT 50
+                """)
+                .param("modelId", modelId)
+                .query(CrossSubjectDuplicate.class)
+                .list();
+    }
+
+    private HealAction adjudicateAndHealGroup(String slug, AiClient client, boolean dryRun) {
+        List<FlaggedConcept> members = jdbc.sql("""
+                SELECT concept_id, full_slug, concept_name
+                FROM v_concept_catalog
+                WHERE concept_slug = :slug
+                ORDER BY concept_id ASC
+                """)
+                .param("slug", slug)
+                .query(FlaggedConcept.class)
+                .list();
+        if (members.size() < 2) return null;
+
+        StringBuilder prompt = new StringBuilder("Duplicate slug group: ")
+                .append(slug).append("\n");
+        for (FlaggedConcept m : members) {
+            prompt.append("- id=").append(m.conceptId())
+                    .append(": ").append(m.conceptName())
+                    .append(" (").append(m.fullSlug()).append(")\n");
+        }
+
+        DuplicateDecision decision = client.callStructured(
+                PromptTemplates.adjudicateDuplicateSystemPrompt(),
+                prompt.toString(),
+                "adjudicate_duplicate",
+                helpers.duplicateDecisionSchema(),
+                DuplicateDecision.class);
+
+        boolean applied = false;
+        if (decision != null && decision.shouldMerge()
+                && decision.keepId() != null && decision.dropIds() != null) {
+            List<Integer> validIds = members.stream().map(FlaggedConcept::conceptId).toList();
+            if (validIds.contains(decision.keepId())) {
+                List<Integer> validDrops = decision.dropIds().stream()
+                        .filter(id -> id != null && !id.equals(decision.keepId()) && validIds.contains(id))
+                        .distinct()
+                        .toList();
+                if (!dryRun) {
+                    for (int dropId : validDrops) {
+                        mergeConcepts(decision.keepId(), dropId);
+                    }
+                    applied = !validDrops.isEmpty();
+                }
+                log.info("Audit heal ({}, provider={}) slug='{}': MERGE {} -> #{} | {}",
+                        dryRun ? "dryRun" : "applied", client.getProvider(), slug, validDrops, decision.keepId(), decision.reason());
+                return new HealAction(slug, true, decision.keepId(), validDrops, applied, decision.reason());
+            }
+        }
+        String reason = decision != null ? decision.reason() : "No decision";
+        log.info("Audit heal ({}, provider={}) slug='{}': KEEP_SEPARATE | {}",
+                dryRun ? "dryRun" : "applied", client.getProvider(), slug, reason);
+        return new HealAction(slug, false, null, List.of(), false, reason);
     }
 
     /**
