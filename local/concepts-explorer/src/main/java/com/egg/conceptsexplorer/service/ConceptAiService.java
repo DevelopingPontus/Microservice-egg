@@ -156,7 +156,7 @@ public class ConceptAiService {
             if (result.isLeaf() || result.composedOf() == null || result.composedOf().isEmpty()) {
                 repo.updateExpansionStatus(conceptId, modelId, "LEAF");
             } else {
-                for (int childId : resolveDiscoveredConcepts(result.composedOf(), conceptId)) {
+                for (int childId : resolveDiscoveredConcepts(result.composedOf(), conceptId, concept.conceptName(), modelId)) {
                     repo.linkComponent(conceptId, childId, modelId);
                 }
                 repo.updateExpansionStatus(conceptId, modelId, "EXPANDED");
@@ -198,7 +198,7 @@ public class ConceptAiService {
             if (result.isRoot() || result.partOf() == null || result.partOf().isEmpty()) {
                 repo.updateParentExpansionStatus(conceptId, modelId, "ROOT");
             } else {
-                for (int parentId : resolveDiscoveredConcepts(result.partOf(), conceptId)) {
+                for (int parentId : resolveDiscoveredConcepts(result.partOf(), conceptId, concept.conceptName(), modelId)) {
                     repo.linkComponent(parentId, conceptId, modelId);
                 }
                 repo.updateParentExpansionStatus(conceptId, modelId, "EXPANDED");
@@ -343,7 +343,11 @@ public class ConceptAiService {
      * - If ambiguous candidates exist, makes 1 batched reconciliation LLM call returning ID pairs.
      * - Otherwise upserts new canonical concepts and saves their aliases.
      */
-    private List<Integer> resolveDiscoveredConcepts(List<DiscoveredConcept> proposed, int excludeConceptId) {
+    private List<Integer> resolveDiscoveredConcepts(
+            List<DiscoveredConcept> proposed,
+            int excludeConceptId,
+            String sourceConceptName,
+            int modelId) {
         java.util.Map<Integer, Integer> resolvedByIndex = new java.util.HashMap<>();
         java.util.Map<Integer, List<ConceptView>> ambiguousCandidates = new java.util.LinkedHashMap<>();
 
@@ -355,12 +359,22 @@ public class ConceptAiService {
             String targetSubSlug = helpers.truncate(helpers.toSlug(item.subject()), 120);
 
             java.util.LinkedHashMap<Integer, ConceptView> candidates = new java.util.LinkedHashMap<>();
+            // 1. Exact concept_slug matches across ALL subjects first (never crowded out by FULLTEXT LIMIT)
+            for (ConceptView c : repo.findByConceptSlug(targetSlug)) {
+                if (c.conceptId() != excludeConceptId) candidates.putIfAbsent(c.conceptId(), c);
+            }
+            // 2. Fuzzy / FULLTEXT matches by name
             for (ConceptView c : repo.findCandidatesFullText(item.name(), 5)) {
                 if (c.conceptId() != excludeConceptId) candidates.putIfAbsent(c.conceptId(), c);
             }
+            // 3. Exact slug + FULLTEXT matches by aliases
             if (item.aliases() != null) {
                 for (String alias : item.aliases()) {
                     if (alias == null || alias.isBlank()) continue;
+                    String aliasSlug = helpers.truncate(helpers.toSlug(alias), 150);
+                    for (ConceptView c : repo.findByConceptSlug(aliasSlug)) {
+                        if (c.conceptId() != excludeConceptId) candidates.putIfAbsent(c.conceptId(), c);
+                    }
                     for (ConceptView c : repo.findCandidatesFullText(alias, 3)) {
                         if (c.conceptId() != excludeConceptId) candidates.putIfAbsent(c.conceptId(), c);
                     }
@@ -382,7 +396,8 @@ public class ConceptAiService {
 
         // Step 3: Batched reconciliation LLM call ONLY when ambiguous candidates exist
         if (!ambiguousCandidates.isEmpty()) {
-            StringBuilder prompt = new StringBuilder();
+            StringBuilder prompt = new StringBuilder("Context (expanding concept): ")
+                    .append(sourceConceptName).append("\n\n");
             for (var entry : ambiguousCandidates.entrySet()) {
                 int idx = entry.getKey();
                 DiscoveredConcept item = proposed.get(idx);
@@ -393,9 +408,18 @@ public class ConceptAiService {
                         .append(item.name()).append(" (").append(item.category()).append(" / ").append(item.subject())
                         .append(") | aliases: ").append(aliasesStr).append("\n  Candidates:\n");
                 for (ConceptView cand : entry.getValue()) {
+                    String candParents = repo.findParentsOf(cand.conceptId(), modelId).stream()
+                            .map(ConceptRelationView::parentName).distinct().limit(6)
+                            .collect(Collectors.joining(", "));
+                    String candChildren = repo.findChildrenOf(cand.conceptId(), modelId).stream()
+                            .map(ConceptRelationView::childName).distinct().limit(6)
+                            .collect(Collectors.joining(", "));
                     prompt.append("    - id=").append(cand.conceptId()).append(": ")
                             .append(cand.conceptName()).append(" (").append(cand.categoryName())
-                            .append(" / ").append(cand.subjectName()).append(")\n");
+                            .append(" / ").append(cand.subjectName()).append(")")
+                            .append(" | parents: ").append(candParents.isEmpty() ? "(none)" : candParents)
+                            .append(" | children: ").append(candChildren.isEmpty() ? "(none)" : candChildren)
+                            .append("\n");
                 }
             }
             ReconcileConceptsResult rec = gemini.callStructured(

@@ -102,6 +102,21 @@ public class ConceptRepository {
                 .list();
     }
 
+    public List<ConceptView> findByConceptSlug(String conceptSlug) {
+        if (conceptSlug == null || conceptSlug.isBlank()) return List.of();
+        return jdbc.sql("""
+                SELECT concept_id, full_slug, concept_slug, concept_name, created_at,
+                       subject_id, subject_slug, subject_name,
+                       category_id, category_slug, category_name
+                FROM v_concept_catalog
+                WHERE concept_slug = :slug
+                ORDER BY concept_id ASC
+                """)
+                .param("slug", conceptSlug)
+                .query(ConceptView.class)
+                .list();
+    }
+
     public List<ConceptView> findCandidatesFullText(String query, int limit) {
         String trimmed = query == null ? "" : query.trim();
         if (trimmed.isEmpty()) {
