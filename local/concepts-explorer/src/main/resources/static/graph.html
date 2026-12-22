@@ -219,21 +219,22 @@
                     return highlightNodeIds.has(n.id) ? baseColor : 'rgba(100, 116, 139, 0.25)';
                 })
                 .nodeVal(n => n.val)
-                .linkCurvature(l => l.curvature)
-                .linkWidth(l => highlightLinks.has(l) ? 2.4 : (l.isMutual ? 1.6 : 0.8))
-                .linkOpacity(0.8)
+                .nodeResolution(6)
+                .cooldownTicks(120)
+                .linkCurvature(l => l.isMutual ? 0.35 : 0)
+                .linkWidth(l => highlightLinks.has(l) ? 2.2 : (l.isMutual ? 1.4 : 0.6))
+                .linkOpacity(0.75)
                 .linkColor(l => {
                     const catColor = l.isMutual ? '#f472b6' : linkCategoryColor(l);
                     if (!focusedNodeId) return catColor;
                     if (highlightLinks.has(l)) return catColor;
                     return 'rgba(71, 85, 105, 0.14)';
                 })
-                .linkDirectionalArrowLength(l => highlightLinks.has(l) ? 6.5 : 4.5)
+                .linkDirectionalArrowLength(l => highlightLinks.has(l) ? 6.5 : 0)
                 .linkDirectionalArrowRelPos(1)
                 .linkDirectionalArrowColor(l => {
                     const catColor = l.isMutual ? '#f472b6' : linkCategoryColor(l);
-                    if (!focusedNodeId || highlightLinks.has(l)) return catColor;
-                    return 'rgba(71, 85, 105, 0.25)';
+                    return highlightLinks.has(l) ? catColor : 'rgba(71, 85, 105, 0)';
                 })
                 .onNodeClick(node => focusNode(node))
                 .onBackgroundClick(() => clearFocus());
@@ -342,17 +343,16 @@
                     if (n.id === focusedNodeId) return '#ffffff';
                     return highlightNodeIds.has(n.id) ? baseColor : 'rgba(100, 116, 139, 0.25)';
                 })
-                .linkWidth(l => highlightLinks.has(l) ? 2.4 : (l.isMutual ? 1.6 : 0.8))
+                .linkWidth(l => highlightLinks.has(l) ? 2.2 : (l.isMutual ? 1.4 : 0.6))
                 .linkColor(l => {
                     const catColor = l.isMutual ? '#f472b6' : linkCategoryColor(l);
                     if (!focusedNodeId || highlightLinks.has(l)) return catColor;
                     return 'rgba(71, 85, 105, 0.14)';
                 })
-                .linkDirectionalArrowLength(l => highlightLinks.has(l) ? 6.5 : 4.5)
+                .linkDirectionalArrowLength(l => highlightLinks.has(l) ? 6.5 : 0)
                 .linkDirectionalArrowColor(l => {
                     const catColor = l.isMutual ? '#f472b6' : linkCategoryColor(l);
-                    if (!focusedNodeId || highlightLinks.has(l)) return catColor;
-                    return 'rgba(71, 85, 105, 0.25)';
+                    return highlightLinks.has(l) ? catColor : 'rgba(71, 85, 105, 0)';
                 });
         }
     }
