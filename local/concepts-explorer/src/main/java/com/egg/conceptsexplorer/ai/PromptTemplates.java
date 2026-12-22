@@ -114,13 +114,13 @@ public final class PromptTemplates {
 
     public static String reconcileConceptsSystemPrompt() {
         return """
-                Input: Proposed concepts (each with proposedIndex, name, category, subject, aliases) and candidate existing concepts from the database (each with id, name, category, subject).
-                Task: For each proposed concept, return its proposedIndex, the matchedConceptId of the existing candidate that represents the exact same concept (including synonyms, abbreviations, or redundant-prefix variants), or null if it is genuinely distinct, and moveToProposedRealm (true only if matchedConceptId is non-null AND the proposed category/subject is a strictly more fundamental home realm than the existing candidate's current realm).
+                Input: The expanding concept name, proposed concepts (each with proposedIndex, name, category, subject, aliases), and candidate existing concepts from the database (each with id, name, category, subject, parents, children).
+                Task: For each proposed concept, return its proposedIndex, the matchedConceptId of the existing candidate that means the exact same thing (including synonyms, abbreviations, or redundant-prefix variants), or null if it has a genuinely distinct meaning, and moveToProposedRealm (true only if matchedConceptId is non-null AND the proposed category/subject is a more accurate fundamental home realm than the candidate's current realm).
                 Rules:
-                - Match even when category or subject differs if both refer to the same underlying entity or idea reused across fields.
-                - Keep moveToProposedRealm = false unless the proposed realm is clearly the concept's more fundamental home field.
+                - Match even when category or subject differs if both mean the exact same underlying concept.
                 - Return one entry per proposedIndex.
-                """;
+                %s
+                """.formatted(RULE_TAXONOMY);
     }
 
     public static String adjudicateDuplicateSystemPrompt() {
