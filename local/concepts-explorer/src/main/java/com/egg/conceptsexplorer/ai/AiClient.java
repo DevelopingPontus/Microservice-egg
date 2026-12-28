@@ -266,6 +266,14 @@ public class AiClient {
             String systemPrompt,
             String userPrompt,
             String schemaName,
+            Class<T> responseType) {
+        return callStructured(systemPrompt, userPrompt, schemaName, JsonSchemas.fromRecord(responseType), responseType);
+    }
+
+    public <T> T callStructured(
+            String systemPrompt,
+            String userPrompt,
+            String schemaName,
             Map<String, Object> jsonSchema,
             Class<T> responseType) {
         if (apiKey == null || apiKey.isBlank()) {

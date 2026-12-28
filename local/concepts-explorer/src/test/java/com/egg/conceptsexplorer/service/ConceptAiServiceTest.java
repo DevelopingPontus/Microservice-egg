@@ -55,7 +55,7 @@ class ConceptAiServiceTest {
         when(repo.findAllCategories()).thenReturn(List.of());
         when(repo.findAllSubjects()).thenReturn(List.of());
         when(repo.findCandidatesFullText("Batman", 10)).thenReturn(List.of());
-        when(gemini.callStructured(anyString(), anyString(), eq("resolve_concepts"), anyMap(), eq(ResolveConceptsResult.class)))
+        when(gemini.callStructured(anyString(), anyString(), eq("resolve_concepts"), eq(ResolveConceptsResult.class)))
                 .thenReturn(new ResolveConceptsResult(false, "Batman is a fictional character.", List.of()));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
@@ -70,7 +70,7 @@ class ConceptAiServiceTest {
         when(repo.findAllCategories()).thenReturn(List.of());
         when(repo.findAllSubjects()).thenReturn(List.of());
         when(repo.findCandidatesFullText("Index", 10)).thenReturn(List.of(INDEX_CONCEPT));
-        when(gemini.callStructured(anyString(), anyString(), eq("resolve_concepts"), anyMap(), eq(ResolveConceptsResult.class)))
+        when(gemini.callStructured(anyString(), anyString(), eq("resolve_concepts"), eq(ResolveConceptsResult.class)))
                 .thenReturn(new ResolveConceptsResult(true, null,
                         List.of(new ResolvedConceptItem(2, null, null, null))));
         when(repo.findById(2)).thenReturn(Optional.of(INDEX_CONCEPT));
@@ -98,7 +98,7 @@ class ConceptAiServiceTest {
         FocalConceptResponse focal = service.expandConcept(2);
 
         assertEquals("EXPANDED", focal.expansionStatus());
-        verify(gemini, never()).callStructured(anyString(), anyString(), anyString(), anyMap(), any());
+        verify(gemini, never()).callStructured(anyString(), anyString(), anyString(), any());
     }
 
     @Test
@@ -110,7 +110,7 @@ class ConceptAiServiceTest {
         when(repo.tryLockForExpansion(2, 1)).thenReturn(true);
         when(repo.findCategorySlugsForModel(1)).thenReturn(List.of());
         when(repo.findSubjectSlugsForModel(1)).thenReturn(List.of());
-        when(gemini.callStructured(anyString(), anyString(), eq("discover_components"), anyMap(), eq(DiscoverComponentsResult.class)))
+        when(gemini.callStructured(anyString(), anyString(), eq("discover_components"), eq(DiscoverComponentsResult.class)))
                 .thenThrow(new IllegalStateException("AI API error (429)"));
 
         assertThrows(IllegalStateException.class, () -> service.expandConcept(2));
@@ -126,7 +126,7 @@ class ConceptAiServiceTest {
         when(repo.tryLockForExpansion(2, 1)).thenReturn(true);
         when(repo.findCategorySlugsForModel(1)).thenReturn(List.of());
         when(repo.findSubjectSlugsForModel(1)).thenReturn(List.of());
-        when(gemini.callStructured(anyString(), anyString(), eq("discover_components"), anyMap(), eq(DiscoverComponentsResult.class)))
+        when(gemini.callStructured(anyString(), anyString(), eq("discover_components"), eq(DiscoverComponentsResult.class)))
                 .thenReturn(new DiscoverComponentsResult(true, true, List.of()));
         when(repo.findExpansionState(2, 1)).thenReturn(new ExpansionState("LEAF", "UNEXPANDED"));
         when(repo.findDefinition(2, 1)).thenReturn(Optional.empty());
@@ -153,6 +153,6 @@ class ConceptAiServiceTest {
         ConceptDefinitionView result = service.defineConcept(2);
 
         assertEquals("A lookup structure.", result.definition());
-        verify(gemini, never()).callStructured(anyString(), anyString(), anyString(), anyMap(), any());
+        verify(gemini, never()).callStructured(anyString(), anyString(), anyString(), any());
     }
 }
