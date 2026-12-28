@@ -1,7 +1,14 @@
 package com.egg.conceptsexplorer.ai;
 
+import com.egg.conceptsexplorer.ai.JsonSchemas.AllowedValues;
+import com.egg.conceptsexplorer.ai.JsonSchemas.NullableField;
+
 import java.util.List;
 
+/**
+ * Single source of truth for LLM structured-output contracts.
+ * {@link JsonSchemas#fromRecord(Class)} derives the strict JSON Schema directly from these records.
+ */
 public final class AiDtos {
 
     private AiDtos() {}
@@ -15,7 +22,7 @@ public final class AiDtos {
 
     public record ReconcileMatch(
             int proposedIndex,
-            Integer matchedConceptId,
+            @NullableField Integer matchedConceptId,
             boolean moveToProposedRealm
     ) {}
 
@@ -25,10 +32,10 @@ public final class AiDtos {
 
     public record DuplicateDecision(
             boolean shouldMerge,
-            Integer keepId,
+            @NullableField Integer keepId,
             List<Integer> dropIds,
-            String targetCategory,
-            String targetSubject,
+            @NullableField String targetCategory,
+            @NullableField String targetSubject,
             String reason
     ) {}
 
@@ -46,7 +53,7 @@ public final class AiDtos {
 
     public record SuggestedParameterType(
             String name,
-            String parameterGroup,
+            @AllowedValues({"LEARN", "APPLY", "METRIC"}) String parameterGroup,
             String description
     ) {}
 
@@ -74,15 +81,15 @@ public final class AiDtos {
     ) {}
 
     public record ResolvedConceptItem(
-            Integer matchedConceptId,
-            String name,
-            String category,
-            String subject
+            @NullableField Integer matchedConceptId,
+            @NullableField String name,
+            @NullableField String category,
+            @NullableField String subject
     ) {}
 
     public record ResolveConceptsResult(
             boolean isValidQuery,
-            String rejectionReason,
+            @NullableField String rejectionReason,
             List<ResolvedConceptItem> concepts
     ) {}
 

@@ -3,6 +3,7 @@ package com.egg.conceptsexplorer.service;
 import com.egg.conceptsexplorer.ai.AiClient;
 import com.egg.conceptsexplorer.ai.AiClientRegistry;
 import com.egg.conceptsexplorer.ai.AiDtos.DuplicateDecision;
+import com.egg.conceptsexplorer.ai.JsonSchemas;
 import com.egg.conceptsexplorer.ai.PromptTemplates;
 import com.egg.conceptsexplorer.model.ConceptModels.ConceptRelationView;
 import com.egg.conceptsexplorer.model.ConceptModels.ConceptView;
@@ -294,7 +295,7 @@ public class ConceptAuditService {
                 PromptTemplates.adjudicateDuplicateSystemPrompt(),
                 prompt.toString(),
                 "adjudicate_duplicate",
-                helpers.duplicateDecisionSchema(),
+                JsonSchemas.fromRecord(DuplicateDecision.class),
                 DuplicateDecision.class);
 
         boolean applied = false;

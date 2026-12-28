@@ -5,9 +5,7 @@ import com.egg.conceptsexplorer.model.ConceptModels.*;
 import com.egg.conceptsexplorer.repository.ConceptRepository;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.OptionalInt;
 import java.util.stream.Collectors;
 
@@ -43,17 +41,17 @@ public class ConceptAiHelpers {
         if (slug == null || slug.isBlank()) return "";
         String[] parts = slug.split("-");
         StringBuilder sb = new StringBuilder();
-        for (String part : parts) {
-            if (part.isEmpty()) continue;
+        for (String p : parts) {
+            if (p.isEmpty()) continue;
             if (!sb.isEmpty()) sb.append(' ');
-            sb.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1));
+            sb.append(Character.toUpperCase(p.charAt(0))).append(p.substring(1));
         }
         return sb.toString();
     }
 
-    public String truncate(String value, int maxLength) {
-        if (value == null || value.length() <= maxLength) return value;
-        return value.substring(0, maxLength);
+    public String truncate(String val, int maxLen) {
+        if (val == null) return null;
+        return val.length() <= maxLen ? val : val.substring(0, maxLen);
     }
 
     // ============================================================
@@ -120,167 +118,5 @@ public class ConceptAiHelpers {
         int subId = repo.findOrCreateSubject(catId, subSlug, subName);
         int conceptId = repo.findOrCreateConceptStub(subId, conceptSlug, truncate(rawName.trim(), 150));
         return OptionalInt.of(conceptId);
-    }
-
-    // ============================================================
-    // REUSABLE STRUCTURED JSON SCHEMAS
-    // ============================================================
-
-    public Map<String, Object> resolveConceptsSchema() {
-        return Map.of(
-                "type", "object",
-                "additionalProperties", false,
-                "required", List.of("isValidQuery", "rejectionReason", "concepts"),
-                "properties", Map.of(
-                        "isValidQuery", Map.of("type", "boolean"),
-                        "rejectionReason", Map.of("type", List.of("string", "null")),
-                        "concepts", Map.of(
-                                "type", "array",
-                                "items", Map.of(
-                                        "type", "object",
-                                        "additionalProperties", false,
-                                        "required", List.of("matchedConceptId", "name", "category", "subject"),
-                                        "properties", Map.of(
-                                                "matchedConceptId", Map.of("type", List.of("integer", "null")),
-                                                "name", Map.of("type", List.of("string", "null")),
-                                                "category", Map.of("type", List.of("string", "null")),
-                                                "subject", Map.of("type", List.of("string", "null"))
-                                        )
-                                )
-                        )
-                )
-        );
-    }
-
-    public Map<String, Object> discoveredConceptsSchema(String flagField, String arrayField) {
-        return Map.of(
-                "type", "object",
-                "additionalProperties", false,
-                "required", List.of("isValidConcept", flagField, arrayField),
-                "properties", Map.of(
-                        "isValidConcept", Map.of("type", "boolean"),
-                        flagField, Map.of("type", "boolean"),
-                        arrayField, Map.of(
-                                "type", "array",
-                                "items", Map.of(
-                                        "type", "object",
-                                        "additionalProperties", false,
-                                        "required", List.of("name", "category", "subject", "aliases"),
-                                        "properties", Map.of(
-                                                "name", Map.of("type", "string"),
-                                                "category", Map.of("type", "string"),
-                                                "subject", Map.of("type", "string"),
-                                                "aliases", Map.of("type", "array", "items", Map.of("type", "string"))
-                                        )
-                                )
-                        )
-                )
-        );
-    }
-
-    public Map<String, Object> reconcileConceptsSchema() {
-        return Map.of(
-                "type", "object",
-                "additionalProperties", false,
-                "required", List.of("matches"),
-                "properties", Map.of(
-                        "matches", Map.of(
-                                "type", "array",
-                                "items", Map.of(
-                                        "type", "object",
-                                        "additionalProperties", false,
-                                        "required", List.of("proposedIndex", "matchedConceptId", "moveToProposedRealm"),
-                                        "properties", Map.of(
-                                                "proposedIndex", Map.of("type", "integer"),
-                                                "matchedConceptId", Map.of("type", List.of("integer", "null")),
-                                                "moveToProposedRealm", Map.of("type", "boolean")
-                                        )
-                                )
-                        )
-                )
-        );
-    }
-
-    public Map<String, Object> duplicateDecisionSchema() {
-        return Map.of(
-                "type", "object",
-                "additionalProperties", false,
-                "required", List.of("shouldMerge", "keepId", "dropIds", "targetCategory", "targetSubject", "reason"),
-                "properties", Map.of(
-                        "shouldMerge", Map.of("type", "boolean"),
-                        "keepId", Map.of("type", List.of("integer", "null")),
-                        "dropIds", Map.of("type", "array", "items", Map.of("type", "integer")),
-                        "targetCategory", Map.of("type", List.of("string", "null")),
-                        "targetSubject", Map.of("type", List.of("string", "null")),
-                        "reason", Map.of("type", "string")
-                )
-        );
-    }
-
-    public Map<String, Object> defineConceptSchema() {
-        return Map.of(
-                "type", "object",
-                "additionalProperties", false,
-                "required", List.of("definition", "purpose", "aliases"),
-                "properties", Map.of(
-                        "definition", Map.of("type", "string"),
-                        "purpose", Map.of("type", "string"),
-                        "aliases", Map.of("type", "array", "items", Map.of("type", "string"))
-                )
-        );
-    }
-
-    public Map<String, Object> suggestParametersSchema() {
-        return Map.of(
-                "type", "object",
-                "additionalProperties", false,
-                "required", List.of("parameterTypes"),
-                "properties", Map.of(
-                        "parameterTypes", Map.of(
-                                "type", "array",
-                                "items", Map.of(
-                                        "type", "object",
-                                        "additionalProperties", false,
-                                        "required", List.of("name", "parameterGroup", "description"),
-                                        "properties", Map.of(
-                                                "name", Map.of("type", "string"),
-                                                "parameterGroup", Map.of("type", "string", "enum", List.of("LEARN", "APPLY", "METRIC")),
-                                                "description", Map.of("type", "string")
-                                        )
-                                )
-                        )
-                )
-        );
-    }
-
-    public Map<String, Object> explainRelationSchema() {
-        return Map.of(
-                "type", "object",
-                "additionalProperties", false,
-                "required", List.of("purposes"),
-                "properties", Map.of(
-                        "purposes", Map.of(
-                                "type", "array",
-                                "items", Map.of(
-                                        "type", "object",
-                                        "additionalProperties", false,
-                                        "required", List.of("purposeTag", "explanation"),
-                                        "properties", Map.of(
-                                                "purposeTag", Map.of("type", "string"),
-                                                "explanation", Map.of("type", "string")
-                                        )
-                                )
-                        )
-                )
-        );
-    }
-
-    public Map<String, Object> singleValueSchema() {
-        return Map.of(
-                "type", "object",
-                "additionalProperties", false,
-                "required", List.of("value"),
-                "properties", Map.of("value", Map.of("type", "string"))
-        );
     }
 }

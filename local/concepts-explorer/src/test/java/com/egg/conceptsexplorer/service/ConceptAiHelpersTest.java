@@ -85,11 +85,4 @@ class ConceptAiHelpersTest {
 
         assertEquals("computer-science, mathematics", helpers.existingCategoriesCsv());
     }
-
-    @Test
-    void discoveredConceptsSchemaIncludesRequestedFlagAndArrayFields() {
-        var schema = helpers.discoveredConceptsSchema("isLeaf", "composedOf");
-        assertEquals("object", schema.get("type"));
-        assertEquals(List.of("isValidConcept", "isLeaf", "composedOf"), schema.get("required"));
-    }
 }
