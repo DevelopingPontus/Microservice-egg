@@ -85,4 +85,17 @@ class ConceptAiHelpersTest {
 
         assertEquals("computer-science, mathematics", helpers.existingCategoriesCsv());
     }
+
+    @Test
+    void formatParentContextsHandlesEmptyAndMultipleParents() {
+        assertEquals("(none yet)", helpers.formatParentContexts(List.of()));
+
+        String formatted = helpers.formatParentContexts(List.of(
+                new ConceptAiHelpers.ParentContext("Severity Level", List.of("Impact", "Workaround Availability")),
+                new ConceptAiHelpers.ParentContext("Alert", List.of())
+        ));
+        assertEquals(
+                "- Severity Level (other children: Impact, Workaround Availability)\n- Alert",
+                formatted);
+    }
 }

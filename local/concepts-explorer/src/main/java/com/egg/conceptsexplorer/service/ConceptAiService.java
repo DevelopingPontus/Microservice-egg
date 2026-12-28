@@ -119,21 +119,7 @@ public class ConceptAiService {
 
         try {
             String systemPrompt = PromptTemplates.expandComponentsSystemPrompt();
-            List<ConceptRelationView> parents = repo.findParentsOf(conceptId, modelId);
-            String parentContext = parents.stream()
-                    .map(p -> {
-                        String sibs = repo.findChildrenOf(p.parentConceptId(), modelId).stream()
-                                .filter(c -> c.childConceptId() != conceptId)
-                                .map(ConceptRelationView::childName)
-                                .distinct()
-                                .limit(10)
-                                .collect(Collectors.joining(", "));
-                        return sibs.isEmpty()
-                                ? "- " + p.parentName()
-                                : "- " + p.parentName() + " (other children: " + sibs + ")";
-                    })
-                    .distinct()
-                    .collect(Collectors.joining("\n"));
+            String parentContext = helpers.formatParentContexts(helpers.loadParentContexts(conceptId, modelId));
             String userPrompt = """
                     Concept: %s
                     Category: %s
@@ -146,7 +132,7 @@ public class ConceptAiService {
                     concept.conceptName(),
                     concept.categoryName(),
                     concept.subjectName(),
-                    parentContext.isEmpty() ? "(none yet)" : parentContext,
+                    parentContext,
                     helpers.existingCategoriesCsvForModel(modelId),
                     helpers.existingSubjectsCsvForModel(modelId));
 

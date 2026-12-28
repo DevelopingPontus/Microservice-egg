@@ -5,6 +5,7 @@ import com.egg.conceptsexplorer.model.ConceptModels.*;
 import com.egg.conceptsexplorer.repository.ConceptRepository;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.OptionalInt;
 import java.util.stream.Collectors;
@@ -84,6 +85,32 @@ public class ConceptAiHelpers {
     public String existingSubjectsCsvForModel(int modelId) {
         String csv = String.join(", ", repo.findSubjectSlugsForModel(modelId));
         return csv.isEmpty() ? "(none yet)" : csv;
+    }
+
+    public record ParentContext(String parentName, List<String> otherChildren) {}
+
+    public List<ParentContext> loadParentContexts(int conceptId, int modelId) {
+        return repo.findParentsOf(conceptId, modelId).stream()
+                .map(p -> {
+                    List<String> otherChildren = repo.findChildrenOf(p.parentConceptId(), modelId).stream()
+                            .filter(c -> c.childConceptId() != conceptId)
+                            .map(ConceptRelationView::childName)
+                            .distinct()
+                            .limit(10)
+                            .toList();
+                    return new ParentContext(p.parentName(), otherChildren);
+                })
+                .distinct()
+                .toList();
+    }
+
+    public String formatParentContexts(List<ParentContext> contexts) {
+        if (contexts == null || contexts.isEmpty()) return "(none yet)";
+        return contexts.stream()
+                .map(ctx -> ctx.otherChildren().isEmpty()
+                        ? "- " + ctx.parentName()
+                        : "- " + ctx.parentName() + " (other children: " + String.join(", ", ctx.otherChildren()) + ")")
+                .collect(Collectors.joining("\n"));
     }
 
     public String candidateConceptsList(String rawQuery, int limit) {
