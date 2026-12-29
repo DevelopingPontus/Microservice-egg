@@ -1,6 +1,5 @@
 package com.egg.conceptsexplorer.controller;
 
-import com.egg.conceptsexplorer.ai.AiDtos.ResolveConceptRequest;
 import com.egg.conceptsexplorer.model.ConceptModels.*;
 import com.egg.conceptsexplorer.repository.ConceptRepository;
 import com.egg.conceptsexplorer.service.AutoExploreScheduler;

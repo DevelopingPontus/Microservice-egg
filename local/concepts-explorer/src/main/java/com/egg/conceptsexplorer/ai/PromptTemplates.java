@@ -149,7 +149,7 @@ public final class PromptTemplates {
     public static String expandComponentsSystemPrompt() {
         return """
                 Input: A concept, its category/subject, its parent concepts (and their other children), and existing categories/subjects.
-                Task: Decompose the concept into the core constituent concepts that make it up. If it is atomic and cannot be meaningfully broken down further, set isLeaf = true and composedOf = [].
+                Task: Decompose the concept into the core constituent concepts that make it up. If it is atomic and cannot be meaningfully broken down further, set isBoundary = true and concepts = [].
                 Rules:
                 %s
                 %s
@@ -162,7 +162,7 @@ public final class PromptTemplates {
     public static String expandParentsSystemPrompt() {
         return """
                 Input: A concept, its category/subject, and existing categories/subjects.
-                Task: Identify the larger factual concepts that this concept is a direct, core component of. If it is already a broad top-level root concept, set isRoot = true and partOf = [].
+                Task: Identify the larger factual concepts that this concept is a direct, core component of. If it is already a broad top-level root concept, set isBoundary = true and concepts = [].
                 Rules:
                 %s
                 %s

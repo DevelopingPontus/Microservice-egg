@@ -111,7 +111,7 @@ class ConceptAiServiceTest {
         when(repo.tryLockForExpansion(2, 1)).thenReturn(true);
         when(repo.findCategorySlugsForModel(1)).thenReturn(List.of());
         when(repo.findSubjectSlugsForModel(1)).thenReturn(List.of());
-        when(gemini.callStructured(any(PromptTemplates.PromptPair.class), eq("discover_components"), eq(DiscoverComponentsResult.class)))
+        when(gemini.callStructured(any(PromptTemplates.PromptPair.class), eq("discover_components"), eq(DiscoverConceptsResult.class)))
                 .thenThrow(new IllegalStateException("AI API error (429)"));
 
         assertThrows(IllegalStateException.class, () -> service.expandConcept(2));
@@ -127,8 +127,8 @@ class ConceptAiServiceTest {
         when(repo.tryLockForExpansion(2, 1)).thenReturn(true);
         when(repo.findCategorySlugsForModel(1)).thenReturn(List.of());
         when(repo.findSubjectSlugsForModel(1)).thenReturn(List.of());
-        when(gemini.callStructured(any(PromptTemplates.PromptPair.class), eq("discover_components"), eq(DiscoverComponentsResult.class)))
-                .thenReturn(new DiscoverComponentsResult(true, true, List.of()));
+        when(gemini.callStructured(any(PromptTemplates.PromptPair.class), eq("discover_components"), eq(DiscoverConceptsResult.class)))
+                .thenReturn(new DiscoverConceptsResult(true, true, List.of()));
         when(repo.findExpansionState(2, 1)).thenReturn(new ExpansionState("LEAF", "UNEXPANDED"));
         when(repo.findDefinition(2, 1)).thenReturn(Optional.empty());
         when(repo.findParentsOf(2, 1)).thenReturn(List.of());

@@ -93,6 +93,8 @@ public final class ConceptModels {
 
     public record UpdateConceptDefinitionRequest(int modelId, String definition, String purpose) {}
 
+    public record ResolveConceptRequest(String query) {}
+
     public record SubjectCountReport(String categoryName, String subjectName, long conceptCount) {}
 
     public record ReusedConceptReport(int conceptId, String conceptName, long parentCount) {}

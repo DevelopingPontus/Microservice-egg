@@ -117,13 +117,13 @@ public class ConceptAiService {
                     helpers.existingCategoriesCsvForModel(modelId),
                     helpers.existingSubjectsCsvForModel(modelId));
 
-            DiscoverComponentsResult result = gemini.callStructured(
-                    prompt, "discover_components", DiscoverComponentsResult.class);
+            DiscoverConceptsResult result = gemini.callStructured(
+                    prompt, "discover_components", DiscoverConceptsResult.class);
 
-            if (result.isLeaf() || result.composedOf() == null || result.composedOf().isEmpty()) {
+            if (result.isBoundary() || result.concepts() == null || result.concepts().isEmpty()) {
                 repo.updateExpansionStatus(conceptId, modelId, "LEAF");
             } else {
-                for (int childId : resolveDiscoveredConcepts(result.composedOf(), conceptId, concept.conceptName(), modelId)) {
+                for (int childId : resolveDiscoveredConcepts(result.concepts(), conceptId, concept.conceptName(), modelId)) {
                     repo.linkComponent(conceptId, childId, modelId);
                 }
                 repo.updateExpansionStatus(conceptId, modelId, "EXPANDED");
@@ -155,13 +155,13 @@ public class ConceptAiService {
                     helpers.existingCategoriesCsvForModel(modelId),
                     helpers.existingSubjectsCsvForModel(modelId));
 
-            DiscoverParentsResult result = gemini.callStructured(
-                    prompt, "discover_parents", DiscoverParentsResult.class);
+            DiscoverConceptsResult result = gemini.callStructured(
+                    prompt, "discover_parents", DiscoverConceptsResult.class);
 
-            if (result.isRoot() || result.partOf() == null || result.partOf().isEmpty()) {
+            if (result.isBoundary() || result.concepts() == null || result.concepts().isEmpty()) {
                 repo.updateParentExpansionStatus(conceptId, modelId, "ROOT");
             } else {
-                for (int parentId : resolveDiscoveredConcepts(result.partOf(), conceptId, concept.conceptName(), modelId)) {
+                for (int parentId : resolveDiscoveredConcepts(result.concepts(), conceptId, concept.conceptName(), modelId)) {
                     repo.linkComponent(parentId, conceptId, modelId);
                 }
                 repo.updateParentExpansionStatus(conceptId, modelId, "EXPANDED");

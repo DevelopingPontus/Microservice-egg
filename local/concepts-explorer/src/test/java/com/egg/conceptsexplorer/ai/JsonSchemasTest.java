@@ -47,8 +47,7 @@ class JsonSchemasTest {
     @Test
     void derivesSchemasForAllAiDtoResponseRecords() {
         for (Class<?> dto : List.of(
-                DiscoverComponentsResult.class,
-                DiscoverParentsResult.class,
+                DiscoverConceptsResult.class,
                 ReconcileConceptsResult.class,
                 DuplicateDecision.class,
                 DefineConceptResult.class,

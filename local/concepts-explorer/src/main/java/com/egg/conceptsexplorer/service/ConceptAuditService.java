@@ -74,16 +74,14 @@ public class ConceptAuditService {
             String reason
     ) {}
 
-    public record FlaggedConcept(int conceptId, String fullSlug, String conceptName) {}
-
     public record PluralPair(int singularId, String singularSlug, int pluralId, String pluralSlug, String subjectSlug) {}
 
     public record CrossSubjectDuplicate(String conceptSlug, long count, String locations) {}
 
     public record AuditReport(
             Instant generatedAt,
-            List<FlaggedConcept> camelCaseConcepts,
-            List<FlaggedConcept> sameCategoryAndSubject,
+            List<ConceptView> camelCaseConcepts,
+            List<ConceptView> sameCategoryAndSubject,
             List<PluralPair> pluralPairs,
             List<CrossSubjectDuplicate> crossSubjectDuplicates
     ) {}
@@ -104,19 +102,23 @@ public class ConceptAuditService {
     }
 
     public AuditReport runAudit() {
-        List<FlaggedConcept> camelCase = jdbc.sql("""
-                SELECT concept_id, full_slug, concept_name
+        List<ConceptView> camelCase = jdbc.sql("""
+                SELECT concept_id, full_slug, concept_slug, concept_name, created_at,
+                       subject_id, subject_slug, subject_name,
+                       category_id, category_slug, category_name
                 FROM v_concept_catalog
                 WHERE REGEXP_LIKE(concept_name, '[a-z][A-Z]', 'c')
                 ORDER BY concept_id ASC
-                """).query(FlaggedConcept.class).list();
+                """).query(ConceptView.class).list();
 
-        List<FlaggedConcept> sameCatSub = jdbc.sql("""
-                SELECT concept_id, full_slug, concept_name
+        List<ConceptView> sameCatSub = jdbc.sql("""
+                SELECT concept_id, full_slug, concept_slug, concept_name, created_at,
+                       subject_id, subject_slug, subject_name,
+                       category_id, category_slug, category_name
                 FROM v_concept_catalog
                 WHERE category_slug = subject_slug
                 ORDER BY concept_id ASC
-                """).query(FlaggedConcept.class).list();
+                """).query(ConceptView.class).list();
 
         List<PluralPair> pluralPairs = jdbc.sql("""
                 SELECT c1.id AS singular_id, c1.slug AS singular_slug,

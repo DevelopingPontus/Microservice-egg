@@ -39,16 +39,10 @@ public final class AiDtos {
             String reason
     ) {}
 
-    public record DiscoverComponentsResult(
+    public record DiscoverConceptsResult(
             boolean isValidConcept,
-            boolean isLeaf,
-            List<DiscoveredConcept> composedOf
-    ) {}
-
-    public record DiscoverParentsResult(
-            boolean isValidConcept,
-            boolean isRoot,
-            List<DiscoveredConcept> partOf
+            boolean isBoundary,
+            List<DiscoveredConcept> concepts
     ) {}
 
     public record SuggestedParameterType(
@@ -92,6 +86,4 @@ public final class AiDtos {
             @NullableField String rejectionReason,
             List<ResolvedConceptItem> concepts
     ) {}
-
-    public record ResolveConceptRequest(String query) {}
 }
