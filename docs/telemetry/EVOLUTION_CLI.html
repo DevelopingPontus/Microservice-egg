@@ -3,122 +3,136 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Evolution: Easy Setup &amp; Privacy Controls — Local Fatigue Telemetry</title>
+  <title>Track 5: Cross-Platform Setup &amp; Privacy Controls — Local Fatigue Telemetry</title>
   <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="../docs.css" />
 </head>
 <body>
   <main class="container">
-    <div class="nav">← Back to <a href="index.html">Telemetry Process Docs</a></div>
+    <div class="nav">← Back to <a href="index.html">Local Fatigue Telemetry Docs</a></div>
 
     <header>
-      <h1>Evolution: Easy Setup &amp; Privacy Controls</h1>
-      <p class="goal">
-        <strong>Goal:</strong> Let anyone start, stop, understand, and completely remove the app on macOS, Windows, or Linux without memorizing terminal commands or guessing why a permission is requested.
-      </p>
+      <div class="eyebrow">Track 5 · Developer Experience &amp; Safe Removal</div>
+      <h1>Cross-Platform CLI &amp; Privacy Controls</h1>
+      <div class="meta-row">
+        <span class="pill">macOS · Windows · Linux</span>
+        <span class="pill">uv.lock · Python 3.12</span>
+        <span class="pill">Guided OS Permissions</span>
+        <span class="pill">DELETE-Guarded Wipe</span>
+        <span class="pill">5 Iterations</span>
+      </div>
     </header>
+
+    <article class="snapshot">
+      <div class="node-top">
+        <span class="num">Current State (10-Second Snapshot)</span>
+        <span class="dates">v0.5 · Nov 30 (Beta)</span>
+      </div>
+      <p style="margin-top: 0.6rem;">
+        A single cross-platform Python control center (<code>python cli.py</code>) handles pinned <code>uv</code> installs, starting/stopping collector + Docker dashboards, guided OS permission explanations, optional auto-start on login, and a two-tier Reset menu (baseline reset vs. <code>DELETE</code>-guarded full data wipe).
+      </p>
+      <figure style="margin: 0.75rem 0 0; text-align: center;">
+        <a href="cli-menu.png" target="_blank" rel="noopener">
+          <img src="cli-menu.png" alt="Local Fatigue Telemetry Interactive CLI Menu" style="width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block;" />
+        </a>
+        <figcaption style="margin-top: 0.45rem; font-size: 0.84rem; color: var(--pico-muted-color);">
+          Interactive cross-platform control menu launched via <code>python cli.py</code> (click to open full size).
+        </figcaption>
+      </figure>
+    </article>
+
+    <div class="section-label">How We Got Here (Trigger → Change → Proof)</div>
 
     <section class="path">
       <article class="node">
         <div class="node-top">
-          <span class="ver">v0.1 · Nov 19</span>
-          <h2>Manual Terminal Commands</h2>
+          <span class="ver">v0.1 → v0.2 · Nov 19–20</span>
+          <h2>Manual Multi-Terminal Commands → One-Command Interactive Menu</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Started the Python background app in one terminal window and the Docker dashboards in another.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>Starting the Python collector and Docker stack in separate terminals every morning was error-prone, with no live status view and a packaging error blocking fresh installs.</p>
           </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>Too many steps to remember every morning, no easy way to see what was running, and a packaging error blocked fresh installs until we explicitly listed the app folder in the project config.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Explicitly declared the app package in project config and wrapped start, stop, status, and log inspection into a single interactive launcher (<code>start.sh</code>).</p>
           </div>
-        </div>
-      </article>
-
-      <div class="arrow">↓ Wrapped everything into a single interactive launcher</div>
-
-      <article class="node">
-        <div class="node-top">
-          <span class="ver">v0.2 · Nov 20</span>
-          <h2>One-Command Interactive Menu</h2>
-        </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Created a simple interactive menu (<code>start.sh</code>) that showed live running status and let you start, stop, or inspect logs with a single keypress.</p>
-          </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>macOS still silently blocked keyboard and camera access until three separate system settings were toggled and triggering the camera prompt from a background thread caused macOS to reject it.</p>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Fresh installs succeeded cleanly and daily startup dropped to a single keypress.</p>
           </div>
         </div>
       </article>
 
-      <div class="arrow">↓ Built a guided permissions helper</div>
+      <div class="arrow">↓</div>
 
       <article class="node">
         <div class="node-top">
           <span class="ver">v0.3 · Nov 20</span>
-          <h2>Guided macOS Permissions Helper</h2>
+          <h2>Guided macOS Permissions Helper (Main-Thread Camera Prompt)</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Added a menu option that opens the exact Accessibility, Input Monitoring, and Camera settings screens on macOS and triggers the camera permission pop-up on the main thread so macOS accepts it cleanly.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>macOS silently blocked keyboard and camera access until three separate System Settings toggles were enabled, and triggering the camera prompt from a background thread caused macOS to reject it.</p>
           </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>A shell script couldn't run natively on Windows, didn't support starting automatically on login and didn't give users a clear way to undo changes or wipe local data.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Added a guided helper that opens Accessibility, Input Monitoring, and Camera settings directly and triggers the camera authorization dialog on the main thread.</p>
+          </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>macOS accepts the camera prompt reliably on first run and users know why each permission is requested.</p>
           </div>
         </div>
       </article>
 
-      <div class="arrow">↓ Rebuilt as a cross-platform Python control center</div>
+      <div class="arrow">↓</div>
 
       <article class="node">
         <div class="node-top">
           <span class="ver">v0.4 · Nov 25–27</span>
-          <h2>Cross-Platform Menu, Locked <code>uv</code> Setup &amp; Reset Menu</h2>
+          <h2>Cross-Platform Python CLI, Pinned <code>uv.lock</code> &amp; Auto-Start</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Replaced the shell script with a cross-platform Python menu (<code>cli.py</code>) that works on macOS, Windows, and Linux. Migrated dependency setup to <code>uv</code> with a pinned Python 3.12 lockfile (<code>uv.lock</code>) and automatic <code>venv</code> fallback, plus native auto-start on login, permission explanations, and a Reset menu.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>A Bash script couldn't run natively on Windows, lacked login auto-start, and didn't guarantee identical Python dependencies across machines.</p>
           </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>The Reset menu only cleared anchors and IQRs (leaving old raw data behind), and a simple <code>y/N</code> prompt made it too easy to wipe data by accident.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Rebuilt the launcher in Python (<code>cli.py</code>) for macOS/Windows/Linux, migrated dependencies to <code>uv</code> with a pinned Python 3.12 lockfile (<code>uv.lock</code>) and automatic <code>venv</code> fallback, and added native login auto-start plus a Reset menu.</p>
+          </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Reproducible one-command setup across all three desktop operating systems.</p>
           </div>
         </div>
       </article>
 
-      <div class="arrow">↓ Added full data wipe with explicit DELETE confirmation</div>
+      <div class="arrow">↓</div>
 
       <article class="node final">
         <div class="node-top">
           <span class="ver">v0.5 · Nov 30 (Beta)</span>
-          <h2>Safe Full-Data Wipe &amp; Anchor History Reset</h2>
+          <h2>Two-Tier Reset Menu &amp; Explicit <code>DELETE</code> Guard</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Split the Reset menu into two clear options. One resets your personal-best baselines and history while keeping logs. The other wipes all local database files, guarded by a warning requiring you to type <code>DELETE</code> to confirm.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>The initial Reset option only cleared anchors (leaving raw data behind), while a simple <code>y/N</code> prompt made accidental data wipes too easy.</p>
           </div>
-          <div class="col win">
-            <h4>Why This Meets the Goal</h4>
-            <p>One simple menu handles reproducible setup, daily use, transparency and safe removal on any major desktop operating system without risking accidental data loss.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Split Reset into two explicit actions: (1) reset personal-best baselines/history while keeping logs, or (2) full local database wipe requiring the user to type <code>DELETE</code>.</p>
+          </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Complete transparency and clean full removal without risking accidental loss of weeks of personal history.</p>
           </div>
         </div>
-        <figure style="margin: 1.25rem 0 0; text-align: center;">
-          <a href="cli-menu.png" target="_blank" rel="noopener">
-            <img src="cli-menu.png" alt="Local Fatigue Telemetry Interactive CLI Menu" style="width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block;" />
-          </a>
-          <figcaption style="margin-top: 0.5rem; font-size: 0.85rem; color: var(--muted);">
-            Interactive cross-platform control menu launched via <code>python cli.py</code> (click to open full size).
-          </figcaption>
-        </figure>
       </article>
     </section>
   </main>

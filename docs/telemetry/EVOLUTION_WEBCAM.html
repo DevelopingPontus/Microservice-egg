@@ -3,161 +3,148 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Evolution: Privacy-First Camera Tracking — Local Fatigue Telemetry</title>
+  <title>Track 3: Privacy-First Camera Tracking — Local Fatigue Telemetry</title>
   <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="../docs.css" />
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+  </script>
 </head>
 <body>
   <main class="container">
-    <div class="nav">← Back to <a href="index.html">Telemetry Process Docs</a></div>
+    <div class="nav">← Back to <a href="index.html">Local Fatigue Telemetry Docs</a></div>
 
     <header>
-      <h1>Evolution: Privacy-First Camera Tracking</h1>
-      <p class="goal">
-        <strong>Goal:</strong> Detect physical signs of sleepiness (heavy eyelids, slow blinks, yawning, and subtle pulse changes) with zero video ever saved. Without leaving the webcam on all day and without recording anyone else in the room.
-      </p>
+      <div class="eyebrow">Track 3 · Computer Vision &amp; Bystander Privacy</div>
+      <h1>On-Demand Privacy-First Camera Tracking</h1>
+      <div class="meta-row">
+        <span class="pill">Off by Default (LED Off)</span>
+        <span class="pill">60s In-Memory Bursts</span>
+        <span class="pill">Zero Video Saved</span>
+        <span class="pill">Bystander Auto-Pause</span>
+        <span class="pill">5 Iterations</span>
+      </div>
     </header>
+
+    <article class="snapshot">
+      <div class="node-top">
+        <span class="num">Current State (10-Second Snapshot)</span>
+        <span class="dates">v0.5 · Nov 30 (Beta)</span>
+      </div>
+      <p style="margin-top: 0.6rem;">
+        Detects heavy eyelids, blink rate, yawning, and subtle rPPG pulse (52+ BPM) with <strong>zero images or video ever written to disk</strong>. The webcam stays off most of the day, wakes only for 60-second confirmation bursts (with a 10-minute cooldown), scales eye geometry for widescreen webcams, and pauses immediately if a second face enters desk range.
+      </p>
+      <div class="diagram-box">
+        <pre class="mermaid">
+flowchart LR
+    OFF(["Camera Off\n(LED off)"]) --> TRIG{"60s Check\n(FatigueEvaluator)"}
+    TRIG -->|"Normal / Idle"| OFF
+    TRIG -->|"Drift / Silent"| COOL{"10m Cooldown\nElapsed?"}
+    COOL -->|"No"| OFF
+    COOL -->|"Yes"| BURST["60s Burst\n(20Hz in-memory)"]
+    BURST --> FILTER{"Valid Frame?\nluma &gt;= 40 · 1 face · yaw &lt;= 0.35"}
+    FILTER -->|"No (discard)"| BURST
+    FILTER -->|"Yes"| QUEUE["Queue Metrics\n(EAR, MAR, pitch, 30s rPPG)"]
+    BURST -->|"60s done: release()"| OFF
+        </pre>
+      </div>
+    </article>
+
+    <div class="section-label">How We Got Here (Trigger → Change → Proof)</div>
 
     <section class="path">
       <article class="node">
         <div class="node-top">
-          <span class="ver">v0.1 · Nov 19</span>
-          <h2>Pop-Up Reaction Tests + Always-On Camera</h2>
+          <span class="ver">v0.1 → v0.2 · Nov 19</span>
+          <h2>100% Passive Mode, 20Hz Frame Counting &amp; True Observed Time</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Started with both pop-up reaction-time tests and a continuously running camera reader that processed frames in memory and discarded them immediately.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>Pop-up reaction-time tests interrupted deep work; 1-second snapshots missed quick eyelid droops; and dividing blink counts by 15 minutes even when your face was visible for 2 minutes skewed blink rates.</p>
           </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>Pop-up tests interrupted deep work, the exact thing the app was supposed to protect. We removed pop-up tests completely so the system stays 100% passive.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Removed pop-up tests completely, switched eye-closure measurement to all 20 frames/second in memory, and normalized blink rate strictly by actual face-visible minutes.</p>
           </div>
-        </div>
-      </article>
-
-      <div class="arrow">↓ Caught two subtle measurement biases in testing</div>
-
-      <article class="node">
-        <div class="node-top">
-          <span class="ver">v0.2 · Nov 19</span>
-          <h2>Full-Speed Frame Counting &amp; True Observed Time</h2>
-        </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Fixed two measurement flaws found during review: eye-closure percentage was previously estimated from 1-second snapshots which missed quick droops. Blink rate was divided by 15 minutes even if the camera only saw your face for 2 minutes. Updated both to measurements across all 20 frames per second and only the minutes your face was actually visible.</p>
-          </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>Keeping the webcam on all day felt intrusive and drained laptop battery. Dim rooms or looking away at a second monitor still produced noisy readings.</p>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Zero workflow interruptions and accurate eye-closure and blink-rate readings regardless of breaks away from the desk.</p>
           </div>
         </div>
       </article>
 
-      <div class="arrow">↓ Switched from always-on to brief on-demand check-ins</div>
+      <div class="arrow">↓</div>
 
       <article class="node">
         <div class="node-top">
           <span class="ver">v0.3 · Nov 22</span>
-          <h2>60-Second On-Demand Checks + Lighting &amp; Head-Angle Filters</h2>
+          <h2>60-Second On-Demand Bursts + Lighting &amp; Head-Angle Gates</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Changed the camera to stay completely off by default. It now wakes up for a brief 60-second check when needed. Also added filters to ignore dim lighting or when your head is turned away.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>An always-on webcam felt intrusive and drained laptop battery; dim lighting and looking at a second monitor injected noisy readings.</p>
           </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>Flickering room lights could still fool the camera-based pulse reading. If a coworker or family member walked behind the desk, their face could enter the frame.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Switched the camera to off-by-default (waking only for 60s confirmation bursts with a 10-minute cooldown) and rejected frames with low brightness (<code>luma &lt; 40</code>) or turned heads (<code>yaw &gt; 0.35</code>).</p>
+          </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Camera LED stays dark most of the day while preserving targeted sleepiness confirmation when passive signals drift.</p>
           </div>
         </div>
       </article>
 
-      <div class="arrow">↓ Added signal clarity check &amp; bystander privacy guard</div>
+      <div class="arrow">↓</div>
 
       <article class="node">
         <div class="node-top">
           <span class="ver">v0.4 · Nov 24–25</span>
-          <h2>Pulse Clarity Filter, Desk-Range Limit &amp; Bystander Pause</h2>
+          <h2>Pulse Clarity Filter, 1.5m Desk-Range Limit &amp; Bystander Pause</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Added a signal-clarity check that rejects pulse readings when room lighting flickers. Limited tracking to roughly 1.5 meters, and added a bystander privacy guard that immediately skips any frame where two or more faces are within range.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>Flickering room lights fooled rPPG pulse readings, and a coworker or family member walking behind the desk could enter the frame.</p>
           </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>Live 8-day data showed blinks almost never registered (only 1 closed-eye frame out of 7,665) because the face-tracking library stretched vertical eye height on widescreen (16:9) cameras, making open eyes read much taller than they really were. Pulse readings also piled up at the 45 beats-per-minute floor.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Added a signal-clarity check to discard flicker-corrupted pulse windows, restricted tracking to ~1.5m desk range, and added a bystander guard that drops any frame containing 2+ faces.</p>
+          </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Bystanders are never measured and lighting flicker no longer creates phantom pulse spikes.</p>
           </div>
         </div>
       </article>
 
-      <div class="arrow">↓ Fixed widescreen eye proportions &amp; raised pulse floor to 52 BPM</div>
+      <div class="arrow">↓</div>
 
       <article class="node final">
         <div class="node-top">
           <span class="ver">v0.5 · Nov 30 (Beta)</span>
-          <h2>Widescreen-Accurate Blinks &amp; Cleaner Pulse Band</h2>
+          <h2>Widescreen Aspect-Ratio Fix &amp; 52 BPM Pulse Floor</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Scaled eye and mouth measurements to match real camera proportions so blinks and eyelid closure register accurately on widescreen webcams. Raised the minimum pulse cutoff from 45 to 52 beats per minute.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>An 8-day live dataset showed only 1 closed-eye frame out of 7,665 because normalized landmark coordinates stretched vertical eye height on 16:9 widescreen cameras, and pulse readings piled up at the 45 BPM floor.</p>
           </div>
-          <div class="col win">
-            <h4>Why This Meets the Goal</h4>
-            <p>The camera stays off most of the day. Zero images or video are ever written to disk. Blinks and drowsiness register accurately on any webcam aspect ratio, and anyone walking by is never measured.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Scaled eye (EAR) and mouth (MAR) landmark distances by actual frame aspect ratio and raised the rPPG lower frequency bound from 45 to 52 BPM.</p>
+          </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Blinks and eyelid droops register accurately on any webcam aspect ratio and resting pulse stays cleanly inside physiological bounds.</p>
           </div>
         </div>
-        <figure style="margin: 1.25rem 0 0;">
-          <div style="padding: 1rem; background: rgba(15, 23, 42, 0.75); border: 1px solid var(--border); border-radius: 10px; text-align: center; overflow-x: auto;">
-            <div class="mermaid">
-flowchart TD
-    OFF(["Camera Off (LED off)"])
-    TRIG{"Every 60s Check&lt;br/&gt;(FatigueEvaluator)"}
-    COOL{"10m Cooldown&lt;br/&gt;Elapsed?"}
-    BURST["60s Burst (20Hz&lt;br/&gt;in-memory capture)"]
-    FILTER{"Valid Frame?&lt;br/&gt;(luma &gt;= 40, face, yaw &lt;= 0.35)"}
-    QUEUE["Queue Metrics&lt;br/&gt;(EAR, MAR, pitch, 30s rPPG)"]
-
-    OFF --&gt; TRIG
-    TRIG --&gt;|"Normal / Idle"| OFF
-    TRIG --&gt;|"Drift / Silent Active"| COOL
-    COOL --&gt;|"No (within 10m)"| OFF
-    COOL --&gt;|"Yes"| BURST
-    BURST --&gt; FILTER
-    FILTER --&gt;|"No (discarded)"| BURST
-    FILTER --&gt;|"Yes"| QUEUE
-    QUEUE --&gt;|"&lt; 60s"| BURST
-    BURST --&gt;|"60s done: cap.release()"| OFF
-            </div>
-          </div>
-          <figcaption style="margin-top: 0.55rem; font-size: 0.85rem; color: var(--muted); text-align: center;">
-            On-demand webcam state machine — stays off by default and wakes only for 60s confirmation bursts.
-          </figcaption>
-        </figure>
       </article>
     </section>
   </main>
-  <script type="module">
-    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
-    mermaid.initialize({
-      startOnLoad: true,
-      theme: 'base',
-      flowchart: { useMaxWidth: true, nodeSpacing: 95, rankSpacing: 30 },
-      themeVariables: {
-        fontSize: '15px',
-        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-        primaryColor: '#1e293b',
-        primaryTextColor: '#f8fafc',
-        primaryBorderColor: '#38bdf8',
-        lineColor: '#94a3b8',
-        edgeLabelBackground: '#0f172a',
-        tertiaryColor: '#0f172a',
-      },
-    });
-  </script>
 </body>
 </html>

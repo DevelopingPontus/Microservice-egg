@@ -3,61 +3,69 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Evolution: Live Dashboards &amp; System Health — Local Fatigue Telemetry</title>
+  <title>Track 4: Live Dashboards &amp; System Health — Local Fatigue Telemetry</title>
   <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="../docs.css" />
 </head>
 <body>
   <main class="container">
-    <div class="nav">← Back to <a href="index.html">Telemetry Process Docs</a></div>
+    <div class="nav">← Back to <a href="index.html">Local Fatigue Telemetry Docs</a></div>
 
     <header>
-      <h1>Evolution: Live Dashboards &amp; System Health</h1>
-      <p class="goal">
-        <strong>Goal:</strong> Shows charts of user fatigue and app health in separate dashboards. Survives computer restarts.
-      </p>
+      <div class="eyebrow">Track 4 · Prometheus, Grafana &amp; Observability</div>
+      <h1>Live Dashboards &amp; System Health Monitoring</h1>
+      <div class="meta-row">
+        <span class="pill">Prometheus v3.2.1 · 65d</span>
+        <span class="pill">Grafana 11.5.2 (Read-Only)</span>
+        <span class="pill">3 Dedicated Dashboards</span>
+        <span class="pill">5 Iterations</span>
+      </div>
     </header>
+
+    <article class="snapshot">
+      <div class="node-top">
+        <span class="num">Current State (10-Second Snapshot)</span>
+        <span class="dates">v0.5 · Dec 1 (Beta)</span>
+      </div>
+      <p style="margin-top: 0.6rem;">
+        A pinned, read-only Docker stack (Prometheus <code>v3.2.1</code> + Grafana <code>11.5.2</code>) with persistent 65-day storage and zero duplicated chart math. Splits personal <strong>Fatigue</strong>, <strong>Energy &amp; Fatigue Horizons</strong> (24h / 7d / 30d), and <strong>DevOps Health</strong> into three clean views.
+      </p>
+      <figure style="margin: 0.75rem 0 0; text-align: center;">
+        <a href="grafana-dashboard.png" target="_blank" rel="noopener">
+          <img src="grafana-dashboard.png" alt="Live Local Fatigue Telemetry Grafana Dashboard" style="width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block;" />
+        </a>
+        <figcaption style="margin-top: 0.45rem; font-size: 0.84rem; color: var(--pico-muted-color);">
+          Live read-only Grafana dashboard (click to open full size).
+        </figcaption>
+      </figure>
+    </article>
+
+    <div class="section-label">How We Got Here (Trigger → Change → Proof)</div>
 
     <section class="path">
       <article class="node">
         <div class="node-top">
-          <span class="ver">v0.1 · Nov 19</span>
-          <h2>Single Combined Dashboard</h2>
+          <span class="ver">v0.1 → v0.2 · Nov 19–20</span>
+          <h2>Split Personal vs. DevOps Dashboards &amp; Fixed Idle-Gap Blank Charts</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Connected the local app to a local metrics collector and built one Grafana dashboard showing typing, mouse, and camera charts all on one screen.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>App-health metrics cluttered the personal fatigue screen, and a single idle <code>NaN</code> reading could blank out an entire 30-day Grafana trend chart.</p>
           </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>Technical app-health numbers cluttered the personal fatigue view, and whenever the computer sat idle for a while, a single empty reading could turn an entire 30-day chart blank.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Separated application health into its own DevOps dashboard, filtered idle <code>NaN</code> gaps out of queries, and fixed a config filename clash.</p>
           </div>
-        </div>
-      </article>
-
-      <div class="arrow">↓ Split personal view from system health &amp; fixed blank-chart bug</div>
-
-      <article class="node">
-        <div class="node-top">
-          <span class="ver">v0.2 · Nov 19–20</span>
-          <h2>Two Separate Dashboards &amp; Idle-Gap Fix</h2>
-        </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Moved application health metrics onto their own dashboard so personal fatigue charts stayed clean. Filtered out empty idle gaps so charts never went blank, and fixed a config filename clash that triggered editor warnings.</p>
-          </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>Restarting Docker wiped out all historical chart data, and anonymous local visitors were given full edit permissions on the dashboard by default.</p>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Personal fatigue charts stay clutter-free and remain continuous across coffee breaks and overnight sleep.</p>
           </div>
         </div>
-        <figure style="margin: 1rem 0 0;">
+        <figure style="margin: 0.9rem 0 0;">
           <div class="diagram-box">
             <svg viewBox="0 0 760 140" width="100%" style="display: block; height: auto;" role="img" aria-label="Idle-gap blank chart bug in v0.1 vs continuous filtered chart in v0.2">
-              <!-- Left: v0.1 broken by idle gap -->
               <rect x="14" y="14" width="340" height="112" rx="10" fill="#1e293b" stroke="#f87171" stroke-width="1.5" />
               <text x="184" y="36" text-anchor="middle" fill="#f87171" font-size="12" font-weight="700">v0.1 · Idle Gap Broke the Chart</text>
               <line x1="34" y1="106" x2="334" y2="106" stroke="#475569" stroke-width="1" />
@@ -66,10 +74,8 @@
               <text x="181" y="79" text-anchor="middle" fill="#f87171" font-size="10">Idle NaN gap</text>
               <text x="282" y="79" text-anchor="middle" fill="#64748b" font-size="10">(Chart blank)</text>
 
-              <!-- Arrow -->
               <text x="380" y="76" text-anchor="middle" fill="#94a3b8" font-size="20">→</text>
 
-              <!-- Right: v0.2 filtered idle gaps -->
               <rect x="406" y="14" width="340" height="112" rx="10" fill="#1e293b" stroke="#34d399" stroke-width="1.5" />
               <text x="576" y="36" text-anchor="middle" fill="#34d399" font-size="12" font-weight="700">v0.2 · Idle Gaps Filtered Cleanly</text>
               <line x1="426" y1="106" x2="726" y2="106" stroke="#475569" stroke-width="1" />
@@ -77,75 +83,76 @@
               <text x="570" y="96" text-anchor="middle" fill="#94a3b8" font-size="10">Active sessions stay clean &amp; readable</text>
             </svg>
           </div>
-          <figcaption style="margin-top: 0.45rem; font-size: 0.84rem; color: var(--pico-muted-color); text-align: center;">
-            Filtering out idle NaN readings prevented a single coffee break from blanking out a 30-day trend chart.
-          </figcaption>
         </figure>
       </article>
 
-      <div class="arrow">↓ Added persistent 35-day storage &amp; read-only viewing</div>
+      <div class="arrow">↓</div>
 
       <article class="node">
         <div class="node-top">
           <span class="ver">v0.3 · Nov 22</span>
-          <h2>35-Day Persistent History &amp; Read-Only Mode</h2>
+          <h2>Persistent Storage Volume &amp; Read-Only Viewer Mode</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Added a dedicated persistent storage volume keeping 35 days of history safely across restarts, and locked local Grafana viewing to read-only so charts can't be accidentally broken.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>Restarting Docker wiped historical time-series data, and anonymous local visitors had full edit permissions on provisioned dashboards.</p>
           </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>Some charts were still doing their own extra smoothing inside Grafana, which meant the dashboard could slightly disagree with the alert rules, and new users couldn't tell how close they were to finishing the 7-day learning period.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Mounted a persistent Docker volume for Prometheus TSDB history and locked local Grafana anonymous access to read-only Viewer mode.</p>
+          </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Metrics survive container restarts and reboots, and charts cannot be broken by accidental clicks.</p>
           </div>
         </div>
       </article>
 
-      <div class="arrow">↓ Made one single source of truth &amp; redesigned around clear states</div>
+      <div class="arrow">↓</div>
 
       <article class="node">
         <div class="node-top">
           <span class="ver">v0.4 · Nov 24–27</span>
-          <h2>Single Source of Truth, Pinned Stack &amp; Timezone-Aware Alerts</h2>
+          <h2>Single Source of Truth &amp; Pinned Container Stack</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Removed duplicate math from Grafana so every chart reads the exact same pre-calculated numbers as the alerts. Reorganized the layout around the clear state clusters, active alerts, and contributing signals, pinned explicit Prometheus (<code>v3.2.1</code>) and Grafana (<code>11.5.2</code>) container versions.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>Extra smoothing inside Grafana panels caused charts to disagree with Prometheus alert rules, and unpinned <code>latest</code> tags risked silent breaking changes.</p>
           </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>There was no way to see whether your personal-best anchors were slowly improving or degrading over time without plotting raw numbers in mixed units.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Removed duplicate Grafana math so charts read the exact pre-calculated Prometheus rules as alerts, reorganized panels around the 4 state clusters, and pinned Prometheus <code>v3.2.1</code> and Grafana <code>11.5.2</code>.</p>
+          </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>100% agreement between dashboard panels and firing alerts, with reproducible container builds.</p>
           </div>
         </div>
       </article>
 
-      <div class="arrow">↓ Added normalized daily anchor-trend panels (zero raw values)</div>
+      <div class="arrow">↓</div>
 
       <article class="node final">
         <div class="node-top">
           <span class="ver">v0.5 · Nov 30 – Dec 1 (Beta)</span>
           <h2>Simple % Drift, Horizons Dashboard &amp; 65-Day Retention</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Cleaned up the alert and chart rules into 5 clear sections using simple <code>%</code> drift (positive is worse, negative is better) and removed the redundant live-feedback panel. Added a dedicated <strong>Energy &amp; Fatigue Horizons</strong> dashboard comparing Now vs. Last 24h, This Week vs. Last Week, and This Month vs. Last Month. Extended chart history to 65 days, and saved weekly averages permanently in the local database for long-term insights.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>Mixed raw units made it hard to see whether personal-best baselines were slowly improving or degrading across weeks and months.</p>
           </div>
-          <div class="col win">
-            <h4>Why This Meets the Goal</h4>
-            <p>Charts and alerts stay easy to read without raw units. You can see both your current state and longer weekly or monthly shifts. Technical health stays neatly separated.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Standardized all 5 alert/chart sections on normalized <code>%</code> drift (positive = worse), added an <strong>Energy &amp; Fatigue Horizons</strong> dashboard (Now vs. 24h, This Week vs. Last Week, This Month vs. Last Month), extended Prometheus retention to 65 days, and persisted weekly summaries in SQLite.</p>
+          </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Immediate readability with zero raw-unit clutter, long-term trend visibility across months, and clean separation from DevOps health metrics.</p>
           </div>
         </div>
-        <figure style="margin: 1.25rem 0 0; text-align: center;">
-          <a href="grafana-dashboard.png" target="_blank" rel="noopener">
-            <img src="grafana-dashboard.png" alt="Live Local Fatigue Telemetry Grafana Dashboard" style="width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block;" />
-          </a>
-          <figcaption style="margin-top: 0.5rem; font-size: 0.85rem; color: var(--muted);">
-            Live Local Fatigue Telemetry dashboard in Grafana (click to open full size).
-          </figcaption>
-        </figure>
       </article>
     </section>
   </main>

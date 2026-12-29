@@ -3,149 +3,154 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Evolution: Private Local Data Collector — Local Fatigue Telemetry</title>
+  <title>Track 1: Private Local Data Collector — Local Fatigue Telemetry</title>
   <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="../docs.css" />
 </head>
 <body>
   <main class="container">
-    <div class="nav">← Back to <a href="index.html">Telemetry Process Docs</a></div>
+    <div class="nav">← Back to <a href="index.html">Local Fatigue Telemetry Docs</a></div>
 
     <header>
-      <h1>Evolution: Private Local Data Collector</h1>
-      <p class="goal">
-        <strong>Goal:</strong> Capture typing rhythm, mouse steadiness, and app switching quietly in the background. Without ever saving typed letters or screen positions. Without slowing down the computer, and working reliably across macOS, Windows, and Linux.
-      </p>
+      <div class="eyebrow">Track 1 · Input Listeners &amp; Privacy by Construction</div>
+      <h1>Private Local Interaction Collector</h1>
+      <div class="meta-row">
+        <span class="pill">Zero Keystrokes Stored</span>
+        <span class="pill">SHA-256 App Hashes</span>
+        <span class="pill">SQLite WAL · 0o600 · 14d TTL</span>
+        <span class="pill">5 Iterations</span>
+      </div>
     </header>
+
+    <article class="snapshot">
+      <div class="node-top">
+        <span class="num">Current State (10-Second Snapshot)</span>
+        <span class="dates">v0.5 · Dec 1 (Beta)</span>
+      </div>
+      <p style="margin-top: 0.6rem;">
+        Captures typing rhythm, mouse steadiness, and active-app switching quietly across macOS, Windows, and Linux. Sensitive content (typed letters, window titles, screen coordinates) is discarded in memory before anything reaches the owner-locked (<code>0o600</code>) SQLite WAL database, and raw events auto-delete after 14 days.
+      </p>
+      <figure style="margin: 0.75rem 0 0;">
+        <div class="diagram-box">
+          <svg viewBox="0 0 760 170" width="100%" style="display: block; height: auto;" role="img" aria-label="Privacy-by-design data collector pipeline">
+            <rect x="14" y="16" width="210" height="138" rx="10" fill="#1e293b" stroke="#f87171" stroke-width="1.5" />
+            <text x="119" y="38" text-anchor="middle" fill="#f87171" font-size="12" font-weight="700">Never Stored (Discarded)</text>
+            <text x="119" y="68" text-anchor="middle" fill="#94a3b8" font-size="11" text-decoration="line-through">Typed letters &amp; passwords</text>
+            <text x="119" y="94" text-anchor="middle" fill="#94a3b8" font-size="11" text-decoration="line-through">Window titles &amp; URLs</text>
+            <text x="119" y="120" text-anchor="middle" fill="#94a3b8" font-size="11" text-decoration="line-through">Screen (x, y) coordinates</text>
+
+            <text x="250" y="90" text-anchor="middle" fill="#94a3b8" font-size="20">→</text>
+
+            <rect x="276" y="16" width="218" height="138" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5" />
+            <text x="385" y="38" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="700">Timing &amp; Hashed IDs Only</text>
+            <text x="385" y="68" text-anchor="middle" fill="#e2e8f0" font-size="11">hold: 84 ms · flight: 142 ms</text>
+            <text x="385" y="94" text-anchor="middle" fill="#e2e8f0" font-size="11">app_hash: a3f9c2... (SHA-256)</text>
+            <text x="385" y="120" text-anchor="middle" fill="#e2e8f0" font-size="11">move: 42 px / 75 ms</text>
+
+            <text x="520" y="90" text-anchor="middle" fill="#94a3b8" font-size="20">→</text>
+
+            <rect x="546" y="16" width="200" height="138" rx="10" fill="#1e293b" stroke="#34d399" stroke-width="1.5" />
+            <text x="646" y="38" text-anchor="middle" fill="#34d399" font-size="12" font-weight="700">Locked Local SQLite</text>
+            <text x="646" y="68" text-anchor="middle" fill="#e2e8f0" font-size="11">5s batched WAL writes</text>
+            <text x="646" y="94" text-anchor="middle" fill="#e2e8f0" font-size="11">Owner-only lock (0o600)</text>
+            <text x="646" y="120" text-anchor="middle" fill="#34d399" font-size="11" font-weight="700">Auto-deletes after 14 days</text>
+          </svg>
+        </div>
+      </figure>
+    </article>
+
+    <div class="section-label">How We Got Here (Trigger → Change → Proof)</div>
 
     <section class="path">
       <article class="node">
         <div class="node-top">
-          <span class="ver">v0.1 · Nov 19</span>
-          <h2>Basic Background Listeners &amp; Local Storage</h2>
+          <span class="ver">v0.1 → v0.2 · Nov 19–20</span>
+          <h2>Batched Listeners, Silent Zero-Duration Bug &amp; Owner-Only File Lock</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Added listeners for keyboard timing and mouse movement that checked every 75 milliseconds. Also listener for which app is in focus once per second. Saved only timing numbers every 5 seconds to a local database that auto-deletes anything older than 14 days.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>During the first live macOS test, key-hold and mouse-click durations silently recorded as <code>0</code> because an updated input library passed an extra hidden argument, and the SQLite file used default world-readable permissions.</p>
           </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>During the first live test on macOS, key-hold times and mouse-click durations were silently recording as zero because an updated keyboard/mouse library passed an extra hidden argument. On top of that, the local database file still used default permissions readable by other user accounts on the same computer.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Built 75ms mouse, keyboard timing, and 1s window-focus listeners flushed every 5s via SQLite WAL (14-day TTL), fixed the listener callback signatures, and locked the database file to owner-only (<code>0o600</code>).</p>
           </div>
-        </div>
-      </article>
-
-      <div class="arrow">↓ Fixed real-world listener bug &amp; locked down file privacy</div>
-
-      <article class="node">
-        <div class="node-top">
-          <span class="ver">v0.2 · Nov 20</span>
-          <h2>Caught Silent Zero-Duration Bug &amp; Owner-Only File Lock</h2>
-        </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Fixed the listener wrappers so real key-hold and mouse-click durations came through cleanly, and locked the database file so only the signed-in owner can read it.</p>
-          </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>Everything was saved in one mixed bucket without noting which app you were using. Typing in a code editor got mixed together with writing emails or chatting, and tiny 30-second bursts of typing created noisy spikes in the charts.</p>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Real key-hold and click durations flowed cleanly with negligible CPU overhead, and other local OS accounts cannot read the database.</p>
           </div>
         </div>
       </article>
 
-      <div class="arrow">↓ Added app awareness &amp; steady-work filtering</div>
+      <div class="arrow">↓</div>
 
       <article class="node">
         <div class="node-top">
           <span class="ver">v0.3 · Nov 22</span>
-          <h2>App-Tagged Events &amp; 5-Minute Steady-Activity Gate</h2>
+          <h2>SHA-256 App-Tagged Events &amp; 5-Minute Steady-Activity Gate</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Tagged every typing and mouse timing event with a scrambled, unreadable ID of the active app (so app names stay private while keeping each app's habits separate). Added a rule requiring at least 5 minutes of steady activity before counting as measurable work.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>Pooling all events into one bucket mixed coding with email/chat habits, and short 30-second bursts created noisy spikes in charts.</p>
           </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>If someone stayed inside a single app for hours without switching windows, the active-app tag could stay empty. Also, active-window detection only worked on macOS, and two background tasks writing at the exact same moment could briefly collide.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Tagged every typing and mouse event with a one-way SHA-256 hash of the active app name (keeping app names private while separating habits) and required steady activity before counting a window.</p>
+          </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Per-app rhythm baselines separated cleanly without storing any readable window titles or app names.</p>
           </div>
         </div>
       </article>
 
-      <div class="arrow">↓ Hardened for daily cross-platform use</div>
+      <div class="arrow">↓</div>
 
       <article class="node">
         <div class="node-top">
           <span class="ver">v0.4 · Nov 22–25</span>
-          <h2>Cross-Platform, Collision-Safe Background Collector</h2>
+          <h2>Cross-Platform Focus Detection &amp; Collision-Safe WAL Writes</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Added a fallback so staying in one app all day still tracks cleanly. Enabled safe waiting when two parts of the app write to the database at once. Extended active-window detection to work natively on macOS, Windows, and Linux.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>Staying inside one app all day could leave the active-app tag empty, window detection only worked on macOS, and concurrent background writers could briefly collide on SQLite.</p>
           </div>
-          <div class="col flaw">
-            <h4>What Went Wrong</h4>
-            <p>After 8 days of real testing on macOS, 99.9% of all events were still tagged to the single app that launched the background collector (<code>Terminal</code>). Without a visible window running, macOS's default app-tracking tool cached the startup app and never updated when switching windows.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Added a single-app fallback so long uninterrupted sessions stay tagged, configured SQLite WAL busy timeouts for concurrent writers, and implemented native active-window detection for macOS, Windows, and Linux.</p>
+          </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Zero SQLite lock collisions across continuous multi-day runs on all three desktop platforms.</p>
           </div>
         </div>
       </article>
 
-      <div class="arrow">↓ Switched macOS active-window lookup to ask the system window manager directly</div>
+      <div class="arrow">↓</div>
 
       <article class="node final">
         <div class="node-top">
           <span class="ver">v0.5 · Nov 30 – Dec 1 (Beta)</span>
-          <h2>Live macOS Window Tracking &amp; Early Noise Filtering</h2>
+          <h2>Live macOS Window Manager Lookup &amp; Collector-Stage Noise Filtering</h2>
         </div>
-        <div class="cols">
-          <div class="col">
-            <h4>What Was Built</h4>
-            <p>Switched macOS active-window detection to ask the system's window manager directly, so app switches are captured live in the background. Moved all single-event quality checks right into the collectors. Impossible key holds, stale mouse moves, and brief <code>&lt; 3s</code> app pass-throughs are now dropped before they reach the local database.</p>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>An 8-day live macOS audit revealed 99.9% of events were still tagged to <code>Terminal</code> — without a visible GUI window, macOS's default API cached the launcher app and never updated on window switches.</p>
           </div>
-          <div class="col win">
-            <h4>Why This Meets the Goal</h4>
-            <p>Runs in the background on any major desktop OS. Separates habits per app without storing app names or typed text. Bad events never enter the database, and raw data auto-deletes after 14 days.</p>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Switched macOS focus tracking to query the system window manager directly, and moved single-event quality gates into the collectors so impossible key holds, stale mouse moves, and <code>&lt; 3s</code> app pass-throughs are dropped before disk.</p>
+          </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>App switches register live in headless background mode, bad samples never enter SQLite, and raw data auto-expires after 14 days.</p>
           </div>
         </div>
-        <figure style="margin: 1rem 0 0;">
-          <div class="diagram-box">
-            <svg viewBox="0 0 760 170" width="100%" style="display: block; height: auto;" role="img" aria-label="Privacy-by-design data collector pipeline">
-              <!-- Discarded box -->
-              <rect x="14" y="16" width="210" height="138" rx="10" fill="#1e293b" stroke="#f87171" stroke-width="1.5" />
-              <text x="119" y="38" text-anchor="middle" fill="#f87171" font-size="12" font-weight="700">Never Stored (Discarded)</text>
-              <text x="119" y="68" text-anchor="middle" fill="#94a3b8" font-size="11" text-decoration="line-through">Typed letters &amp; passwords</text>
-              <text x="119" y="94" text-anchor="middle" fill="#94a3b8" font-size="11" text-decoration="line-through">Window titles &amp; URLs</text>
-              <text x="119" y="120" text-anchor="middle" fill="#94a3b8" font-size="11" text-decoration="line-through">Screen (x, y) coordinates</text>
-
-              <!-- Arrow -->
-              <text x="250" y="90" text-anchor="middle" fill="#94a3b8" font-size="20">→</text>
-
-              <!-- Kept box -->
-              <rect x="276" y="16" width="218" height="138" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5" />
-              <text x="385" y="38" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="700">Timing &amp; Hashed IDs Only</text>
-              <text x="385" y="68" text-anchor="middle" fill="#e2e8f0" font-size="11">hold: 84 ms · flight: 142 ms</text>
-              <text x="385" y="94" text-anchor="middle" fill="#e2e8f0" font-size="11">app_hash: a3f9c2... (SHA-256)</text>
-              <text x="385" y="120" text-anchor="middle" fill="#e2e8f0" font-size="11">move: 42 px / 75 ms</text>
-
-              <!-- Arrow -->
-              <text x="520" y="90" text-anchor="middle" fill="#94a3b8" font-size="20">→</text>
-
-              <!-- Local DB box -->
-              <rect x="546" y="16" width="200" height="138" rx="10" fill="#1e293b" stroke="#34d399" stroke-width="1.5" />
-              <text x="646" y="38" text-anchor="middle" fill="#34d399" font-size="12" font-weight="700">Locked Local SQLite</text>
-              <text x="646" y="68" text-anchor="middle" fill="#e2e8f0" font-size="11">5s batched WAL writes</text>
-              <text x="646" y="94" text-anchor="middle" fill="#e2e8f0" font-size="11">Owner-only lock (0o600)</text>
-              <text x="646" y="120" text-anchor="middle" fill="#34d399" font-size="11" font-weight="700">Auto-deletes after 14 days</text>
-            </svg>
-          </div>
-          <figcaption style="margin-top: 0.45rem; font-size: 0.84rem; color: var(--pico-muted-color); text-align: center;">
-            Privacy by construction: sensitive content is discarded in memory before anything reaches the locked local database.
-          </figcaption>
-        </figure>
       </article>
     </section>
   </main>

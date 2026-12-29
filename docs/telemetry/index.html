@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Beta (In Testing) — Local Fatigue Telemetry</title>
+  <title>Local Fatigue Telemetry — Engineering Process Docs</title>
   <meta name="description" content="100% local, privacy-preserving fatigue telemetry collector, 90-day personal-best baseline engine, and Prometheus + Grafana observability stack." />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Local Fatigue Telemetry — EGG Process Docs" />
@@ -17,6 +17,10 @@
   <link rel="icon" type="image/png" href="../egg-logo-clean.png" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css" />
   <link rel="stylesheet" href="../docs.css" />
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+  </script>
 </head>
 <body>
   <main class="container">
@@ -24,160 +28,139 @@
       <a href="../index.html">← Back to EGG Process Docs</a>
       <a href="https://github.com/DevelopingPontus/Microservice-egg" target="_blank" rel="noopener">GitHub Repo →</a>
     </nav>
+
     <header>
       <div style="display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap;">
         <img src="../egg-logo-clean.png" alt="EGG Logo" style="width: 84px; height: 84px; border-radius: 18px; border: 2px solid rgba(56, 189, 248, 0.45); object-fit: cover; flex-shrink: 0;" />
         <div style="flex: 1; min-width: 240px;">
-          <div class="eyebrow">Process Docs · Beta (In Testing)</div>
+          <div class="eyebrow">Engineering Process Docs · Beta (In Testing)</div>
           <h1>Local Fatigue Telemetry</h1>
         </div>
       </div>
       <p class="subtitle" style="margin-top: 0.9rem;">
-        A 100% private desktop app that notices when you are getting tired, sleepy, distracted or stressed. Below are the five goals this project delivers, and the process to get each one right.
+        A 100% local, privacy-preserving desktop telemetry system that detects <strong>Mental Fatigue, Sleepiness, Acute Stress, and Distraction</strong> against your own 90-day personal-best baselines — storing zero keystrokes, window titles, or video frames.
       </p>
       <div class="meta-row">
-        <span class="pill">5 Active Goals · Beta</span>
+        <span class="pill">Python 3.12 · uv Lockfile</span>
+        <span class="pill">SQLite WAL (0o600 · 14d TTL)</span>
+        <span class="pill">Prometheus + Grafana (65d)</span>
+        <span class="pill">macOS · Windows · Linux</span>
         <span class="pill">Nov 19 – Dec 1</span>
-        <span class="pill">100% Local &amp; Private</span>
       </div>
     </header>
+
+    <article class="snapshot">
+      <div class="node-top">
+        <span class="num">30-Second Overview</span>
+        <span class="dates">Runtime Architecture &amp; Quickstart</span>
+      </div>
+      <div class="diagram-box">
+        <pre class="mermaid">
+flowchart LR
+    KS["Keystrokes\nhold, flight, backspace"] --> BW["BatchWriter\n5s executemany"]
+    MS["Mouse\n75ms moves, clicks"] --> BW
+    WF["Window Focus\n1s poll, &gt;60s idle"] --> BW
+    WC["Webcam (On-Demand)\n60s burst, 10m cooldown"] --> BW
+    BW --> RAW[("SQLite WAL\nraw_* (14d TTL)")]
+    RAW --> EV["FatigueEvaluator\n60s loop, 15m window"]
+    EV -->|"log + daily anchors"| PERM[("SQLite Permanent\nfatigue_log &amp; app_anchors")]
+    EV -.->|"drift / silent"| WC
+    EV -->|"scrape :9105"| PROM["Prometheus :9090\nDrift, Patterns &amp; Alerts"]
+    PROM --> GF["Grafana (Read-Only)\nFatigue · Horizons · Health"]
+        </pre>
+      </div>
+      <figure style="margin: 0.9rem 0;">
+        <a href="grafana-dashboard.png" target="_blank" rel="noopener">
+          <img src="grafana-dashboard.png" alt="Live Local Fatigue Telemetry Grafana Dashboard" style="width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block;" />
+        </a>
+        <figcaption style="margin-top: 0.45rem; font-size: 0.84rem; color: var(--pico-muted-color); text-align: center;">
+          Live read-only Grafana dashboard comparing real-time % drift against 90-day personal-best baselines (click to open full size).
+        </figcaption>
+      </figure>
+      <div class="run-box">
+        <strong>Run locally (1 command — launches guided cross-platform control menu):</strong>
+        <pre><code>cd local/telemetry &amp;&amp; python cli.py</code></pre>
+      </div>
+    </article>
+
+    <div class="section-label">5 Engineering Deep-Dives (Outcome First → Trigger / Change / Proof)</div>
 
     <section class="goals">
       <article class="goal-card">
         <div class="card-top">
-          <span class="num">Goal 1 · Beta</span>
+          <span class="num">Track 1 · Data Collector</span>
           <span class="dates">Nov 19 – Dec 1</span>
         </div>
-        <h2>Interaction Data Collector</h2>
+        <h2>Private Local Interaction Collector</h2>
         <p class="delivers">
-          <strong>What it delivers:</strong> Records how you type, use the mouse and swap between applications. Defines what good data for measurements is and discards the rest.
+          <strong>Outcome:</strong> Captures typing rhythm, mouse steadiness, and SHA-256 app-hashed focus switches across macOS/Windows/Linux, dropping noise before write and auto-expiring raw SQLite WAL data after 14 days.
         </p>
         <div class="card-footer">
           <span class="iters">5 iterations</span>
-          <a class="cta" href="EVOLUTION_COLLECTOR.html">See how we got here →</a>
+          <a class="cta" href="EVOLUTION_COLLECTOR.html">Read engineering path →</a>
         </div>
       </article>
 
       <article class="goal-card">
         <div class="card-top">
-          <span class="num">Goal 2 · Beta</span>
+          <span class="num">Track 2 · Evaluation Engine</span>
           <span class="dates">Nov 19 – Dec 1</span>
         </div>
-        <h2>Personalized Fatigue Evaluation</h2>
+        <h2>90-Day Personal-Best Fatigue Evaluation</h2>
         <p class="delivers">
-          <strong>What it delivers:</strong> Compares each metric to your rested values or fixed safety limits, depending on the metric.
+          <strong>Outcome:</strong> Replaces opaque 0–100 scores and drifting averages with simple <code>%</code> drift against per-app 90-day personal-best anchors across 4 clear cognitive states.
         </p>
         <div class="card-footer">
           <span class="iters">6 iterations</span>
-          <a class="cta" href="EVOLUTION_EVALUATION.html">See how we got here →</a>
+          <a class="cta" href="EVOLUTION_EVALUATION.html">Read engineering path →</a>
         </div>
       </article>
 
       <article class="goal-card">
         <div class="card-top">
-          <span class="num">Goal 3 · Beta</span>
-          <span class="dates">Nov 19 – Dec 1</span>
+          <span class="num">Track 3 · Computer Vision</span>
+          <span class="dates">Nov 19 – Nov 30</span>
         </div>
-        <h2>On-Demand Camera Tracking</h2>
+        <h2>On-Demand Privacy-First Camera Tracking</h2>
         <p class="delivers">
-          <strong>What it delivers:</strong> Measures eye closure, blink rate, yawning, and subtle pulse. But only during brief 60-second check-ins. Keeping the camera off the rest of the time and pausing automatically if a second person walks into proximity of camera readings.
+          <strong>Outcome:</strong> Camera stays off by default, wakes only for 60s in-memory checks (widescreen-scaled blinks, yawns, 52+ BPM rPPG pulse), and pauses instantly if a bystander enters desk range.
         </p>
         <div class="card-footer">
           <span class="iters">5 iterations</span>
-          <a class="cta" href="EVOLUTION_WEBCAM.html">See how we got here →</a>
+          <a class="cta" href="EVOLUTION_WEBCAM.html">Read engineering path →</a>
         </div>
       </article>
 
       <article class="goal-card">
         <div class="card-top">
-          <span class="num">Goal 4 · Beta</span>
+          <span class="num">Track 4 · Observability</span>
           <span class="dates">Nov 19 – Dec 1</span>
         </div>
-        <h2>Live Dashboards &amp; System Health Monitoring</h2>
+        <h2>Prometheus + Grafana Dashboards &amp; Health</h2>
         <p class="delivers">
-          <strong>What it delivers:</strong> Read-only local dashboards that show your personal fatigue state and tracking app health.
+          <strong>Outcome:</strong> Read-only pinned Grafana + Prometheus stack (65-day retention) with single-source-of-truth <code>%</code> drift alerts, 24h/7d/30d Horizons view, and separate DevOps health monitoring.
         </p>
-        <a href="grafana-dashboard.png" target="_blank" rel="noopener" style="display: block; margin-bottom: 0.9rem;">
-          <img src="grafana-dashboard.png" alt="Live Local Fatigue Telemetry Grafana Dashboard" style="width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block;" />
-        </a>
         <div class="card-footer">
           <span class="iters">5 iterations</span>
-          <a class="cta" href="EVOLUTION_OBSERVABILITY.html">See how we got here →</a>
+          <a class="cta" href="EVOLUTION_OBSERVABILITY.html">Read engineering path →</a>
         </div>
       </article>
 
       <article class="goal-card">
         <div class="card-top">
-          <span class="num">Goal 5 · Beta</span>
-          <span class="dates">Nov 19 – Dec 1</span>
+          <span class="num">Track 5 · Setup &amp; Privacy UX</span>
+          <span class="dates">Nov 19 – Nov 30</span>
         </div>
-        <h2>Easy Cross-Platform Setup &amp; Privacy Controls</h2>
+        <h2>Cross-Platform CLI &amp; Safe Reset Controls</h2>
         <p class="delivers">
-          <strong>What it delivers:</strong> A guided menu for macOS, Windows, and Linux that starts everything with one command. Explains why each device permission is needed, sets up optional auto-start on login, and includes a reset option to remove everything cleanly.
+          <strong>Outcome:</strong> One-command Python control menu (<code>cli.py</code>) with locked <code>uv</code> setup, guided OS permission helpers, optional auto-start on login, and a <code>DELETE</code>-guarded full wipe.
         </p>
-        <a href="cli-menu.png" target="_blank" rel="noopener" style="display: block; margin-bottom: 0.9rem;">
-          <img src="cli-menu.png" alt="Local Fatigue Telemetry Interactive CLI Menu" style="width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block;" />
-        </a>
         <div class="card-footer">
           <span class="iters">5 iterations</span>
-          <a class="cta" href="EVOLUTION_CLI.html">See how we got here →</a>
+          <a class="cta" href="EVOLUTION_CLI.html">Read engineering path →</a>
         </div>
       </article>
-    </section>
-
-    <section style="background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem 1.5rem; margin-top: 1.5rem;">
-      <div style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); margin-bottom: 0.65rem;">End-to-End Runtime Pipeline</div>
-      <div style="padding: 0.75rem; background: rgba(15, 23, 42, 0.75); border: 1px solid var(--border); border-radius: 10px; overflow-x: auto; text-align: center;">
-        <div class="mermaid">
-%%{init: {'flowchart': {'nodeSpacing': 75, 'rankSpacing': 25}}}%%
-flowchart LR
-    KS["Keystrokes&lt;br/&gt;hold, flight, backspace"]
-    MS["Mouse&lt;br/&gt;75ms moves, clicks"]
-    WF["Window Focus&lt;br/&gt;1s poll, &gt;60s idle"]
-    WC["Webcam (On-Demand)&lt;br/&gt;60s burst, 10m cooldown"]
-    BW["BatchWriter&lt;br/&gt;5s executemany"]
-    RAW[("SQLite WAL&lt;br/&gt;raw_* (14d)")]
-    EV["FatigueEvaluator&lt;br/&gt;60s loop, 15m window"]
-    PERM[("SQLite Permanent&lt;br/&gt;fatigue_log &amp; app_anchors")]
-    PROM["Prometheus :9090&lt;br/&gt;Drift, Patterns &amp; Alerts"]
-    GF1["Grafana&lt;br/&gt;Fatigue Dashboard"]
-    GF2["Grafana&lt;br/&gt;Horizons (24h/7d/30d)"]
-    GF3["Grafana&lt;br/&gt;DevOps Health"]
-
-    KS --&gt; BW
-    MS --&gt; BW
-    WF --&gt; BW
-    WC --&gt; BW
-    BW --&gt; RAW
-    RAW --&gt; EV
-    EV --&gt;|"log + daily anchors"| PERM
-    PERM --&gt;|"zero-cost gauges"| EV
-    EV -.-&gt;|"drift / silent"| WC
-    EV --&gt;|"scrape :9105"| PROM
-    PROM --&gt; GF1
-    PROM --&gt; GF2
-    PROM --&gt; GF3
-        </div>
-      </div>
     </section>
   </main>
-  <script type="module">
-    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
-    mermaid.initialize({
-      startOnLoad: true,
-      theme: 'base',
-      flowchart: { useMaxWidth: true, nodeSpacing: 95, rankSpacing: 30 },
-      themeVariables: {
-        fontSize: '15px',
-        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-        primaryColor: '#1e293b',
-        primaryTextColor: '#f8fafc',
-        primaryBorderColor: '#38bdf8',
-        lineColor: '#94a3b8',
-        edgeLabelBackground: '#0f172a',
-        tertiaryColor: '#0f172a',
-      },
-    });
-  </script>
 </body>
 </html>
