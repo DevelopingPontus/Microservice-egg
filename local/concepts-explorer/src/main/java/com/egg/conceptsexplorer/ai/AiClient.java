@@ -263,6 +263,13 @@ public class AiClient {
     }
 
     public <T> T callStructured(
+            PromptTemplates.PromptPair prompt,
+            String schemaName,
+            Class<T> responseType) {
+        return callStructured(prompt.system(), prompt.user(), schemaName, responseType);
+    }
+
+    public <T> T callStructured(
             String systemPrompt,
             String userPrompt,
             String schemaName,

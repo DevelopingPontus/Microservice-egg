@@ -1,13 +1,15 @@
 package com.egg.conceptsexplorer.ai;
 
 /**
- * Single source of truth for shared LLM prompt rules and system prompt templates.
+ * Single source of truth for shared LLM prompt rules and paired (system, user) prompt templates.
  * Every prompt follows the same Input -> Task -> Rules structure using positive-only rules.
- * All slugs are computed deterministically in Java from plain text names.
+ * System and user messages stay separate over HTTP to preserve prompt caching.
  */
 public final class PromptTemplates {
 
     private PromptTemplates() {}
+
+    public record PromptPair(String system, String user) {}
 
     // 1. Gatekeeping & Scope
     public static final String RULE_FACTUAL_ONLY =
@@ -31,6 +33,105 @@ public final class PromptTemplates {
     // 5. Prose & Conciseness
     public static final String RULE_CONCISE_PROSE =
             "- Keep explanations objective, context-free, and concise (1-2 clear sentences).";
+
+    // ============================================================
+    // PAIRED (SYSTEM + USER) PROMPT BUILDERS
+    // ============================================================
+
+    public static PromptPair resolve(String query, String existingCategories, String existingSubjects, String candidates) {
+        String user = """
+                Requested query: %s
+                Existing categories: %s
+                Existing subjects: %s
+                Closest existing concepts:
+                %s
+                """.formatted(
+                query,
+                existingCategories,
+                existingSubjects,
+                (candidates == null || candidates.isBlank()) ? "(none)" : candidates);
+        return new PromptPair(resolveSystemPrompt(), user);
+    }
+
+    public static PromptPair expandComponents(
+            String conceptName,
+            String categoryName,
+            String subjectName,
+            String parentContext,
+            String existingCategories,
+            String existingSubjects) {
+        String user = """
+                Concept: %s
+                Category: %s
+                Subject: %s
+                Parent concepts (and their other children):
+                %s
+                Existing categories: %s
+                Existing subjects: %s
+                """.formatted(conceptName, categoryName, subjectName, parentContext, existingCategories, existingSubjects);
+        return new PromptPair(expandComponentsSystemPrompt(), user);
+    }
+
+    public static PromptPair expandParents(
+            String conceptName,
+            String categoryName,
+            String subjectName,
+            String existingCategories,
+            String existingSubjects) {
+        String user = """
+                Concept: %s
+                Category: %s
+                Subject: %s
+                Existing categories: %s
+                Existing subjects: %s
+                """.formatted(conceptName, categoryName, subjectName, existingCategories, existingSubjects);
+        return new PromptPair(expandParentsSystemPrompt(), user);
+    }
+
+    public static PromptPair defineConcept(String conceptName, String categoryName, String subjectName) {
+        String user = "Concept: %s (Category: %s, Subject: %s)".formatted(conceptName, categoryName, subjectName);
+        return new PromptPair(defineConceptSystemPrompt(), user);
+    }
+
+    public static PromptPair suggestParameters(
+            String conceptName, String categoryName, String subjectName, String existingParamTypes) {
+        String user = """
+                Concept: %s (Category: %s, Subject: %s)
+                Existing parameter types: %s
+                """.formatted(conceptName, categoryName, subjectName, existingParamTypes);
+        return new PromptPair(suggestParametersSystemPrompt(), user);
+    }
+
+    public static PromptPair explainRelation(
+            String parentName, String parentSubject, String childName, String childSubject, String existingTags) {
+        String user = """
+                Parent concept: %s (%s)
+                Child concept: %s (%s)
+                Existing purposeTag values: %s
+                """.formatted(parentName, parentSubject, childName, childSubject, existingTags);
+        return new PromptPair(explainRelationSystemPrompt(), user);
+    }
+
+    public static PromptPair crystallizeParameter(
+            String conceptName, String subjectName, String paramName, String paramDescription) {
+        String user = """
+                Concept: %s (Subject: %s)
+                Parameter: %s — %s
+                """.formatted(conceptName, subjectName, paramName, paramDescription);
+        return new PromptPair(crystallizeParameterSystemPrompt(), user);
+    }
+
+    public static PromptPair reconcileConcepts(String candidateBlock) {
+        return new PromptPair(reconcileConceptsSystemPrompt(), candidateBlock);
+    }
+
+    public static PromptPair adjudicateDuplicate(String duplicateGroupBlock) {
+        return new PromptPair(adjudicateDuplicateSystemPrompt(), duplicateGroupBlock);
+    }
+
+    // ============================================================
+    // SYSTEM PROMPTS
+    // ============================================================
 
     public static String resolveSystemPrompt() {
         return """

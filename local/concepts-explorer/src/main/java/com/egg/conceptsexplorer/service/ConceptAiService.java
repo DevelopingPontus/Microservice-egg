@@ -59,21 +59,12 @@ public class ConceptAiService {
         String subjectsList = helpers.existingSubjectsCsv();
         String candidateList = helpers.candidateConceptsList(rawQuery, 10);
 
-        String systemPrompt = PromptTemplates.resolveSystemPrompt();
-        String userPrompt = """
-                Requested query: %s
-                Existing categories: %s
-                Existing subjects: %s
-                Closest existing concepts:
-                %s
-                """.formatted(
+        var prompt = PromptTemplates.resolve(
                 rawQuery.trim(),
-                categoriesList.isEmpty() ? "(none yet - create a clean broad categorySlug)" : categoriesList,
-                subjectsList.isEmpty() ? "(none yet - create a clean subjectSlug)" : subjectsList,
-                candidateList.isEmpty() ? "(none)" : candidateList);
-
-        ResolveConceptsResult result = gemini.callStructured(
-                systemPrompt, userPrompt, "resolve_concepts", ResolveConceptsResult.class);
+                categoriesList.isEmpty() ? "(none yet)" : categoriesList,
+                subjectsList.isEmpty() ? "(none yet)" : subjectsList,
+                candidateList);
+        ResolveConceptsResult result = gemini.callStructured(prompt, "resolve_concepts", ResolveConceptsResult.class);
 
         if (!result.isValidQuery() || result.concepts() == null || result.concepts().isEmpty()) {
             String reason = (result.rejectionReason() != null && !result.rejectionReason().isBlank())
@@ -117,17 +108,8 @@ public class ConceptAiService {
         }
 
         try {
-            String systemPrompt = PromptTemplates.expandComponentsSystemPrompt();
             String parentContext = helpers.formatParentContexts(helpers.loadParentContexts(conceptId, modelId));
-            String userPrompt = """
-                    Concept: %s
-                    Category: %s
-                    Subject: %s
-                    Parent concepts (and their other children):
-                    %s
-                    Existing categories: %s
-                    Existing subjects: %s
-                    """.formatted(
+            var prompt = PromptTemplates.expandComponents(
                     concept.conceptName(),
                     concept.categoryName(),
                     concept.subjectName(),
@@ -136,7 +118,7 @@ public class ConceptAiService {
                     helpers.existingSubjectsCsvForModel(modelId));
 
             DiscoverComponentsResult result = gemini.callStructured(
-                    systemPrompt, userPrompt, "discover_components", DiscoverComponentsResult.class);
+                    prompt, "discover_components", DiscoverComponentsResult.class);
 
             if (result.isLeaf() || result.composedOf() == null || result.composedOf().isEmpty()) {
                 repo.updateExpansionStatus(conceptId, modelId, "LEAF");
@@ -166,18 +148,15 @@ public class ConceptAiService {
         }
 
         try {
-            String systemPrompt = PromptTemplates.expandParentsSystemPrompt();
-            String userPrompt = """
-                    Concept: %s
-                    Category: %s
-                    Subject: %s
-                    Existing categories: %s
-                    Existing subjects: %s
-                    """.formatted(concept.conceptName(), concept.categoryName(), concept.subjectName(),
-                    helpers.existingCategoriesCsvForModel(modelId), helpers.existingSubjectsCsvForModel(modelId));
+            var prompt = PromptTemplates.expandParents(
+                    concept.conceptName(),
+                    concept.categoryName(),
+                    concept.subjectName(),
+                    helpers.existingCategoriesCsvForModel(modelId),
+                    helpers.existingSubjectsCsvForModel(modelId));
 
             DiscoverParentsResult result = gemini.callStructured(
-                    systemPrompt, userPrompt, "discover_parents", DiscoverParentsResult.class);
+                    prompt, "discover_parents", DiscoverParentsResult.class);
 
             if (result.isRoot() || result.partOf() == null || result.partOf().isEmpty()) {
                 repo.updateParentExpansionStatus(conceptId, modelId, "ROOT");
@@ -207,12 +186,9 @@ public class ConceptAiService {
             return existingDef.get();
         }
 
-        String systemPrompt = PromptTemplates.defineConceptSystemPrompt();
-        String userPrompt = "Concept: %s (Category: %s, Subject: %s)"
-                .formatted(concept.conceptName(), concept.categoryName(), concept.subjectName());
-
-        DefineConceptResult result = gemini.callStructured(
-                systemPrompt, userPrompt, "define_concept", DefineConceptResult.class);
+        var prompt = PromptTemplates.defineConcept(
+                concept.conceptName(), concept.categoryName(), concept.subjectName());
+        DefineConceptResult result = gemini.callStructured(prompt, "define_concept", DefineConceptResult.class);
 
         repo.saveDefinition(conceptId, modelId, result.definition().trim(), result.purpose().trim());
         if (result.aliases() != null) {
@@ -236,14 +212,10 @@ public class ConceptAiService {
                 .map(pt -> pt.slug() + " [" + pt.parameterGroup() + "] (" + pt.name() + ")")
                 .collect(Collectors.joining(", "));
 
-        String systemPrompt = PromptTemplates.suggestParametersSystemPrompt();
-        String userPrompt = """
-                Concept: %s (Category: %s, Subject: %s)
-                Existing parameter types: %s
-                """.formatted(concept.conceptName(), concept.categoryName(), concept.subjectName(), existingParamTypes);
-
+        var prompt = PromptTemplates.suggestParameters(
+                concept.conceptName(), concept.categoryName(), concept.subjectName(), existingParamTypes);
         SuggestParametersResult result = gemini.callStructured(
-                systemPrompt, userPrompt, "suggest_parameters", SuggestParametersResult.class);
+                prompt, "suggest_parameters", SuggestParametersResult.class);
 
         List<ParameterTypeItem> suggested = new ArrayList<>();
         if (result.parameterTypes() != null) {
@@ -273,15 +245,10 @@ public class ConceptAiService {
                 .map(LookupItem::slug)
                 .collect(Collectors.joining(", "));
 
-        String systemPrompt = PromptTemplates.explainRelationSystemPrompt();
-        String userPrompt = """
-                Parent concept: %s (%s)
-                Child concept: %s (%s)
-                Existing purposeTagSlug values: %s
-                """.formatted(parent.conceptName(), parent.subjectName(), child.conceptName(), child.subjectName(), existingTags);
-
+        var prompt = PromptTemplates.explainRelation(
+                parent.conceptName(), parent.subjectName(), child.conceptName(), child.subjectName(), existingTags);
         ExplainRelationResult result = gemini.callStructured(
-                systemPrompt, userPrompt, "explain_relation", ExplainRelationResult.class);
+                prompt, "explain_relation", ExplainRelationResult.class);
 
         int modelId = helpers.getActiveModelId();
         if (result.purposes() != null) {
@@ -307,14 +274,10 @@ public class ConceptAiService {
         ParameterTypeItem paramType = repo.findParameterTypeBySlug(parameterTypeSlug)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Parameter type not found"));
 
-        String systemPrompt = PromptTemplates.crystallizeParameterSystemPrompt();
-        String userPrompt = """
-                Concept: %s (Subject: %s)
-                Parameter: %s — %s
-                """.formatted(concept.conceptName(), concept.subjectName(), paramType.name(), paramType.description());
-
+        var prompt = PromptTemplates.crystallizeParameter(
+                concept.conceptName(), concept.subjectName(), paramType.name(), paramType.description());
         CrystallizeParameterResult result = gemini.callStructured(
-                systemPrompt, userPrompt, "crystallize_parameter", CrystallizeParameterResult.class);
+                prompt, "crystallize_parameter", CrystallizeParameterResult.class);
 
         repo.addConceptParameter(conceptId, paramType.id(), result.value().trim());
         return repo.findParametersOf(conceptId);
@@ -407,8 +370,7 @@ public class ConceptAiService {
                 }
             }
             ReconcileConceptsResult rec = gemini.callStructured(
-                    PromptTemplates.reconcileConceptsSystemPrompt(),
-                    prompt.toString(),
+                    PromptTemplates.reconcileConcepts(prompt.toString()),
                     "reconcile_concepts",
                     ReconcileConceptsResult.class);
             if (rec != null && rec.matches() != null) {

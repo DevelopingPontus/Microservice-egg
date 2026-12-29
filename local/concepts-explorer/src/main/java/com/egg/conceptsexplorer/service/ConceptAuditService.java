@@ -291,8 +291,7 @@ public class ConceptAuditService {
         }
 
         DuplicateDecision decision = client.callStructured(
-                PromptTemplates.adjudicateDuplicateSystemPrompt(),
-                prompt.toString(),
+                PromptTemplates.adjudicateDuplicate(prompt.toString()),
                 "adjudicate_duplicate",
                 DuplicateDecision.class);
 
