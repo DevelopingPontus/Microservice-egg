@@ -34,19 +34,17 @@ class AutoExploreSchedulerTest {
 
     @BeforeEach
     void setUp() {
+        var freeExplorer = new ModelExplorer(
+                "free", repo, freeAiService, freeClient, 3, false, ModelExplorer.Pricing.FREE, "DevOps");
+        var paidExplorer = new ModelExplorer(
+                "mistral", repo, paidAiService, paidClient, 3, true, ModelExplorer.Pricing.MISTRAL_5_FLASH, "DevOps");
         scheduler = new AutoExploreScheduler(
-                repo,
-                freeAiService,
+                List.of(freeExplorer, paidExplorer),
                 freeClient,
-                paidAiService,
-                paidClient,
                 true,
                 "immediate",
-                3,
-                3,
                 "00:00",
-                5,
-                "DevOps"
+                5
         );
     }
 
@@ -103,13 +101,15 @@ class AutoExploreSchedulerTest {
 
     @Test
     void setTokenBudgetThrowsWhenMistralNotConfigured() {
+        var freeOnly = new ModelExplorer(
+                "free", repo, freeAiService, freeClient, 3, false, ModelExplorer.Pricing.FREE, "DevOps");
         var noPaidScheduler = new AutoExploreScheduler(
-                repo, freeAiService, freeClient, null, null,
-                true, "immediate", 3, 3, "00:00", 5, "DevOps"
+                List.of(freeOnly), freeClient, true, "immediate", "00:00", 5
         );
 
         assertThrows(IllegalStateException.class, () -> noPaidScheduler.setTokenBudget(10_000));
         assertFalse(noPaidScheduler.getStatus().paidConfigured());
+        assertEquals(1, noPaidScheduler.getStatus().models().size());
     }
 
     @Test
