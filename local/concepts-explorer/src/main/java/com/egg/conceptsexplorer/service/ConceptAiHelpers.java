@@ -1,18 +1,15 @@
 package com.egg.conceptsexplorer.service;
 
 import com.egg.conceptsexplorer.ai.AiClient;
-import com.egg.conceptsexplorer.model.ConceptModels.*;
 import com.egg.conceptsexplorer.repository.ConceptRepository;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.Locale;
 import java.util.OptionalInt;
-import java.util.stream.Collectors;
 
 /**
- * Atomic, reusable helper operations for ConceptAiService.
- * Public for direct JUnit testing while kept private inside ConceptAiService.
+ * Atomic, reusable string/slug normalization and canonical DB upsert helpers.
+ * Prompt formatting lives in {@link com.egg.conceptsexplorer.ai.PromptTemplates}.
  */
 @Component
 public class ConceptAiHelpers {
@@ -38,6 +35,12 @@ public class ConceptAiHelpers {
                 .replaceAll("^-+|-+$", "");
     }
 
+    public String toSlug(String input, int maxLen) {
+        String slug = toSlug(input);
+        if (slug.length() <= maxLen) return slug;
+        return slug.substring(0, maxLen).replaceAll("-+$", "");
+    }
+
     public String toTitle(String slug) {
         if (slug == null || slug.isBlank()) return "";
         String[] parts = slug.split("-");
@@ -56,56 +59,13 @@ public class ConceptAiHelpers {
     }
 
     // ============================================================
-    // ATOMIC DB CONTEXT & UPSERT OPERATIONS
+    // ATOMIC DB UPSERT OPERATIONS
     // ============================================================
 
     public int getActiveModelId() {
         return repo.findOrCreateModel(
                 gemini.getProvider(),
                 AiClient.normalizeModelName(gemini.getModelName(), gemini.getTemperature().orElse(null)));
-    }
-
-    public String existingCategoriesCsv() {
-        return repo.findAllCategories().stream()
-                .map(LookupItem::slug)
-                .collect(Collectors.joining(", "));
-    }
-
-    public String existingSubjectsCsv() {
-        return repo.findAllSubjects().stream()
-                .map(SubjectItem::slug)
-                .collect(Collectors.joining(", "));
-    }
-
-    public String existingCategoriesCsvForModel(int modelId) {
-        String csv = String.join(", ", repo.findCategorySlugsForModel(modelId));
-        return csv.isEmpty() ? "(none yet)" : csv;
-    }
-
-    public String existingSubjectsCsvForModel(int modelId) {
-        String csv = String.join(", ", repo.findSubjectSlugsForModel(modelId));
-        return csv.isEmpty() ? "(none yet)" : csv;
-    }
-
-    public String formatParentContexts(List<ParentContextRow> rows) {
-        if (rows == null || rows.isEmpty()) return "(none yet)";
-        return rows.stream()
-                .map(row -> {
-                    if (row.otherChildren() == null || row.otherChildren().isBlank()) {
-                        return "- " + row.parentName();
-                    }
-                    String limited = java.util.Arrays.stream(row.otherChildren().split(", "))
-                            .limit(10)
-                            .collect(Collectors.joining(", "));
-                    return "- " + row.parentName() + " (other children: " + limited + ")";
-                })
-                .collect(Collectors.joining("\n"));
-    }
-
-    public String candidateConceptsList(String rawQuery, int limit) {
-        return repo.findCandidatesFullText(rawQuery, limit).stream()
-                .map(c -> c.conceptId() + ": " + c.fullSlug() + " (" + c.conceptName() + ")")
-                .collect(Collectors.joining("\n"));
     }
 
     /**
@@ -115,11 +75,11 @@ public class ConceptAiHelpers {
     public OptionalInt upsertCanonicalConcept(String rawCategory, String rawSubject, String rawName) {
         if (rawName == null || rawName.isBlank()) return OptionalInt.empty();
 
-        String conceptSlug = truncate(toSlug(rawName), 150);
+        String conceptSlug = toSlug(rawName, 150);
         if (conceptSlug.isEmpty()) return OptionalInt.empty();
 
-        String catSlug = truncate(toSlug(rawCategory), 120);
-        String subSlug = truncate(toSlug(rawSubject), 120);
+        String catSlug = toSlug(rawCategory, 120);
+        String subSlug = toSlug(rawSubject, 120);
         if (catSlug.isEmpty()) catSlug = "general";
         if (subSlug.isEmpty()) subSlug = "general";
 

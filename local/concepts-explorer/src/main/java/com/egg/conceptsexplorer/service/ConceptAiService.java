@@ -55,15 +55,11 @@ public class ConceptAiService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Query must not be blank");
         }
 
-        String categoriesList = helpers.existingCategoriesCsv();
-        String subjectsList = helpers.existingSubjectsCsv();
-        String candidateList = helpers.candidateConceptsList(rawQuery, 10);
+        List<String> categories = repo.findAllCategories().stream().map(LookupItem::slug).toList();
+        List<String> subjects = repo.findAllSubjects().stream().map(SubjectItem::slug).toList();
+        List<ConceptView> candidates = repo.findCandidatesFullText(rawQuery, 10);
 
-        var prompt = PromptTemplates.resolve(
-                rawQuery.trim(),
-                categoriesList.isEmpty() ? "(none yet)" : categoriesList,
-                subjectsList.isEmpty() ? "(none yet)" : subjectsList,
-                candidateList);
+        var prompt = PromptTemplates.resolve(rawQuery.trim(), categories, subjects, candidates);
         ResolveConceptsResult result = gemini.callStructured(prompt, "resolve_concepts", ResolveConceptsResult.class);
 
         if (!result.isValidQuery() || result.concepts() == null || result.concepts().isEmpty()) {
@@ -108,14 +104,13 @@ public class ConceptAiService {
         }
 
         try {
-            String parentContext = helpers.formatParentContexts(repo.findParentContexts(conceptId, modelId));
             var prompt = PromptTemplates.expandComponents(
                     concept.conceptName(),
                     concept.categoryName(),
                     concept.subjectName(),
-                    parentContext,
-                    helpers.existingCategoriesCsvForModel(modelId),
-                    helpers.existingSubjectsCsvForModel(modelId));
+                    repo.findParentContexts(conceptId, modelId),
+                    repo.findCategorySlugsForModel(modelId),
+                    repo.findSubjectSlugsForModel(modelId));
 
             DiscoverConceptsResult result = gemini.callStructured(
                     prompt, "discover_components", DiscoverConceptsResult.class);
@@ -152,8 +147,8 @@ public class ConceptAiService {
                     concept.conceptName(),
                     concept.categoryName(),
                     concept.subjectName(),
-                    helpers.existingCategoriesCsvForModel(modelId),
-                    helpers.existingSubjectsCsvForModel(modelId));
+                    repo.findCategorySlugsForModel(modelId),
+                    repo.findSubjectSlugsForModel(modelId));
 
             DiscoverConceptsResult result = gemini.callStructured(
                     prompt, "discover_parents", DiscoverConceptsResult.class);
@@ -362,8 +357,8 @@ public class ConceptAiService {
                         .append(") | aliases: ").append(aliasesStr).append("\n  Candidates:\n");
                 for (ConceptView cand : entry.getValue()) {
                     NeighborSummary ns = neighborsById.get(cand.conceptId());
-                    String candParents = limitCsv(ns != null ? ns.parents() : null, 6);
-                    String candChildren = limitCsv(ns != null ? ns.children() : null, 6);
+                    String candParents = PromptTemplates.limitCsv(ns != null ? ns.parents() : null, 6);
+                    String candChildren = PromptTemplates.limitCsv(ns != null ? ns.children() : null, 6);
                     prompt.append("    - id=").append(cand.conceptId()).append(": ")
                             .append(cand.conceptName()).append(" (").append(cand.categoryName())
                             .append(" / ").append(cand.subjectName()).append(")")
@@ -439,13 +434,6 @@ public class ConceptAiService {
             }
         }
         return finalIds;
-    }
-
-    private static String limitCsv(String csv, int maxItems) {
-        if (csv == null || csv.isBlank()) return "(none)";
-        return java.util.Arrays.stream(csv.split(", "))
-                .limit(maxItems)
-                .collect(Collectors.joining(", "));
     }
 
     public FocalConceptResponse buildFocal(int conceptId, Integer structureModelId, Integer definitionModelId) {

@@ -1,8 +1,14 @@
 package com.egg.conceptsexplorer.ai;
 
+import com.egg.conceptsexplorer.model.ConceptModels.*;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
+
 /**
- * Single source of truth for shared LLM prompt rules and paired (system, user) prompt templates.
- * Every prompt follows the same Input -> Task -> Rules structure using positive-only rules.
+ * Single source of truth for shared LLM prompt rules, data-to-prompt formatters,
+ * and paired (system, user) prompt templates.
  * System and user messages stay separate over HTTP to preserve prompt caching.
  */
 public final class PromptTemplates {
@@ -35,10 +41,49 @@ public final class PromptTemplates {
             "- Keep explanations objective, context-free, and concise (1-2 clear sentences).";
 
     // ============================================================
+    // DATA-TO-PROMPT FORMATTERS
+    // ============================================================
+
+    public static String formatParentContexts(List<ParentContextRow> rows) {
+        if (rows == null || rows.isEmpty()) return "(none yet)";
+        return rows.stream()
+                .map(row -> {
+                    if (row.otherChildren() == null || row.otherChildren().isBlank()) {
+                        return "- " + row.parentName();
+                    }
+                    return "- " + row.parentName() + " (other children: " + limitCsv(row.otherChildren(), 10) + ")";
+                })
+                .collect(Collectors.joining("\n"));
+    }
+
+    public static String formatCandidateConcepts(List<ConceptView> candidates) {
+        if (candidates == null || candidates.isEmpty()) return "(none)";
+        return candidates.stream()
+                .map(c -> c.conceptId() + ": " + c.fullSlug() + " (" + c.conceptName() + ")")
+                .collect(Collectors.joining("\n"));
+    }
+
+    public static String formatSlugsCsv(List<String> slugs) {
+        if (slugs == null || slugs.isEmpty()) return "(none yet)";
+        return String.join(", ", slugs);
+    }
+
+    public static String limitCsv(String csv, int maxItems) {
+        if (csv == null || csv.isBlank()) return "(none)";
+        return Arrays.stream(csv.split(", "))
+                .limit(maxItems)
+                .collect(Collectors.joining(", "));
+    }
+
+    // ============================================================
     // PAIRED (SYSTEM + USER) PROMPT BUILDERS
     // ============================================================
 
-    public static PromptPair resolve(String query, String existingCategories, String existingSubjects, String candidates) {
+    public static PromptPair resolve(
+            String query,
+            List<String> existingCategories,
+            List<String> existingSubjects,
+            List<ConceptView> candidates) {
         String user = """
                 Requested query: %s
                 Existing categories: %s
@@ -47,9 +92,9 @@ public final class PromptTemplates {
                 %s
                 """.formatted(
                 query,
-                existingCategories,
-                existingSubjects,
-                (candidates == null || candidates.isBlank()) ? "(none)" : candidates);
+                formatSlugsCsv(existingCategories),
+                formatSlugsCsv(existingSubjects),
+                formatCandidateConcepts(candidates));
         return new PromptPair(resolveSystemPrompt(), user);
     }
 
@@ -57,9 +102,9 @@ public final class PromptTemplates {
             String conceptName,
             String categoryName,
             String subjectName,
-            String parentContext,
-            String existingCategories,
-            String existingSubjects) {
+            List<ParentContextRow> parentContexts,
+            List<String> existingCategories,
+            List<String> existingSubjects) {
         String user = """
                 Concept: %s
                 Category: %s
@@ -68,7 +113,13 @@ public final class PromptTemplates {
                 %s
                 Existing categories: %s
                 Existing subjects: %s
-                """.formatted(conceptName, categoryName, subjectName, parentContext, existingCategories, existingSubjects);
+                """.formatted(
+                conceptName,
+                categoryName,
+                subjectName,
+                formatParentContexts(parentContexts),
+                formatSlugsCsv(existingCategories),
+                formatSlugsCsv(existingSubjects));
         return new PromptPair(expandComponentsSystemPrompt(), user);
     }
 
@@ -76,15 +127,20 @@ public final class PromptTemplates {
             String conceptName,
             String categoryName,
             String subjectName,
-            String existingCategories,
-            String existingSubjects) {
+            List<String> existingCategories,
+            List<String> existingSubjects) {
         String user = """
                 Concept: %s
                 Category: %s
                 Subject: %s
                 Existing categories: %s
                 Existing subjects: %s
-                """.formatted(conceptName, categoryName, subjectName, existingCategories, existingSubjects);
+                """.formatted(
+                conceptName,
+                categoryName,
+                subjectName,
+                formatSlugsCsv(existingCategories),
+                formatSlugsCsv(existingSubjects));
         return new PromptPair(expandParentsSystemPrompt(), user);
     }
 

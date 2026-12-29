@@ -78,24 +78,8 @@ class ConceptAiHelpersTest {
     }
 
     @Test
-    void existingCategoriesCsvJoinsSlugsCleanly() {
-        when(repo.findAllCategories()).thenReturn(List.of(
-                new LookupItem(1, "computer-science", "Computer Science"),
-                new LookupItem(2, "mathematics", "Mathematics")));
-
-        assertEquals("computer-science, mathematics", helpers.existingCategoriesCsv());
-    }
-
-    @Test
-    void formatParentContextsHandlesEmptyAndMultipleParents() {
-        assertEquals("(none yet)", helpers.formatParentContexts(List.of()));
-
-        String formatted = helpers.formatParentContexts(List.of(
-                new com.egg.conceptsexplorer.model.ConceptModels.ParentContextRow("Severity Level", "Impact, Workaround Availability"),
-                new com.egg.conceptsexplorer.model.ConceptModels.ParentContextRow("Alert", null)
-        ));
-        assertEquals(
-                "- Severity Level (other children: Impact, Workaround Availability)\n- Alert",
-                formatted);
+    void toSlugRespectsMaxLenAndTrimsTrailingHyphen() {
+        assertEquals("clock", helpers.toSlug("ClockSignal", 6));
+        assertEquals("b-tree", helpers.toSlug("B-Tree", 10));
     }
 }
