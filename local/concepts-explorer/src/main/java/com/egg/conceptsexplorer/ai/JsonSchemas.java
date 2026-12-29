@@ -30,7 +30,6 @@ public final class JsonSchemas {
         String[] value();
     }
 
-    @SuppressWarnings("unchecked")
     public static Map<String, Object> fromRecord(Class<?> recordClass) {
         if (recordClass == null || !recordClass.isRecord()) {
             throw new IllegalArgumentException("Expected a Java record class, got: " + recordClass);
