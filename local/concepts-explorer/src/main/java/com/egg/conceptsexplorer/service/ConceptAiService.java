@@ -31,25 +31,29 @@ public class ConceptAiService {
     private static final Logger log = LoggerFactory.getLogger(ConceptAiService.class);
 
     private final ConceptRepository repo;
-    private final AiClient gemini;
+    private final AiClient aiClient;
     private final ConceptAiHelpers helpers;
 
-    public ConceptAiService(ConceptRepository repo, AiClient gemini, ConceptAiHelpers helpers) {
+    public ConceptAiService(ConceptRepository repo, AiClient aiClient, ConceptAiHelpers helpers) {
         this.repo = repo;
-        this.gemini = gemini;
+        this.aiClient = aiClient;
         this.helpers = helpers;
     }
 
+    public ConceptAiService withClient(AiClient otherClient) {
+        return new ConceptAiService(repo, otherClient, helpers);
+    }
+
     public int getActiveModelId() {
-        return helpers.getActiveModelId();
+        return helpers.getModelId(aiClient);
     }
 
     public AiClient.QuotaSnapshot getQuotaSnapshot() {
-        return gemini.getQuotaSnapshot();
+        return aiClient.getQuotaSnapshot();
     }
 
     public void markInteractiveActivity() {
-        gemini.markInteractiveActivity();
+        aiClient.markInteractiveActivity();
     }
 
     /**
@@ -65,7 +69,7 @@ public class ConceptAiService {
         List<ConceptView> candidates = repo.findCandidatesFullText(rawQuery, 10);
 
         var prompt = PromptTemplates.resolve(rawQuery.trim(), categories, subjects, candidates);
-        ResolveConceptsResult result = gemini.callStructured(prompt, "resolve_concepts", ResolveConceptsResult.class);
+        ResolveConceptsResult result = aiClient.callStructured(prompt, "resolve_concepts", ResolveConceptsResult.class);
 
         if (!result.isValidQuery() || result.concepts() == null || result.concepts().isEmpty()) {
             String reason = (result.rejectionReason() != null && !result.rejectionReason().isBlank())
@@ -103,7 +107,7 @@ public class ConceptAiService {
         ConceptView concept = repo.findById(conceptId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));
 
-        int modelId = helpers.getActiveModelId();
+        int modelId = getActiveModelId();
         if (!repo.tryLockForExpansion(conceptId, modelId)) {
             return buildFocal(conceptId, modelId, modelId);
         }
@@ -117,7 +121,7 @@ public class ConceptAiService {
                     repo.findCategorySlugsForModel(modelId),
                     repo.findSubjectSlugsForModel(modelId));
 
-            DiscoverConceptsResult result = gemini.callStructured(
+            DiscoverConceptsResult result = aiClient.callStructured(
                     prompt, "discover_components", DiscoverConceptsResult.class);
 
             if (result.isBoundary() || result.concepts() == null || result.concepts().isEmpty()) {
@@ -142,7 +146,7 @@ public class ConceptAiService {
         ConceptView concept = repo.findById(conceptId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));
 
-        int modelId = helpers.getActiveModelId();
+        int modelId = getActiveModelId();
         if (!repo.tryLockForParentExpansion(conceptId, modelId)) {
             return buildFocal(conceptId, modelId, modelId);
         }
@@ -155,7 +159,7 @@ public class ConceptAiService {
                     repo.findCategorySlugsForModel(modelId),
                     repo.findSubjectSlugsForModel(modelId));
 
-            DiscoverConceptsResult result = gemini.callStructured(
+            DiscoverConceptsResult result = aiClient.callStructured(
                     prompt, "discover_parents", DiscoverConceptsResult.class);
 
             if (result.isBoundary() || result.concepts() == null || result.concepts().isEmpty()) {
@@ -180,7 +184,7 @@ public class ConceptAiService {
         ConceptView concept = repo.findById(conceptId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));
 
-        int modelId = helpers.getActiveModelId();
+        int modelId = getActiveModelId();
         var existingDef = repo.findDefinition(conceptId, modelId);
         if (existingDef.isPresent()) {
             return existingDef.get();
@@ -188,16 +192,10 @@ public class ConceptAiService {
 
         var prompt = PromptTemplates.defineConcept(
                 concept.conceptName(), concept.categoryName(), concept.subjectName());
-        DefineConceptResult result = gemini.callStructured(prompt, "define_concept", DefineConceptResult.class);
+        DefineConceptResult result = aiClient.callStructured(prompt, "define_concept", DefineConceptResult.class);
 
         repo.saveDefinition(conceptId, modelId, result.definition().trim(), result.purpose().trim());
-        if (result.aliases() != null) {
-            for (String alias : result.aliases()) {
-                if (alias != null && !alias.isBlank()) {
-                    repo.addConceptAlias(conceptId, helpers.truncate(alias.trim(), 120));
-                }
-            }
-        }
+        helpers.saveAliases(conceptId, result.aliases());
         return repo.findDefinition(conceptId, modelId).orElseThrow();
     }
 
@@ -210,14 +208,14 @@ public class ConceptAiService {
 
         var prompt = PromptTemplates.suggestParameters(
                 concept.conceptName(), concept.categoryName(), concept.subjectName(), repo.findAllParameterTypes());
-        SuggestParametersResult result = gemini.callStructured(
+        SuggestParametersResult result = aiClient.callStructured(
                 prompt, "suggest_parameters", SuggestParametersResult.class);
 
         List<ParameterTypeItem> suggested = new ArrayList<>();
         if (result.parameterTypes() != null) {
             for (SuggestedParameterType item : result.parameterTypes()) {
                 String name = item.name() == null ? "" : helpers.truncate(item.name().trim(), 100);
-                String slug = helpers.truncate(helpers.toSlug(name), 80);
+                String slug = helpers.toSlug(name, 80);
                 if (slug.isEmpty()) continue;
                 String group = item.parameterGroup() == null ? "APPLY" : item.parameterGroup().trim().toUpperCase(Locale.ROOT);
                 String desc = (item.description() == null || item.description().isBlank()) ? null : helpers.truncate(item.description().trim(), 255);
@@ -239,14 +237,14 @@ public class ConceptAiService {
 
         var prompt = PromptTemplates.explainRelation(
                 parent.conceptName(), parent.subjectName(), child.conceptName(), child.subjectName(), repo.findAllPurposeTags());
-        ExplainRelationResult result = gemini.callStructured(
+        ExplainRelationResult result = aiClient.callStructured(
                 prompt, "explain_relation", ExplainRelationResult.class);
 
-        int modelId = helpers.getActiveModelId();
+        int modelId = getActiveModelId();
         if (result.purposes() != null) {
             for (TaggedExplanation item : result.purposes()) {
                 String tagName = item.purposeTag() == null ? "" : item.purposeTag().trim();
-                String tagSlug = helpers.truncate(helpers.toSlug(tagName), 80);
+                String tagSlug = helpers.toSlug(tagName, 80);
                 if (tagSlug.isEmpty()) continue;
                 int tagId = repo.findOrCreatePurposeTag(tagSlug, helpers.truncate(tagName, 100));
                 repo.addRelationPurpose(parentConceptId, childConceptId, modelId, tagId, item.explanation().trim());
@@ -268,7 +266,7 @@ public class ConceptAiService {
 
         var prompt = PromptTemplates.crystallizeParameter(
                 concept.conceptName(), concept.subjectName(), paramType.name(), paramType.description());
-        CrystallizeParameterResult result = gemini.callStructured(
+        CrystallizeParameterResult result = aiClient.callStructured(
                 prompt, "crystallize_parameter", CrystallizeParameterResult.class);
 
         repo.addConceptParameter(conceptId, paramType.id(), result.value().trim());
@@ -359,7 +357,7 @@ public class ConceptAiService {
                 .collect(Collectors.toSet());
         Map<Integer, NeighborSummary> neighborsById = repo.findNeighborSummaries(allCandidateIds, modelId);
         var prompt = PromptTemplates.reconcileConcepts(sourceConceptName, proposed, ambiguousCandidates, neighborsById);
-        ReconcileConceptsResult rec = gemini.callStructured(
+        ReconcileConceptsResult rec = aiClient.callStructured(
                 prompt, "reconcile_concepts", ReconcileConceptsResult.class);
         if (rec == null || rec.matches() == null) return;
 
@@ -428,7 +426,7 @@ public class ConceptAiService {
     }
 
     public FocalConceptResponse buildFocal(int conceptId, Integer structureModelId, Integer definitionModelId) {
-        int activeModelId = helpers.getActiveModelId();
+        int activeModelId = getActiveModelId();
         int effectiveStructureModel = structureModelId != null ? structureModelId : activeModelId;
         ConceptView concept = repo.findById(conceptId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));

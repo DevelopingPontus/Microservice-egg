@@ -16,11 +16,9 @@ import java.util.OptionalInt;
 public class ConceptAiHelpers {
 
     private final ConceptRepository repo;
-    private final AiClient gemini;
 
-    public ConceptAiHelpers(ConceptRepository repo, AiClient gemini) {
+    public ConceptAiHelpers(ConceptRepository repo) {
         this.repo = repo;
-        this.gemini = gemini;
     }
 
     // ============================================================
@@ -63,10 +61,10 @@ public class ConceptAiHelpers {
     // ATOMIC DB UPSERT OPERATIONS
     // ============================================================
 
-    public int getActiveModelId() {
+    public int getModelId(AiClient client) {
         return repo.findOrCreateModel(
-                gemini.getProvider(),
-                AiClient.normalizeModelName(gemini.getModelName(), gemini.getTemperature().orElse(null)));
+                client.getProvider(),
+                AiClient.normalizeModelName(client.getModelName(), client.getTemperature().orElse(null)));
     }
 
     /**

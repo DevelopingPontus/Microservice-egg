@@ -101,14 +101,12 @@ public class AutoExploreScheduler {
             int paidBatchSize,
             String seedConcept) {
         List<ModelExplorer> list = new ArrayList<>();
-        AiClient freeClient = clientRegistry.getFreeClient();
-        list.add(new ModelExplorer(
-                "free", repo, freeAiService, freeClient, batchSize, false, ModelExplorer.Pricing.FREE, seedConcept));
-        clientRegistry.getPaidClient().ifPresent(paidClient -> {
-            ConceptAiService paidService = new ConceptAiService(repo, paidClient, new ConceptAiHelpers(repo, paidClient));
-            list.add(new ModelExplorer(
-                    "mistral", repo, paidService, paidClient, paidBatchSize, true, ModelExplorer.Pricing.MISTRAL_5_FLASH, seedConcept));
-        });
+        for (AiClientRegistry.RegisteredClient reg : clientRegistry.getRegisteredClients()) {
+            ConceptAiService service = reg.paid() ? freeAiService.withClient(reg.client()) : freeAiService;
+            int maxBatch = reg.paid() ? paidBatchSize : batchSize;
+            ModelExplorer.Pricing pricing = reg.paid() ? ModelExplorer.Pricing.MISTRAL_5_FLASH : ModelExplorer.Pricing.FREE;
+            list.add(new ModelExplorer(reg.label(), repo, service, reg.client(), maxBatch, reg.paid(), pricing, seedConcept));
+        }
         return list;
     }
 

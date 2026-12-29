@@ -1,7 +1,5 @@
 package com.egg.conceptsexplorer.service;
 
-import com.egg.conceptsexplorer.ai.AiClient;
-import com.egg.conceptsexplorer.model.ConceptModels.LookupItem;
 import com.egg.conceptsexplorer.repository.ConceptRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -9,7 +7,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.List;
 import java.util.OptionalInt;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -21,14 +18,11 @@ class ConceptAiHelpersTest {
     @Mock
     private ConceptRepository repo;
 
-    @Mock
-    private AiClient gemini;
-
     private ConceptAiHelpers helpers;
 
     @BeforeEach
     void setUp() {
-        helpers = new ConceptAiHelpers(repo, gemini);
+        helpers = new ConceptAiHelpers(repo);
     }
 
     @Test

@@ -39,7 +39,7 @@ class ConceptAiServiceTest {
 
     @BeforeEach
     void setUp() {
-        ConceptAiHelpers helpers = new ConceptAiHelpers(repo, gemini);
+        ConceptAiHelpers helpers = new ConceptAiHelpers(repo);
         service = new ConceptAiService(repo, gemini, helpers);
     }
 
