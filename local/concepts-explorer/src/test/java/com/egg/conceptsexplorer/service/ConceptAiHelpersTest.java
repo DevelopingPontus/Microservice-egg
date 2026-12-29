@@ -91,8 +91,8 @@ class ConceptAiHelpersTest {
         assertEquals("(none yet)", helpers.formatParentContexts(List.of()));
 
         String formatted = helpers.formatParentContexts(List.of(
-                new ConceptAiHelpers.ParentContext("Severity Level", List.of("Impact", "Workaround Availability")),
-                new ConceptAiHelpers.ParentContext("Alert", List.of())
+                new com.egg.conceptsexplorer.model.ConceptModels.ParentContextRow("Severity Level", "Impact, Workaround Availability"),
+                new com.egg.conceptsexplorer.model.ConceptModels.ParentContextRow("Alert", null)
         ));
         assertEquals(
                 "- Severity Level (other children: Impact, Workaround Availability)\n- Alert",

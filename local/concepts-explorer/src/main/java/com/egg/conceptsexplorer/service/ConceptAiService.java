@@ -108,7 +108,7 @@ public class ConceptAiService {
         }
 
         try {
-            String parentContext = helpers.formatParentContexts(helpers.loadParentContexts(conceptId, modelId));
+            String parentContext = helpers.formatParentContexts(repo.findParentContexts(conceptId, modelId));
             var prompt = PromptTemplates.expandComponents(
                     concept.conceptName(),
                     concept.categoryName(),

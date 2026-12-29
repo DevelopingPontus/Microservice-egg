@@ -87,26 +87,18 @@ public class ConceptAiHelpers {
         return csv.isEmpty() ? "(none yet)" : csv;
     }
 
-    public record ParentContext(String parentName, List<String> otherChildren) {}
-
-    public List<ParentContext> loadParentContexts(int conceptId, int modelId) {
-        return repo.findParentContexts(conceptId, modelId).stream()
-                .map(row -> new ParentContext(
-                        row.parentName(),
-                        row.otherChildren() == null || row.otherChildren().isBlank()
-                                ? List.of()
-                                : java.util.Arrays.stream(row.otherChildren().split(", "))
-                                        .limit(10)
-                                        .toList()))
-                .toList();
-    }
-
-    public String formatParentContexts(List<ParentContext> contexts) {
-        if (contexts == null || contexts.isEmpty()) return "(none yet)";
-        return contexts.stream()
-                .map(ctx -> ctx.otherChildren().isEmpty()
-                        ? "- " + ctx.parentName()
-                        : "- " + ctx.parentName() + " (other children: " + String.join(", ", ctx.otherChildren()) + ")")
+    public String formatParentContexts(List<ParentContextRow> rows) {
+        if (rows == null || rows.isEmpty()) return "(none yet)";
+        return rows.stream()
+                .map(row -> {
+                    if (row.otherChildren() == null || row.otherChildren().isBlank()) {
+                        return "- " + row.parentName();
+                    }
+                    String limited = java.util.Arrays.stream(row.otherChildren().split(", "))
+                            .limit(10)
+                            .collect(Collectors.joining(", "));
+                    return "- " + row.parentName() + " (other children: " + limited + ")";
+                })
                 .collect(Collectors.joining("\n"));
     }
 
