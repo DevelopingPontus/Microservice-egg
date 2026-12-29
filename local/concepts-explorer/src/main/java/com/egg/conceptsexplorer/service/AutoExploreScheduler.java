@@ -5,6 +5,7 @@ import com.egg.conceptsexplorer.ai.AiClientRegistry;
 import com.egg.conceptsexplorer.repository.ConceptRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -28,6 +29,7 @@ import java.util.concurrent.atomic.AtomicLong;
 public class AutoExploreScheduler {
 
     private static final Logger log = LoggerFactory.getLogger(AutoExploreScheduler.class);
+    private static final Duration USER_ACTIVITY_COOLDOWN = Duration.ofSeconds(60);
 
     // Mistral 5 Flash pricing (USD per 1M tokens)
     private static final double MISTRAL_INPUT_USD_PER_M = 0.21;
@@ -51,23 +53,25 @@ public class AutoExploreScheduler {
             String lastMessage
     ) {}
 
-    private final ConceptRepository repo;
-    private final ConceptAiService freeAiService;
-    private final AiClient freeGemini;
+    private record Track(
+            String label,
+            ConceptAiService aiService,
+            AiClient client,
+            AtomicInteger expanded,
+            int maxSteps,
+            boolean paid
+    ) {}
 
-    private final ConceptAiService paidAiService;
-    private final AiClient paidGemini;
+    private final ConceptRepository repo;
+    private final Track freeTrack;
+    private final Track paidTrack;
 
     private final boolean enabled;
     private final String mode;
-    private final int batchSize;
-    private final int paidBatchSize;
     private final LocalTime resetTimeUtc;
     private final int secondsPerCall;
     private final String seedConcept;
 
-    private final AtomicInteger freeExpanded = new AtomicInteger(0);
-    private final AtomicInteger paidExpanded = new AtomicInteger(0);
     private final AtomicLong paidRemainingTokenBudget = new AtomicLong(0);
     private final AtomicLong paidSessionTokensUsed = new AtomicLong(0);
     private final AtomicLong paidSessionMicroDollars = new AtomicLong(0);
@@ -75,7 +79,7 @@ public class AutoExploreScheduler {
     private volatile Instant lastRunAt = null;
     private volatile String lastMessage = "Idle";
 
-    @org.springframework.beans.factory.annotation.Autowired
+    @Autowired
     public AutoExploreScheduler(
             ConceptRepository repo,
             ConceptAiService freeAiService,
@@ -91,6 +95,9 @@ public class AutoExploreScheduler {
                 repo,
                 freeAiService,
                 clientRegistry.getFreeClient(),
+                clientRegistry.getPaidClient()
+                        .map(paid -> new ConceptAiService(repo, paid, new ConceptAiHelpers(repo, paid)))
+                        .orElse(null),
                 clientRegistry.getPaidClient().orElse(null),
                 enabled,
                 mode,
@@ -102,56 +109,12 @@ public class AutoExploreScheduler {
         );
     }
 
-    private AutoExploreScheduler(
-            ConceptRepository repo,
-            ConceptAiService freeAiService,
-            AiClient freeGemini,
-            AiClient paidGemini,
-            boolean enabled,
-            String mode,
-            int batchSize,
-            int paidBatchSize,
-            String resetTimeUtc,
-            int secondsPerCall,
-            String seedConcept) {
-        this(
-                repo,
-                freeAiService,
-                freeGemini,
-                paidGemini != null ? new ConceptAiService(repo, paidGemini, new ConceptAiHelpers(repo, paidGemini)) : null,
-                paidGemini,
-                enabled,
-                mode,
-                batchSize,
-                paidBatchSize,
-                resetTimeUtc,
-                secondsPerCall,
-                seedConcept
-        );
-    }
-
     AutoExploreScheduler(
             ConceptRepository repo,
             ConceptAiService freeAiService,
-            AiClient freeGemini,
+            AiClient freeClient,
             ConceptAiService paidAiService,
-            AiClient paidGemini,
-            boolean enabled,
-            String mode,
-            int batchSize,
-            String resetTimeUtc,
-            int secondsPerCall,
-            String seedConcept) {
-        this(repo, freeAiService, freeGemini, paidAiService, paidGemini,
-                enabled, mode, batchSize, batchSize, resetTimeUtc, secondsPerCall, seedConcept);
-    }
-
-    AutoExploreScheduler(
-            ConceptRepository repo,
-            ConceptAiService freeAiService,
-            AiClient freeGemini,
-            ConceptAiService paidAiService,
-            AiClient paidGemini,
+            AiClient paidClient,
             boolean enabled,
             String mode,
             int batchSize,
@@ -160,26 +123,24 @@ public class AutoExploreScheduler {
             int secondsPerCall,
             String seedConcept) {
         this.repo = repo;
-        this.freeAiService = freeAiService;
-        this.freeGemini = freeGemini;
-        this.paidAiService = paidAiService;
-        this.paidGemini = paidGemini;
+        this.freeTrack = new Track("free", freeAiService, freeClient, new AtomicInteger(0), Math.max(1, batchSize), false);
+        this.paidTrack = (paidAiService != null && paidClient != null)
+                ? new Track("mistral", paidAiService, paidClient, new AtomicInteger(0), Math.max(1, paidBatchSize), true)
+                : null;
         this.enabled = enabled;
         this.mode = mode == null ? "jit" : mode.trim().toLowerCase(Locale.ROOT);
-        this.batchSize = Math.max(1, batchSize);
-        this.paidBatchSize = Math.max(1, paidBatchSize);
         this.resetTimeUtc = LocalTime.parse(resetTimeUtc);
         this.secondsPerCall = Math.max(1, secondsPerCall);
         this.seedConcept = seedConcept;
 
-        if (paidGemini != null) {
+        if (this.paidTrack != null) {
             log.info("Paid Mistral client configured ({}) — awaiting token budget via POST /api/auto-explore/budget",
-                    paidGemini.getModelName());
+                    paidClient.getModelName());
         }
     }
 
     public AutoExploreStatus setTokenBudget(long tokens) {
-        if (paidAiService == null) {
+        if (paidTrack == null) {
             throw new IllegalStateException("Mistral API key (MISTRAL_AI_API_KEY) is not configured.");
         }
         long clamped = Math.max(0, tokens);
@@ -195,16 +156,16 @@ public class AutoExploreScheduler {
         return new AutoExploreStatus(
                 enabled,
                 mode,
-                freeGemini.getModelName(),
-                freeGemini.hasSpareQuota(),
-                freeExpanded.get(),
-                paidGemini != null ? paidGemini.getModelName() : null,
-                paidAiService != null,
+                freeTrack.client().getModelName(),
+                freeTrack.client().hasSpareQuota(),
+                freeTrack.expanded().get(),
+                paidTrack != null ? paidTrack.client().getModelName() : null,
+                paidTrack != null,
                 paidRemainingTokenBudget.get(),
                 paidSessionTokensUsed.get(),
                 Math.round(paidSessionMicroDollars.get()) / 1_000_000.0,
-                paidExpanded.get(),
-                freeGemini.isUserRecentlyActive(Duration.ofSeconds(60)),
+                paidTrack != null ? paidTrack.expanded().get() : 0,
+                isUserRecentlyActive(),
                 lastRunAt,
                 lastMessage
         );
@@ -215,117 +176,108 @@ public class AutoExploreScheduler {
         if (!enabled) return;
         lastRunAt = Instant.now();
 
-        if (freeGemini.isUserRecentlyActive(Duration.ofSeconds(60))) {
+        if (isUserRecentlyActive()) {
             lastMessage = "Paused: user was recently active";
             return;
         }
-
-        // 1. Free track: runs automatically whenever limits allow
-        if (freeGemini.hasSpareQuota() && isInsideRunWindow()) {
-            runBatch("free", freeAiService, freeGemini, freeExpanded, batchSize, false);
-        }
-
-        // 2. Paid track (Mistral): runs only when given an explicit token budget
-        if (paidAiService != null && paidRemainingTokenBudget.get() > 0 && paidGemini.hasSpareQuota()) {
-            runBatch("mistral", paidAiService, paidGemini, paidExpanded, paidBatchSize, true);
+        if (freeTrack.client().hasSpareQuota() && isInsideRunWindow()) {
+            runBatch(freeTrack);
         }
     }
 
     @Scheduled(fixedDelayString = "${app.auto-explore.paid-interval-ms:5000}", initialDelay = 10000)
     public void runPaidExplore() {
-        if (!enabled || paidAiService == null || paidRemainingTokenBudget.get() <= 0) return;
-        if (freeGemini.isUserRecentlyActive(Duration.ofSeconds(60)) || !paidGemini.hasSpareQuota()) return;
+        if (!enabled || paidTrack == null || paidRemainingTokenBudget.get() <= 0) return;
+        if (isUserRecentlyActive() || !paidTrack.client().hasSpareQuota()) return;
         lastRunAt = Instant.now();
-        runBatch("mistral", paidAiService, paidGemini, paidExpanded, paidBatchSize, true);
+        runBatch(paidTrack);
     }
 
-    private void runBatch(
-            String label,
-            ConceptAiService aiService,
-            AiClient client,
-            AtomicInteger counter,
-            int maxSteps,
-            boolean enforceTokenBudget) {
-        int modelId = aiService.getActiveModelId();
-        int dynamicBatchSize = client.effectiveBatchSize(maxSteps);
+    private void runBatch(Track track) {
+        int modelId = track.aiService().getActiveModelId();
+        int dynamicBatchSize = track.client().effectiveBatchSize(track.maxSteps());
 
         for (int step = 0; step < dynamicBatchSize; step++) {
-            if (freeGemini.isUserRecentlyActive(Duration.ofSeconds(60)) || !client.hasSpareQuota()) {
-                break;
-            }
-            if (enforceTokenBudget && paidRemainingTokenBudget.get() <= 0) {
-                break;
-            }
+            if (!canContinueStep(track)) break;
             try {
-                // Phase 0: bootstrap this model's own DAG from seedConcept (e.g. DevOps) if it has 0 expansions yet
-                if (repo.countExpansionsForModel(modelId) == 0
-                        && seedConcept != null && !seedConcept.isBlank()) {
-                    String seedSlug = seedConcept.trim().toLowerCase(Locale.ROOT)
-                            .replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
-                    Integer seedId = repo.findByConceptSlug(seedSlug).stream()
-                            .map(c -> c.conceptId())
-                            .findFirst()
-                            .orElse(null);
-                    if (seedId == null) {
-                        var created = aiService.resolveOrCreateConcepts(seedConcept);
-                        recordUsageIfPaid(client, enforceTokenBudget);
-                        seedId = created.isEmpty() ? null : created.get(0).conceptId();
-                        if (enforceTokenBudget && paidRemainingTokenBudget.get() <= 0) {
-                            break;
-                        }
-                    }
-                    if (seedId != null) {
-                        aiService.expandConcept(seedId);
-                        recordUsageIfPaid(client, enforceTokenBudget);
-                        int total = counter.incrementAndGet();
-                        lastMessage = "[" + label + "] Seeded model #" + modelId + " DAG from '" + seedConcept + "' (#" + seedId + ")";
-                        log.info("Auto-explore [{}] seeded model #{} DAG from '{}' (#{}, total: {}{})",
-                                label, modelId, seedConcept, seedId, total,
-                                enforceTokenBudget ? ", budget left: " + paidRemainingTokenBudget.get() : "");
-                    }
-                    continue;
+                if (!executeNextStep(track, modelId)) {
+                    lastMessage = "[" + track.label() + "] All concepts fully explored for model #" + modelId;
+                    break;
                 }
-
-                // Phase 1 (DFS Down): expand newest unexpanded concept
-                List<Integer> nextDown = repo.findUnexpandedConceptIdsForModel(modelId, 1);
-                if (!nextDown.isEmpty()) {
-                    int conceptId = nextDown.get(0);
-                    aiService.expandConcept(conceptId);
-                    recordUsageIfPaid(client, enforceTokenBudget);
-                    int total = counter.incrementAndGet();
-                    lastMessage = "[" + label + "] DFS-down expanded #" + conceptId + " (total: " + total + ")";
-                    log.info("Auto-explore [{}] DFS-down #{} for model #{} (total: {}{})",
-                            label, conceptId, modelId, total,
-                            enforceTokenBudget ? ", budget left: " + paidRemainingTokenBudget.get() : "");
-                    continue;
-                }
-
-                // Phase 2 (Expand Peak Up): expand a top concept upward
-                var nextPeak = repo.findNextPeakToExpandUp(modelId);
-                if (nextPeak.isPresent()) {
-                    int peakId = nextPeak.get();
-                    aiService.expandParents(peakId);
-                    recordUsageIfPaid(client, enforceTokenBudget);
-                    int total = counter.incrementAndGet();
-                    lastMessage = "[" + label + "] Expanded peak #" + peakId + " upward (total: " + total + ")";
-                    log.info("Auto-explore [{}] expanded peak #{} upward for model #{} (total: {}{})",
-                            label, peakId, modelId, total,
-                            enforceTokenBudget ? ", budget left: " + paidRemainingTokenBudget.get() : "");
-                    continue;
-                }
-
-                lastMessage = "[" + label + "] All concepts fully explored for model #" + modelId;
-                break;
             } catch (RuntimeException e) {
-                lastMessage = "[" + label + "] Stopped batch: " + e.getMessage();
-                log.warn("Auto-explore [{}] stopping batch: {}", label, e.getMessage());
+                lastMessage = "[" + track.label() + "] Stopped batch: " + e.getMessage();
+                log.warn("Auto-explore [{}] stopping batch: {}", track.label(), e.getMessage());
                 break;
             }
         }
     }
 
-    private void recordUsageIfPaid(AiClient client, boolean enforceTokenBudget) {
-        if (!enforceTokenBudget) return;
+    private boolean canContinueStep(Track track) {
+        if (isUserRecentlyActive() || !track.client().hasSpareQuota()) return false;
+        return !track.paid() || paidRemainingTokenBudget.get() > 0;
+    }
+
+    private boolean executeNextStep(Track track, int modelId) {
+        if (repo.countExpansionsForModel(modelId) == 0 && seedConcept != null && !seedConcept.isBlank()) {
+            return seedModelDag(track, modelId);
+        }
+
+        // Phase 1 (DFS Down): expand newest unexpanded concept
+        List<Integer> nextDown = repo.findUnexpandedConceptIdsForModel(modelId, 1);
+        if (!nextDown.isEmpty()) {
+            int conceptId = nextDown.get(0);
+            track.aiService().expandConcept(conceptId);
+            recordStep(track, "DFS-down #" + conceptId + " for model #" + modelId);
+            return true;
+        }
+
+        // Phase 2 (Expand Peak Up): expand a top concept upward
+        var nextPeak = repo.findNextPeakToExpandUp(modelId);
+        if (nextPeak.isPresent()) {
+            int peakId = nextPeak.get();
+            track.aiService().expandParents(peakId);
+            recordStep(track, "expanded peak #" + peakId + " upward for model #" + modelId);
+            return true;
+        }
+
+        return false;
+    }
+
+    private boolean seedModelDag(Track track, int modelId) {
+        String seedSlug = seedConcept.trim().toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+        Integer seedId = repo.findByConceptSlug(seedSlug).stream()
+                .map(c -> c.conceptId())
+                .findFirst()
+                .orElse(null);
+
+        if (seedId == null) {
+            var created = track.aiService().resolveOrCreateConcepts(seedConcept);
+            recordUsageIfPaid(track);
+            seedId = created.isEmpty() ? null : created.get(0).conceptId();
+            if (track.paid() && paidRemainingTokenBudget.get() <= 0) {
+                return false;
+            }
+        }
+        if (seedId != null) {
+            track.aiService().expandConcept(seedId);
+            recordStep(track, "seeded model #" + modelId + " DAG from '" + seedConcept + "' (#" + seedId + ")");
+        }
+        return true;
+    }
+
+    private void recordStep(Track track, String summary) {
+        recordUsageIfPaid(track);
+        int total = track.expanded().incrementAndGet();
+        lastMessage = "[" + track.label() + "] " + summary + " (total: " + total + ")";
+        log.info("Auto-explore [{}] {} (total: {}{})",
+                track.label(), summary, total,
+                track.paid() ? ", budget left: " + paidRemainingTokenBudget.get() : "");
+    }
+
+    private void recordUsageIfPaid(Track track) {
+        if (!track.paid()) return;
+        AiClient client = track.client();
         long used = client.getLastCallTokens();
         if (used <= 0) return;
         paidSessionTokensUsed.addAndGet(used);
@@ -345,6 +297,10 @@ public class AutoExploreScheduler {
                 paidSessionTokensUsed.get());
     }
 
+    private boolean isUserRecentlyActive() {
+        return freeTrack.client().isUserRecentlyActive(USER_ACTIVITY_COOLDOWN);
+    }
+
     private boolean isInsideRunWindow() {
         if ("immediate".equals(mode) || "always".equals(mode)) {
             return true;
@@ -356,8 +312,8 @@ public class AutoExploreScheduler {
         }
         long secondsUntilReset = Duration.between(now, nextReset).getSeconds();
 
-        Integer remaining = freeGemini.getQuotaSnapshot().remainingRequests();
-        int spare = (remaining != null) ? Math.max(0, remaining) : batchSize;
+        Integer remaining = freeTrack.client().getQuotaSnapshot().remainingRequests();
+        int spare = (remaining != null) ? Math.max(0, remaining) : freeTrack.maxSteps();
         long secondsNeeded = (long) spare * secondsPerCall;
 
         return secondsUntilReset <= secondsNeeded;
