@@ -4,8 +4,8 @@ import com.egg.conceptsexplorer.ai.AiClient;
 import com.egg.conceptsexplorer.ai.AiClientRegistry;
 import com.egg.conceptsexplorer.ai.AiDtos.DuplicateDecision;
 import com.egg.conceptsexplorer.ai.PromptTemplates;
-import com.egg.conceptsexplorer.model.ConceptModels.ConceptRelationView;
 import com.egg.conceptsexplorer.model.ConceptModels.ConceptView;
+import com.egg.conceptsexplorer.model.ConceptModels.NeighborSummary;
 import com.egg.conceptsexplorer.repository.ConceptRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -272,28 +272,13 @@ public class ConceptAuditService {
                 .list();
         if (members.size() < 2) return null;
 
-        StringBuilder prompt = new StringBuilder("Duplicate slug group: ")
-                .append(slug).append("\n");
-        for (ConceptView m : members) {
-            String parentsCsv = repo.findParentsOf(m.conceptId(), modelId).stream()
-                    .map(ConceptRelationView::parentName)
-                    .distinct()
-                    .limit(8)
-                    .collect(Collectors.joining(", "));
-            String childrenCsv = repo.findChildrenOf(m.conceptId(), modelId).stream()
-                    .map(ConceptRelationView::childName)
-                    .distinct()
-                    .limit(8)
-                    .collect(Collectors.joining(", "));
-            prompt.append("- id=").append(m.conceptId())
-                    .append(": ").append(m.conceptName())
-                    .append(" (").append(m.categoryName()).append(" / ").append(m.subjectName()).append(")\n")
-                    .append("  parents: ").append(parentsCsv.isEmpty() ? "(none)" : parentsCsv).append("\n")
-                    .append("  children: ").append(childrenCsv.isEmpty() ? "(none)" : childrenCsv).append("\n");
-        }
+        List<Integer> memberIds = members.stream().map(ConceptView::conceptId).toList();
+        var neighborsById = modelId != null
+                ? repo.findNeighborSummaries(memberIds, modelId)
+                : java.util.Map.<Integer, NeighborSummary>of();
 
         DuplicateDecision decision = client.callStructured(
-                PromptTemplates.adjudicateDuplicate(prompt.toString()),
+                PromptTemplates.adjudicateDuplicate(slug, members, neighborsById),
                 "adjudicate_duplicate",
                 DuplicateDecision.class);
 

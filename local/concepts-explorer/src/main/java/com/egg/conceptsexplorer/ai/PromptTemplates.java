@@ -1,9 +1,11 @@
 package com.egg.conceptsexplorer.ai;
 
+import com.egg.conceptsexplorer.ai.AiDtos.DiscoveredConcept;
 import com.egg.conceptsexplorer.model.ConceptModels.*;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -150,21 +152,29 @@ public final class PromptTemplates {
     }
 
     public static PromptPair suggestParameters(
-            String conceptName, String categoryName, String subjectName, String existingParamTypes) {
+            String conceptName, String categoryName, String subjectName, List<ParameterTypeItem> existingParamTypes) {
+        String formatted = (existingParamTypes == null || existingParamTypes.isEmpty())
+                ? "(none yet)"
+                : existingParamTypes.stream()
+                        .map(pt -> pt.name() + " [" + pt.parameterGroup() + "]")
+                        .collect(Collectors.joining(", "));
         String user = """
                 Concept: %s (Category: %s, Subject: %s)
                 Existing parameter types: %s
-                """.formatted(conceptName, categoryName, subjectName, existingParamTypes);
+                """.formatted(conceptName, categoryName, subjectName, formatted);
         return new PromptPair(suggestParametersSystemPrompt(), user);
     }
 
     public static PromptPair explainRelation(
-            String parentName, String parentSubject, String childName, String childSubject, String existingTags) {
+            String parentName, String parentSubject, String childName, String childSubject, List<LookupItem> existingTags) {
+        String formatted = (existingTags == null || existingTags.isEmpty())
+                ? "(none yet)"
+                : existingTags.stream().map(LookupItem::name).collect(Collectors.joining(", "));
         String user = """
                 Parent concept: %s (%s)
                 Child concept: %s (%s)
                 Existing purposeTag values: %s
-                """.formatted(parentName, parentSubject, childName, childSubject, existingTags);
+                """.formatted(parentName, parentSubject, childName, childSubject, formatted);
         return new PromptPair(explainRelationSystemPrompt(), user);
     }
 
@@ -177,12 +187,49 @@ public final class PromptTemplates {
         return new PromptPair(crystallizeParameterSystemPrompt(), user);
     }
 
-    public static PromptPair reconcileConcepts(String candidateBlock) {
-        return new PromptPair(reconcileConceptsSystemPrompt(), candidateBlock);
+    public static PromptPair reconcileConcepts(
+            String sourceConceptName,
+            List<DiscoveredConcept> proposed,
+            Map<Integer, List<ConceptView>> ambiguousCandidates,
+            Map<Integer, NeighborSummary> neighborsById) {
+        StringBuilder sb = new StringBuilder("Context (expanding concept): ")
+                .append(sourceConceptName).append("\n\n");
+        for (var entry : ambiguousCandidates.entrySet()) {
+            int idx = entry.getKey();
+            DiscoveredConcept item = proposed.get(idx);
+            String aliasesStr = (item.aliases() == null || item.aliases().isEmpty())
+                    ? "none"
+                    : String.join(", ", item.aliases());
+            sb.append("Proposed [").append(idx).append("]: ")
+                    .append(item.name()).append(" (").append(item.category()).append(" / ").append(item.subject())
+                    .append(") | aliases: ").append(aliasesStr).append("\n  Candidates:\n");
+            for (ConceptView cand : entry.getValue()) {
+                NeighborSummary ns = neighborsById.get(cand.conceptId());
+                sb.append("    - id=").append(cand.conceptId()).append(": ")
+                        .append(cand.conceptName()).append(" (").append(cand.categoryName())
+                        .append(" / ").append(cand.subjectName()).append(")")
+                        .append(" | parents: ").append(limitCsv(ns != null ? ns.parents() : null, 6))
+                        .append(" | children: ").append(limitCsv(ns != null ? ns.children() : null, 6))
+                        .append("\n");
+            }
+        }
+        return new PromptPair(reconcileConceptsSystemPrompt(), sb.toString());
     }
 
-    public static PromptPair adjudicateDuplicate(String duplicateGroupBlock) {
-        return new PromptPair(adjudicateDuplicateSystemPrompt(), duplicateGroupBlock);
+    public static PromptPair adjudicateDuplicate(
+            String slug,
+            List<ConceptView> members,
+            Map<Integer, NeighborSummary> neighborsById) {
+        StringBuilder sb = new StringBuilder("Duplicate slug group: ").append(slug).append("\n");
+        for (ConceptView m : members) {
+            NeighborSummary ns = neighborsById.get(m.conceptId());
+            sb.append("- id=").append(m.conceptId())
+                    .append(": ").append(m.conceptName())
+                    .append(" (").append(m.categoryName()).append(" / ").append(m.subjectName()).append(")\n")
+                    .append("  parents: ").append(limitCsv(ns != null ? ns.parents() : null, 8)).append("\n")
+                    .append("  children: ").append(limitCsv(ns != null ? ns.children() : null, 8)).append("\n");
+        }
+        return new PromptPair(adjudicateDuplicateSystemPrompt(), sb.toString());
     }
 
     // ============================================================

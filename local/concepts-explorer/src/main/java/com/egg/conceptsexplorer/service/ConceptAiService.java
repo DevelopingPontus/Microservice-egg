@@ -55,8 +55,8 @@ public class ConceptAiService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Query must not be blank");
         }
 
-        List<String> categories = repo.findAllCategories().stream().map(LookupItem::slug).toList();
-        List<String> subjects = repo.findAllSubjects().stream().map(SubjectItem::slug).toList();
+        List<String> categories = repo.findAllCategories().stream().map(LookupItem::name).toList();
+        List<String> subjects = repo.findAllSubjects().stream().map(SubjectItem::name).toList();
         List<ConceptView> candidates = repo.findCandidatesFullText(rawQuery, 10);
 
         var prompt = PromptTemplates.resolve(rawQuery.trim(), categories, subjects, candidates);
@@ -203,12 +203,8 @@ public class ConceptAiService {
         ConceptView concept = repo.findById(conceptId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Concept not found"));
 
-        String existingParamTypes = repo.findAllParameterTypes().stream()
-                .map(pt -> pt.slug() + " [" + pt.parameterGroup() + "] (" + pt.name() + ")")
-                .collect(Collectors.joining(", "));
-
         var prompt = PromptTemplates.suggestParameters(
-                concept.conceptName(), concept.categoryName(), concept.subjectName(), existingParamTypes);
+                concept.conceptName(), concept.categoryName(), concept.subjectName(), repo.findAllParameterTypes());
         SuggestParametersResult result = gemini.callStructured(
                 prompt, "suggest_parameters", SuggestParametersResult.class);
 
@@ -236,12 +232,8 @@ public class ConceptAiService {
         ConceptView child = repo.findById(childConceptId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Child concept not found"));
 
-        String existingTags = repo.findAllPurposeTags().stream()
-                .map(LookupItem::slug)
-                .collect(Collectors.joining(", "));
-
         var prompt = PromptTemplates.explainRelation(
-                parent.conceptName(), parent.subjectName(), child.conceptName(), child.subjectName(), existingTags);
+                parent.conceptName(), parent.subjectName(), child.conceptName(), child.subjectName(), repo.findAllPurposeTags());
         ExplainRelationResult result = gemini.callStructured(
                 prompt, "explain_relation", ExplainRelationResult.class);
 
@@ -343,34 +335,9 @@ public class ConceptAiService {
                     .map(ConceptView::conceptId)
                     .collect(Collectors.toSet());
             java.util.Map<Integer, NeighborSummary> neighborsById = repo.findNeighborSummaries(allCandidateIds, modelId);
-
-            StringBuilder prompt = new StringBuilder("Context (expanding concept): ")
-                    .append(sourceConceptName).append("\n\n");
-            for (var entry : ambiguousCandidates.entrySet()) {
-                int idx = entry.getKey();
-                DiscoveredConcept item = proposed.get(idx);
-                String aliasesStr = (item.aliases() == null || item.aliases().isEmpty())
-                        ? "none"
-                        : String.join(", ", item.aliases());
-                prompt.append("Proposed [").append(idx).append("]: ")
-                        .append(item.name()).append(" (").append(item.category()).append(" / ").append(item.subject())
-                        .append(") | aliases: ").append(aliasesStr).append("\n  Candidates:\n");
-                for (ConceptView cand : entry.getValue()) {
-                    NeighborSummary ns = neighborsById.get(cand.conceptId());
-                    String candParents = PromptTemplates.limitCsv(ns != null ? ns.parents() : null, 6);
-                    String candChildren = PromptTemplates.limitCsv(ns != null ? ns.children() : null, 6);
-                    prompt.append("    - id=").append(cand.conceptId()).append(": ")
-                            .append(cand.conceptName()).append(" (").append(cand.categoryName())
-                            .append(" / ").append(cand.subjectName()).append(")")
-                            .append(" | parents: ").append(candParents)
-                            .append(" | children: ").append(candChildren)
-                            .append("\n");
-                }
-            }
+            var prompt = PromptTemplates.reconcileConcepts(sourceConceptName, proposed, ambiguousCandidates, neighborsById);
             ReconcileConceptsResult rec = gemini.callStructured(
-                    PromptTemplates.reconcileConcepts(prompt.toString()),
-                    "reconcile_concepts",
-                    ReconcileConceptsResult.class);
+                    prompt, "reconcile_concepts", ReconcileConceptsResult.class);
             if (rec != null && rec.matches() != null) {
                 for (ReconcileMatch m : rec.matches()) {
                     DiscoveredConcept item = (m.proposedIndex() >= 0 && m.proposedIndex() < proposed.size())
