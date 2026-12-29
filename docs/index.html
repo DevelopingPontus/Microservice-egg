@@ -29,8 +29,14 @@
         </div>
       </div>
       <p class="subtitle" style="margin-top: 0.9rem;">
-        An application that aims to support executive functioning. One of the main struggles for people with ADHD. Built by Pontus Olsson (Backend, DevOps &amp; Systems) and Julia Ermanbriks (UX Research, Brand &amp; UI Design).
+        An application supporting executive functioning for people with ADHD — built by <strong>Pontus Olsson</strong> (Backend, DevOps &amp; Systems) and <strong>Julia Ermanbriks</strong> (UX Research, Brand &amp; UI Design).
       </p>
+      <div class="meta-row">
+        <span class="pill">2 Live Beta Systems</span>
+        <span class="pill">Java 25 · Spring Boot 4 · MySQL 8.4</span>
+        <span class="pill">Python 3.12 · Prometheus · Grafana</span>
+        <span class="pill">100% Local &amp; Privacy-First</span>
+      </div>
     </header>
 
     <section style="margin-bottom: 1.5rem;">
@@ -71,46 +77,48 @@
       </article>
     </section>
 
+    <div class="section-label">Active Systems &amp; Roadmap</div>
+
     <section class="goals">
       <article class="goal-card">
         <div class="card-top">
-          <span class="num">In Testing · Beta</span>
-          <span class="dates">Pillars 2 &amp; 3 · local/telemetry/</span>
+          <span class="num">Live Beta · Pillar 1</span>
+          <span class="dates">local/concepts-explorer/</span>
+        </div>
+        <h2>Concepts Explorer</h2>
+        <p class="delivers">
+          <strong>Outcome:</strong> Crystallizes factual LLM breakdowns into a shared 12-table 3NF MySQL 8.4 DAG (4,400+ edges, 10 domains) with explicit <code>JdbcClient</code> SQL, record-derived JSON Schemas, per-model <code>ModelExplorer</code> workers, and 2D/3D WebGL navigation.
+        </p>
+        <div class="card-footer">
+          <span class="iters">12 tables · 38 tests · 4 tracks</span>
+          <a class="cta" href="concepts-explorer/index.html">Open Concepts Explorer Docs →</a>
+        </div>
+      </article>
+
+      <article class="goal-card">
+        <div class="card-top">
+          <span class="num">Live Beta · Pillars 2 &amp; 3</span>
+          <span class="dates">local/telemetry/</span>
         </div>
         <h2>Local Fatigue Telemetry</h2>
         <p class="delivers">
-          A way to passively track and monitor how you work. Utilizing some of the tools used for observing server health, but for personal health in this case.
+          <strong>Outcome:</strong> 100% local passive collector (typing, mouse, SHA-256 app switches, on-demand 60s webcam) measuring <code>%</code> drift against 90-day personal-best baselines in Prometheus &amp; Grafana — zero keystrokes or video stored.
         </p>
         <div class="card-footer">
-          <span class="iters">5 active goals · 5 evolution stories · live Grafana &amp; CLI views</span>
+          <span class="iters">5 tracks · live Grafana &amp; CLI</span>
           <a class="cta" href="telemetry/index.html">Open Telemetry Docs →</a>
         </div>
       </article>
 
       <article class="goal-card">
         <div class="card-top">
-          <span class="pill">Planned</span>
-          <span class="dates">Pillars 1 &amp; 3 · local/ui/</span>
+          <span class="pill">Planned · Pillars 1 &amp; 3</span>
+          <span class="dates">local/ui/</span>
         </div>
         <h2>Mobile-First ADHD Client UI</h2>
         <p class="delivers">
-          Calm, low-clutter local frontend adapting task step sizes to real-time cognitive energy — grounded in Julia Ermanbriks' UX brief ("Your plan should be based on your worst days").
+          <strong>Planned:</strong> Calm, low-clutter local frontend adapting task step sizes to real-time cognitive energy — grounded in Julia Ermanbriks' UX brief (<em>"Your plan should be based on your worst days"</em>).
         </p>
-      </article>
-
-      <article class="goal-card">
-        <div class="card-top">
-          <span class="num">In Testing · Beta</span>
-          <span class="dates">Pillar 1 · local/concepts-explorer/</span>
-        </div>
-        <h2>Concepts Explorer</h2>
-        <p class="delivers">
-          Crystallizes LLM knowledge into a shared, factual 3NF MySQL Concept DAG with bidirectional hourglass navigation, explicit parameterized SQL (Spring Boot 4 <code>JdbcClient</code>), and zero personal data sent to AI models.
-        </p>
-        <div class="card-footer">
-          <span class="iters">9 tables · 3 views · 4 evolution stories</span>
-          <a class="cta" href="concepts-explorer/index.html">Open Concepts Explorer Docs →</a>
-        </div>
       </article>
     </section>
 
