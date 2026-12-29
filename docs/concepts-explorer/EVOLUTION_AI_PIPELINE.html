@@ -23,17 +23,17 @@
         <span class="pill">4,406 Edges · 10 Domains</span>
         <span class="pill">29/29 Duplicate Heal Precision</span>
         <span class="pill">Free Groq + Budgeted Mistral</span>
-        <span class="pill">6 Iterations</span>
+        <span class="pill">7 Iterations</span>
       </div>
     </header>
 
     <article class="snapshot">
       <div class="node-top">
         <span class="num">Current State (10-Second Snapshot)</span>
-        <span class="dates">v0.6 · Dec 22</span>
+        <span class="dates">v0.7 · Dec 29</span>
       </div>
       <p style="margin-top: 0.6rem;">
-        Every LLM call uses strict JSON Schema, centralized positive-only <code>PromptTemplates</code>, and plain Title Case names (Java computes all slugs deterministically). Expansions run a 3-step <em>Expand → Exact/Fuzzy SQL Match → Batched LLM Reconcile</em> loop — growing <strong>4,406 clean edges across 10 domains</strong> from a single <code>DevOps</code> seed with zero category explosion.
+        Every LLM call auto-derives strict JSON Schema from Java records (<code>JsonSchemas</code>), formats inputs via centralized <code>PromptTemplates</code> (<code>PromptPair</code>), and receives plain Title Case names (Java computes all slugs deterministically). Per-model <code>ModelExplorer</code> workers run a 3-step <em>Expand → Exact/Fuzzy SQL Match → Batched LLM Reconcile</em> loop — growing <strong>4,406 clean edges across 10 domains</strong> from a single <code>DevOps</code> seed.
       </p>
       <div class="diagram-box">
         <pre class="mermaid">
@@ -135,7 +135,7 @@ flowchart LR
 
       <div class="arrow">↓</div>
 
-      <article class="node final">
+      <article class="node">
         <div class="node-top">
           <span class="ver">v0.6 · Dec 20–22</span>
           <h2>3-Step Reconciliation Bug Catch &amp; Model-Matched Duplicate Heal</h2>
@@ -153,6 +153,39 @@ flowchart LR
             <h4>Proof</h4>
             <p>29/29 precision on Mistral's live duplicate dry-run (20 true merges including partial math-only <code>metric</code> merge, 9 true homonyms preserved) with zero homonym drift across 4,406 edges.</p>
           </div>
+        </div>
+      </article>
+
+      <div class="arrow">↓</div>
+
+      <article class="node final">
+        <div class="node-top">
+          <span class="ver">v0.7 · Dec 29</span>
+          <h2>Record-Derived Schemas, Per-Model <code>ModelExplorer</code> &amp; Clean Wiring</h2>
+        </div>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p>Hand-written <code>Map.of(...)</code> JSON schemas duplicated <code>AiDtos</code>, prompt formatting leaked into services, <code>resolveDiscoveredConcepts</code> grew to 125 lines with 8-level nesting, and <code>AutoExploreScheduler</code> hardcoded two tracks plus Mistral pricing.</p>
+          </div>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Added reflection-based <code>JsonSchemas.fromRecord()</code>, moved all prompt formatting into <code>PromptTemplates</code> (<code>PromptPair</code>), split <code>resolveDiscoveredConcepts</code> into 3 stages, extracted instantiable <code>ModelExplorer</code> per model, and made <code>ConceptAiHelpers</code> a single stateless bean wired uniformly via <code>AiClientRegistry</code>.</p>
+          </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Deleted ~165 lines of manual schemas, eliminated N+1 parent/neighbor SQL loops, made adding new LLM models a single registration, and verified all 38 JUnit 5 tests (including <code>JsonSchemasTest</code>).</p>
+          </div>
+        </div>
+        <div class="diagram-box">
+          <pre class="mermaid">
+flowchart LR
+    SCHED["AutoExploreScheduler\n(Coordinator)"] --> ME["ModelExplorer\n(1 instance per model)"]
+    ME --> AISVC["ConceptAiService.withClient()\n(Thin Orchestrator)"]
+    AISVC --> HELP["ConceptAiHelpers\n(1 shared stateless bean)"]
+    AISVC --> PROMPTS["PromptTemplates\n(PromptPair + Formatting)"]
+    AISVC --> REG["AiClientRegistry → AiClient\n→ JsonSchemas (from AiDtos)"]
+          </pre>
         </div>
       </article>
     </section>

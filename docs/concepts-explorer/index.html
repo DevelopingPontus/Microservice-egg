@@ -35,8 +35,8 @@
         <span class="pill">12-Table 3NF · MySQL 8.4</span>
         <span class="pill">4,400+ Edges · 10 Domains</span>
         <span class="pill">Spring Boot 4 · Zero ORM</span>
-        <span class="pill">34 JUnit 5 Tests</span>
-        <span class="pill">Dec 7 – Dec 22</span>
+        <span class="pill">38 JUnit 5 Tests</span>
+        <span class="pill">Dec 7 – Dec 29</span>
       </div>
     </header>
 
@@ -48,12 +48,12 @@
       <div class="diagram-box">
         <pre class="mermaid">
 flowchart LR
-    UI["Hourglass UI + 3D Graph\n(index.html · graph.html)"] --> API["Spring Boot 4 REST API\n(Explicit JdbcClient SQL)"]
-    API --> AI["3-Step AI Pipeline\n(Expand → SQL Match → Reconcile)"]
-    API --> AUD["Audit &amp; Heal Service\n(Pure SQL + LLM Adjudicator)"]
-    AUTO["Dual-Track Auto-Explorer\n(Free Groq · Budgeted Mistral)"] --> AI
-    AI --> DB[("MySQL 8.4 3NF DAG\n12 Tables · 3 Views · Flyway")]
-    AUD --> DB
+    UI["Hourglass UI + 3D Graph\n(index.html · graph.html)"] --> API["Spring Boot 4 REST API\n(ConceptController)"]
+    API --> AI["3-Step AI Pipeline\n(JsonSchemas · PromptTemplates)"]
+    API --> AUD["Audit &amp; Heal Service\n(LLM Adjudicator + Queue)"]
+    AUTO["AutoExploreScheduler\n(1 ModelExplorer per Model)"] --> AI
+    AI &amp; AUD &amp; API --> REPO["Repositories (JdbcClient)\nConceptRepo · ConceptAuditRepo"]
+    REPO --> DB[("MySQL 8.4 3NF DAG\n12 Tables · 3 Views · Flyway")]
         </pre>
       </div>
       <div class="screenshot-todo">
@@ -87,14 +87,14 @@ mvn spring-boot:run   # http://localhost:8080/index.html &amp; /graph.html</code
       <article class="goal-card">
         <div class="card-top">
           <span class="num">Track 2 · AI Pipeline &amp; Auto-Explore</span>
-          <span class="dates">Dec 9 – Dec 22</span>
+          <span class="dates">Dec 9 – Dec 29</span>
         </div>
-        <h2>DRY Prompts, 3-Step Reconciliation &amp; Self-Healing</h2>
+        <h2>DRY Prompts, 3-Step Reconciliation &amp; Per-Model Explorers</h2>
         <p class="delivers">
-          <strong>Outcome:</strong> Positive-only <code>PromptTemplates</code>, deterministic Java slugs, exact-slug + alias reconciliation at write time, dual-track Free/Paid auto-explorer, and 29/29 precision LLM duplicate healing.
+          <strong>Outcome:</strong> Record-derived <code>JsonSchemas</code>, centralized <code>PromptTemplates</code>, 3-step write-time reconciliation, instantiable per-model <code>ModelExplorer</code> workers, and 29/29 precision duplicate healing.
         </p>
         <div class="card-footer">
-          <span class="iters">6 iterations</span>
+          <span class="iters">7 iterations</span>
           <a class="cta" href="EVOLUTION_AI_PIPELINE.html">Read engineering path →</a>
         </div>
       </article>
@@ -117,14 +117,14 @@ mvn spring-boot:run   # http://localhost:8080/index.html &amp; /graph.html</code
       <article class="goal-card">
         <div class="card-top">
           <span class="num">Track 4 · Security, Reliability &amp; Ops</span>
-          <span class="dates">Dec 10 – Dec 22</span>
+          <span class="dates">Dec 10 – Dec 29</span>
         </div>
         <h2>Defense in Depth, Testing &amp; Incident Debugging</h2>
         <p class="delivers">
-          <strong>Outcome:</strong> Least-privilege MySQL roles, atomic concurrency locks without holding DB connections during HTTP calls, 34 JUnit 5 tests, auto-queued rate-limit recovery, and live <code>mysqldump</code> backups.
+          <strong>Outcome:</strong> Least-privilege MySQL roles, clean repository-only SQL boundary, batched <code>GROUP_CONCAT</code> queries, atomic locks, 38 JUnit 5 tests, auto-queued rate-limit recovery, and live <code>mysqldump</code> backups.
         </p>
         <div class="card-footer">
-          <span class="iters">4 iterations</span>
+          <span class="iters">5 iterations</span>
           <a class="cta" href="EVOLUTION_SECURITY.html">Read engineering path →</a>
         </div>
       </article>

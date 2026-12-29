@@ -21,19 +21,19 @@
       <h1>Defense in Depth, Automated Tests &amp; Incident Debugging</h1>
       <div class="meta-row">
         <span class="pill">Least-Privilege MySQL Roles</span>
-        <span class="pill">34 JUnit 5 Tests</span>
+        <span class="pill">38 JUnit 5 Tests</span>
         <span class="pill">Atomic Lock Hygiene</span>
-        <span class="pill">4 Iterations</span>
+        <span class="pill">5 Iterations</span>
       </div>
     </header>
 
     <article class="snapshot">
       <div class="node-top">
         <span class="num">Current State (10-Second Snapshot)</span>
-        <span class="dates">v0.4 · Dec 22</span>
+        <span class="dates">v0.5 · Dec 29</span>
       </div>
       <p style="margin-top: 0.6rem;">
-        Protected at every boundary: environment-injected secrets, 100% parameterized <code>JdbcClient</code> SQL with allowlisted <code>ORDER BY</code>, least-privilege runtime DB user (Flyway DDL separated from app CRUD), non-blocking atomic expansion locks, <code>@Transactional</code> duplicate merges, 34 JUnit 5 unit tests, and live compressed <code>mysqldump</code> backups.
+        Protected at every boundary: environment-injected secrets, 100% parameterized <code>JdbcClient</code> SQL isolated in <code>repository/</code> with allowlisted <code>ORDER BY</code>, batched <code>GROUP_CONCAT</code> lookups, least-privilege runtime DB user (Flyway DDL separated from app CRUD), non-blocking atomic expansion locks, <code>@Transactional</code> duplicate merges, 38 JUnit 5 unit tests, and live compressed <code>mysqldump</code> backups.
       </p>
       <div class="diagram-box">
         <pre class="mermaid">
@@ -45,7 +45,7 @@ flowchart LR
         </pre>
       </div>
       <div class="screenshot-todo">
-        <strong>📸 Screenshot TODO:</strong> Save as <code>docs/concepts-explorer/images/ops-mvn-tests.png</code> — terminal screenshot of <code>mvn test</code> showing all 34 JUnit 5 tests passing across <code>AiClientTest</code>, <code>ConceptAiHelpersTest</code>, <code>ConceptAiServiceTest</code>, <code>AutoExploreSchedulerTest</code>, and <code>PromptTemplatesTest</code>.
+        <strong>📸 Screenshot TODO:</strong> Save as <code>docs/concepts-explorer/images/ops-mvn-tests.png</code> — terminal screenshot of <code>mvn test</code> showing all 38 JUnit 5 tests passing across <code>AiClientTest</code>, <code>JsonSchemasTest</code>, <code>ConceptAiHelpersTest</code>, <code>ConceptAiServiceTest</code>, <code>AutoExploreSchedulerTest</code>, and <code>PromptTemplatesTest</code>.
       </div>
     </article>
 
@@ -121,7 +121,7 @@ flowchart LR
 
       <div class="arrow">↓</div>
 
-      <article class="node final">
+      <article class="node">
         <div class="node-top">
           <span class="ver">v0.4 · Dec 22</span>
           <h2>Real Ops Catch: Disk-Full InnoDB Freeze, Auto-Queueing &amp; Live Backups</h2>
@@ -147,6 +147,29 @@ flowchart LR
     DIAG --> ROOT["df -h inside container\noverlay 7.8G / 100% full"]
     ROOT --> FIX["docker image prune -a (2.25 GB freed)\n+ Auto-Queued Heal Recovery"]
           </pre>
+        </div>
+      </article>
+
+      <div class="arrow">↓</div>
+
+      <article class="node final">
+        <div class="node-top">
+          <span class="ver">v0.5 · Dec 29</span>
+          <h2>Repository Boundary Cleanup &amp; N+1 SQL Batching</h2>
+        </div>
+        <div class="beats">
+          <div class="beat trigger">
+            <h4>Trigger</h4>
+            <p><code>ConceptAuditService</code> bypassed <code>repository/</code> with raw <code>JdbcClient</code> SQL, while parent-context loading and Step 3 / audit neighbor lookups executed N+1 SQL queries per expansion.</p>
+          </div>
+          <div class="beat change">
+            <h4>Change</h4>
+            <p>Extracted all audit and transactional merge SQL into <code>ConceptAuditRepository</code>, replaced N+1 parent/sibling loops with a single <code>GROUP_CONCAT</code> query (<code>findParentContexts</code>), and batched Step 3 &amp; audit neighbor summaries into one query (<code>findNeighborSummaries</code>).</p>
+          </div>
+          <div class="beat proof">
+            <h4>Proof</h4>
+            <p>Zero services touch <code>JdbcClient</code> directly, DB round-trips per expansion dropped sharply, and all 38 JUnit 5 tests pass in &lt;2 seconds.</p>
+          </div>
         </div>
       </article>
     </section>
