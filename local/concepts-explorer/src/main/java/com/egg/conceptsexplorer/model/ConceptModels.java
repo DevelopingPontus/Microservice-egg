@@ -66,6 +66,11 @@ public final class ConceptModels {
             String parentExpansionStatus
     ) {}
 
+    public record ParentContextRow(
+            String parentName,
+            String otherChildren
+    ) {}
+
     /**
      * Payload for the focal-node ("hourglass") DAG explorer with independent
      * Structure Model and Definition Model selection.

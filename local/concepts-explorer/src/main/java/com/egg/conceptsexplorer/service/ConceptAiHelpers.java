@@ -90,17 +90,14 @@ public class ConceptAiHelpers {
     public record ParentContext(String parentName, List<String> otherChildren) {}
 
     public List<ParentContext> loadParentContexts(int conceptId, int modelId) {
-        return repo.findParentsOf(conceptId, modelId).stream()
-                .map(p -> {
-                    List<String> otherChildren = repo.findChildrenOf(p.parentConceptId(), modelId).stream()
-                            .filter(c -> c.childConceptId() != conceptId)
-                            .map(ConceptRelationView::childName)
-                            .distinct()
-                            .limit(10)
-                            .toList();
-                    return new ParentContext(p.parentName(), otherChildren);
-                })
-                .distinct()
+        return repo.findParentContexts(conceptId, modelId).stream()
+                .map(row -> new ParentContext(
+                        row.parentName(),
+                        row.otherChildren() == null || row.otherChildren().isBlank()
+                                ? List.of()
+                                : java.util.Arrays.stream(row.otherChildren().split(", "))
+                                        .limit(10)
+                                        .toList()))
                 .toList();
     }
 

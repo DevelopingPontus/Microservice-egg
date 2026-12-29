@@ -102,6 +102,28 @@ public class ConceptRepository {
                 .list();
     }
 
+    public List<ParentContextRow> findParentContexts(int conceptId, int modelId) {
+        return jdbc.sql("""
+                SELECT p.name AS parent_name,
+                       GROUP_CONCAT(DISTINCT sib.name ORDER BY sib.name SEPARATOR ', ') AS other_children
+                FROM concept_components cc_p
+                JOIN concepts p ON p.id = cc_p.parent_concept_id
+                LEFT JOIN concept_components cc_s
+                       ON cc_s.parent_concept_id = p.id
+                      AND cc_s.model_id = :modelId
+                      AND cc_s.child_concept_id <> :conceptId
+                LEFT JOIN concepts sib ON sib.id = cc_s.child_concept_id
+                WHERE cc_p.child_concept_id = :conceptId
+                  AND cc_p.model_id = :modelId
+                GROUP BY p.id, p.name
+                ORDER BY p.name
+                """)
+                .param("conceptId", conceptId)
+                .param("modelId", modelId)
+                .query(ParentContextRow.class)
+                .list();
+    }
+
     public List<ConceptView> findByConceptSlug(String conceptSlug) {
         if (conceptSlug == null || conceptSlug.isBlank()) return List.of();
         return jdbc.sql("""
