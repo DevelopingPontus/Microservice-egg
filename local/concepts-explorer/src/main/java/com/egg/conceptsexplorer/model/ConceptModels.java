@@ -71,6 +71,12 @@ public final class ConceptModels {
             String otherChildren
     ) {}
 
+    public record NeighborSummary(
+            int conceptId,
+            String parents,
+            String children
+    ) {}
+
     /**
      * Payload for the focal-node ("hourglass") DAG explorer with independent
      * Structure Model and Definition Model selection.

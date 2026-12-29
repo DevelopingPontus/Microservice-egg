@@ -125,7 +125,7 @@ class AutoExploreSchedulerTest {
         var devops = new ConceptView(1097, "computer-science/software-engineering/devops", "devops", "DevOps",
                 java.time.Instant.now(), 1, "software-engineering", "Software Engineering",
                 1, "computer-science", "Computer Science");
-        when(repo.searchConcepts("DevOps", "name", 10, 0)).thenReturn(List.of(devops));
+        when(repo.findByConceptSlug("devops")).thenReturn(List.of(devops));
         when(paidGemini.getLastCallTokens()).thenReturn(1000L);
 
         scheduler.setTokenBudget(5000);

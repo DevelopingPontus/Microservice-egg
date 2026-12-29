@@ -260,8 +260,9 @@ public class AutoExploreScheduler {
                 // Phase 0: bootstrap this model's own DAG from seedConcept (e.g. DevOps) if it has 0 expansions yet
                 if (repo.countExpansionsForModel(modelId) == 0
                         && seedConcept != null && !seedConcept.isBlank()) {
-                    Integer seedId = repo.searchConcepts(seedConcept, "name", 10, 0).stream()
-                            .filter(c -> c.conceptName().equalsIgnoreCase(seedConcept.trim()))
+                    String seedSlug = seedConcept.trim().toLowerCase(Locale.ROOT)
+                            .replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+                    Integer seedId = repo.findByConceptSlug(seedSlug).stream()
                             .map(c -> c.conceptId())
                             .findFirst()
                             .orElse(null);

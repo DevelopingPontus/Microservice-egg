@@ -343,6 +343,12 @@ public class ConceptAiService {
 
         // Step 3: Batched reconciliation LLM call ONLY when ambiguous candidates exist
         if (!ambiguousCandidates.isEmpty()) {
+            java.util.Set<Integer> allCandidateIds = ambiguousCandidates.values().stream()
+                    .flatMap(List::stream)
+                    .map(ConceptView::conceptId)
+                    .collect(Collectors.toSet());
+            java.util.Map<Integer, NeighborSummary> neighborsById = repo.findNeighborSummaries(allCandidateIds, modelId);
+
             StringBuilder prompt = new StringBuilder("Context (expanding concept): ")
                     .append(sourceConceptName).append("\n\n");
             for (var entry : ambiguousCandidates.entrySet()) {
@@ -355,17 +361,14 @@ public class ConceptAiService {
                         .append(item.name()).append(" (").append(item.category()).append(" / ").append(item.subject())
                         .append(") | aliases: ").append(aliasesStr).append("\n  Candidates:\n");
                 for (ConceptView cand : entry.getValue()) {
-                    String candParents = repo.findParentsOf(cand.conceptId(), modelId).stream()
-                            .map(ConceptRelationView::parentName).distinct().limit(6)
-                            .collect(Collectors.joining(", "));
-                    String candChildren = repo.findChildrenOf(cand.conceptId(), modelId).stream()
-                            .map(ConceptRelationView::childName).distinct().limit(6)
-                            .collect(Collectors.joining(", "));
+                    NeighborSummary ns = neighborsById.get(cand.conceptId());
+                    String candParents = limitCsv(ns != null ? ns.parents() : null, 6);
+                    String candChildren = limitCsv(ns != null ? ns.children() : null, 6);
                     prompt.append("    - id=").append(cand.conceptId()).append(": ")
                             .append(cand.conceptName()).append(" (").append(cand.categoryName())
                             .append(" / ").append(cand.subjectName()).append(")")
-                            .append(" | parents: ").append(candParents.isEmpty() ? "(none)" : candParents)
-                            .append(" | children: ").append(candChildren.isEmpty() ? "(none)" : candChildren)
+                            .append(" | parents: ").append(candParents)
+                            .append(" | children: ").append(candChildren)
                             .append("\n");
                 }
             }
@@ -436,6 +439,13 @@ public class ConceptAiService {
             }
         }
         return finalIds;
+    }
+
+    private static String limitCsv(String csv, int maxItems) {
+        if (csv == null || csv.isBlank()) return "(none)";
+        return java.util.Arrays.stream(csv.split(", "))
+                .limit(maxItems)
+                .collect(Collectors.joining(", "));
     }
 
     public FocalConceptResponse buildFocal(int conceptId, Integer structureModelId, Integer definitionModelId) {

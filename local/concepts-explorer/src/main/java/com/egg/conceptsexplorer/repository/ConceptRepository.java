@@ -124,6 +124,29 @@ public class ConceptRepository {
                 .list();
     }
 
+    public java.util.Map<Integer, NeighborSummary> findNeighborSummaries(java.util.Collection<Integer> conceptIds, int modelId) {
+        if (conceptIds == null || conceptIds.isEmpty()) return java.util.Map.of();
+        return jdbc.sql("""
+                SELECT c.id AS concept_id,
+                       (SELECT GROUP_CONCAT(DISTINCT p.name ORDER BY p.name SEPARATOR ', ')
+                        FROM concept_components cc_p
+                        JOIN concepts p ON p.id = cc_p.parent_concept_id
+                        WHERE cc_p.child_concept_id = c.id AND cc_p.model_id = :modelId) AS parents,
+                       (SELECT GROUP_CONCAT(DISTINCT ch.name ORDER BY ch.name SEPARATOR ', ')
+                        FROM concept_components cc_c
+                        JOIN concepts ch ON ch.id = cc_c.child_concept_id
+                        WHERE cc_c.parent_concept_id = c.id AND cc_c.model_id = :modelId) AS children
+                FROM concepts c
+                WHERE c.id IN (:ids)
+                """)
+                .param("ids", conceptIds)
+                .param("modelId", modelId)
+                .query(NeighborSummary.class)
+                .list()
+                .stream()
+                .collect(java.util.stream.Collectors.toMap(NeighborSummary::conceptId, n -> n));
+    }
+
     public List<ConceptView> findByConceptSlug(String conceptSlug) {
         if (conceptSlug == null || conceptSlug.isBlank()) return List.of();
         return jdbc.sql("""
