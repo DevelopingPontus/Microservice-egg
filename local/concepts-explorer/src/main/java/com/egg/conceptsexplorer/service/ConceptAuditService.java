@@ -22,7 +22,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.stream.Collectors;
 
 /**
  * Pure-SQL data quality auditor (runnable on demand or on a daily schedule)
@@ -300,13 +299,7 @@ public class ConceptAuditService {
                         mergeConcepts(decision.keepId(), dropId);
                     }
                     if (targetRealm != null) {
-                        String catSlug = helpers.truncate(helpers.toSlug(decision.targetCategory()), 120);
-                        String subSlug = helpers.truncate(helpers.toSlug(decision.targetSubject()), 120);
-                        if (!catSlug.isEmpty() && !subSlug.isEmpty()) {
-                            int catId = repo.findOrCreateCategory(catSlug, helpers.truncate(decision.targetCategory().trim(), 120));
-                            int subId = repo.findOrCreateSubject(catId, subSlug, helpers.truncate(decision.targetSubject().trim(), 120));
-                            repo.tryMoveConceptToSubject(decision.keepId(), subId);
-                        }
+                        helpers.tryMoveConceptRealm(decision.keepId(), decision.targetCategory(), decision.targetSubject());
                     }
                     applied = !validDrops.isEmpty() || targetRealm != null;
                 }

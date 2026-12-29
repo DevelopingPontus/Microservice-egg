@@ -4,6 +4,7 @@ import com.egg.conceptsexplorer.ai.AiClient;
 import com.egg.conceptsexplorer.repository.ConceptRepository;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.OptionalInt;
 
@@ -83,16 +84,45 @@ public class ConceptAiHelpers {
         if (catSlug.isEmpty()) catSlug = "general";
         if (subSlug.isEmpty()) subSlug = "general";
 
-        String catName = (rawCategory != null && !rawCategory.isBlank() && !rawCategory.contains("-"))
-                ? truncate(rawCategory.trim(), 120)
-                : truncate(toTitle(catSlug), 120);
-        String subName = (rawSubject != null && !rawSubject.isBlank() && !rawSubject.contains("-"))
-                ? truncate(rawSubject.trim(), 120)
-                : truncate(toTitle(subSlug), 120);
-
-        int catId = repo.findOrCreateCategory(catSlug, catName);
-        int subId = repo.findOrCreateSubject(catId, subSlug, subName);
+        int subId = upsertSubject(catSlug, rawCategory, subSlug, rawSubject);
         int conceptId = repo.findOrCreateConceptStub(subId, conceptSlug, truncate(rawName.trim(), 150));
         return OptionalInt.of(conceptId);
+    }
+
+    /**
+     * Moves an existing concept into the specified Category / Subject realm if both slugs are non-empty.
+     * Returns true if the move succeeded (no slug collision in the target subject).
+     */
+    public boolean tryMoveConceptRealm(int conceptId, String rawCategory, String rawSubject) {
+        String catSlug = toSlug(rawCategory, 120);
+        String subSlug = toSlug(rawSubject, 120);
+        if (catSlug.isEmpty() || subSlug.isEmpty()) return false;
+        int subId = upsertSubject(catSlug, rawCategory, subSlug, rawSubject);
+        return repo.tryMoveConceptToSubject(conceptId, subId);
+    }
+
+    /**
+     * Saves all non-blank aliases for a concept, truncating each to the 120-char column limit.
+     */
+    public void saveAliases(int conceptId, List<String> aliases) {
+        if (aliases == null) return;
+        for (String alias : aliases) {
+            if (alias != null && !alias.isBlank()) {
+                repo.addConceptAlias(conceptId, truncate(alias.trim(), 120));
+            }
+        }
+    }
+
+    private int upsertSubject(String catSlug, String rawCategory, String subSlug, String rawSubject) {
+        String catName = normalizeDisplayName(rawCategory, catSlug);
+        String subName = normalizeDisplayName(rawSubject, subSlug);
+        int catId = repo.findOrCreateCategory(catSlug, catName);
+        return repo.findOrCreateSubject(catId, subSlug, subName);
+    }
+
+    private String normalizeDisplayName(String raw, String fallbackSlug) {
+        return (raw != null && !raw.isBlank() && !raw.contains("-"))
+                ? truncate(raw.trim(), 120)
+                : truncate(toTitle(fallbackSlug), 120);
     }
 }

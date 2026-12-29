@@ -12,9 +12,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -271,111 +276,138 @@ public class ConceptAiService {
     }
 
     /**
-     * Steps 2 & 3 of 2-step expansion:
-     * - Searches local DB candidates by name and aliases.
-     * - Reuses exact (subjectSlug, conceptSlug) matches immediately (0 LLM tokens).
-     * - If ambiguous candidates exist, makes 1 batched reconciliation LLM call returning ID pairs.
-     * - Otherwise upserts new canonical concepts and saves their aliases.
+     * Steps 2 & 3 of expansion:
+     * 1. Gathers local DB candidates by name and aliases; reuses exact (subjectSlug, conceptSlug) matches immediately.
+     * 2. If ambiguous candidates exist, makes 1 batched reconciliation LLM call.
+     * 3. Upserts remaining new concepts and attaches their aliases.
      */
     private List<Integer> resolveDiscoveredConcepts(
             List<DiscoveredConcept> proposed,
             int excludeConceptId,
             String sourceConceptName,
             int modelId) {
-        java.util.Map<Integer, Integer> resolvedByIndex = new java.util.HashMap<>();
-        java.util.Map<Integer, List<ConceptView>> ambiguousCandidates = new java.util.LinkedHashMap<>();
+        Map<Integer, Integer> resolvedByIndex = new HashMap<>();
+        Map<Integer, List<ConceptView>> ambiguousCandidates = new LinkedHashMap<>();
 
         for (int i = 0; i < proposed.size(); i++) {
             DiscoveredConcept item = proposed.get(i);
             if (item == null || item.name() == null || item.name().isBlank()) continue;
 
-            String targetSlug = helpers.truncate(helpers.toSlug(item.name()), 150);
-            String targetSubSlug = helpers.truncate(helpers.toSlug(item.subject()), 120);
-
-            java.util.LinkedHashMap<Integer, ConceptView> candidates = new java.util.LinkedHashMap<>();
-            // 1. Exact concept_slug matches across ALL subjects first (never crowded out by FULLTEXT LIMIT)
-            for (ConceptView c : repo.findByConceptSlug(targetSlug)) {
-                if (c.conceptId() != excludeConceptId) candidates.putIfAbsent(c.conceptId(), c);
-            }
-            // 2. Fuzzy / FULLTEXT matches by name
-            for (ConceptView c : repo.findCandidatesFullText(item.name(), 5)) {
-                if (c.conceptId() != excludeConceptId) candidates.putIfAbsent(c.conceptId(), c);
-            }
-            // 3. Exact slug + FULLTEXT matches by aliases
-            if (item.aliases() != null) {
-                for (String alias : item.aliases()) {
-                    if (alias == null || alias.isBlank()) continue;
-                    String aliasSlug = helpers.truncate(helpers.toSlug(alias), 150);
-                    for (ConceptView c : repo.findByConceptSlug(aliasSlug)) {
-                        if (c.conceptId() != excludeConceptId) candidates.putIfAbsent(c.conceptId(), c);
-                    }
-                    for (ConceptView c : repo.findCandidatesFullText(alias, 3)) {
-                        if (c.conceptId() != excludeConceptId) candidates.putIfAbsent(c.conceptId(), c);
-                    }
-                }
-            }
-
-            // Exact (subjectSlug, conceptSlug) match -> reuse immediately with 0 extra LLM calls
-            Integer exactId = candidates.values().stream()
-                    .filter(c -> c.conceptSlug().equals(targetSlug) && c.subjectSlug().equals(targetSubSlug))
-                    .map(ConceptView::conceptId)
-                    .findFirst()
-                    .orElse(null);
+            List<ConceptView> candidates = findCandidates(item, excludeConceptId);
+            Integer exactId = findExactMatchId(candidates, item);
             if (exactId != null) {
                 resolvedByIndex.put(i, exactId);
             } else if (!candidates.isEmpty()) {
-                ambiguousCandidates.put(i, new ArrayList<>(candidates.values()));
+                ambiguousCandidates.put(i, candidates);
             }
         }
 
-        // Step 3: Batched reconciliation LLM call ONLY when ambiguous candidates exist
         if (!ambiguousCandidates.isEmpty()) {
-            java.util.Set<Integer> allCandidateIds = ambiguousCandidates.values().stream()
-                    .flatMap(List::stream)
-                    .map(ConceptView::conceptId)
-                    .collect(Collectors.toSet());
-            java.util.Map<Integer, NeighborSummary> neighborsById = repo.findNeighborSummaries(allCandidateIds, modelId);
-            var prompt = PromptTemplates.reconcileConcepts(sourceConceptName, proposed, ambiguousCandidates, neighborsById);
-            ReconcileConceptsResult rec = gemini.callStructured(
-                    prompt, "reconcile_concepts", ReconcileConceptsResult.class);
-            if (rec != null && rec.matches() != null) {
-                for (ReconcileMatch m : rec.matches()) {
-                    DiscoveredConcept item = (m.proposedIndex() >= 0 && m.proposedIndex() < proposed.size())
-                            ? proposed.get(m.proposedIndex()) : null;
-                    if (m.matchedConceptId() != null && m.matchedConceptId() != excludeConceptId) {
-                        List<ConceptView> allowed = ambiguousCandidates.get(m.proposedIndex());
-                        boolean validCandidate = allowed != null && allowed.stream()
-                                .anyMatch(c -> c.conceptId() == m.matchedConceptId());
-                        if (validCandidate) {
-                            resolvedByIndex.put(m.proposedIndex(), m.matchedConceptId());
-                            if (item != null) {
-                                log.info("Reconcile MATCHED '{}' ({} / {}) -> #{}",
-                                        item.name(), item.category(), item.subject(), m.matchedConceptId());
-                                if (m.moveToProposedRealm()) {
-                                    String catSlug = helpers.truncate(helpers.toSlug(item.category()), 120);
-                                    String subSlug = helpers.truncate(helpers.toSlug(item.subject()), 120);
-                                    if (!catSlug.isEmpty() && !subSlug.isEmpty()) {
-                                        int catId = repo.findOrCreateCategory(catSlug, helpers.truncate(item.category().trim(), 120));
-                                        int subId = repo.findOrCreateSubject(catId, subSlug, helpers.truncate(item.subject().trim(), 120));
-                                        if (repo.tryMoveConceptToSubject(m.matchedConceptId(), subId)) {
-                                            log.info("Reconcile MOVED #{} '{}' -> {} / {}",
-                                                    m.matchedConceptId(), item.name(), item.category(), item.subject());
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    } else if (item != null && ambiguousCandidates.containsKey(m.proposedIndex())) {
-                        List<Integer> candIds = ambiguousCandidates.get(m.proposedIndex()).stream()
-                                .map(ConceptView::conceptId).toList();
-                        log.info("Reconcile KEPT_SEPARATE '{}' ({} / {}) vs candidates {}",
-                                item.name(), item.category(), item.subject(), candIds);
-                    }
-                }
-            }
+            reconcileAmbiguous(proposed, ambiguousCandidates, excludeConceptId, sourceConceptName, modelId, resolvedByIndex);
         }
 
-        List<Integer> finalIds = new ArrayList<>();
+        return persistResolvedConcepts(proposed, resolvedByIndex, excludeConceptId);
+    }
+
+    private List<ConceptView> findCandidates(DiscoveredConcept item, int excludeConceptId) {
+        Map<Integer, ConceptView> candidates = new LinkedHashMap<>();
+        String targetSlug = helpers.toSlug(item.name(), 150);
+
+        // 1. Exact concept_slug matches across ALL subjects first (never crowded out by FULLTEXT LIMIT)
+        addCandidates(candidates, repo.findByConceptSlug(targetSlug), excludeConceptId);
+        // 2. Fuzzy / FULLTEXT matches by name
+        addCandidates(candidates, repo.findCandidatesFullText(item.name(), 5), excludeConceptId);
+        // 3. Exact slug + FULLTEXT matches by aliases
+        if (item.aliases() != null) {
+            for (String alias : item.aliases()) {
+                if (alias == null || alias.isBlank()) continue;
+                addCandidates(candidates, repo.findByConceptSlug(helpers.toSlug(alias, 150)), excludeConceptId);
+                addCandidates(candidates, repo.findCandidatesFullText(alias, 3), excludeConceptId);
+            }
+        }
+        return new ArrayList<>(candidates.values());
+    }
+
+    private void addCandidates(Map<Integer, ConceptView> target, List<ConceptView> found, int excludeConceptId) {
+        for (ConceptView c : found) {
+            if (c.conceptId() != excludeConceptId) {
+                target.putIfAbsent(c.conceptId(), c);
+            }
+        }
+    }
+
+    private Integer findExactMatchId(List<ConceptView> candidates, DiscoveredConcept item) {
+        String targetSlug = helpers.toSlug(item.name(), 150);
+        String targetSubSlug = helpers.toSlug(item.subject(), 120);
+        return candidates.stream()
+                .filter(c -> c.conceptSlug().equals(targetSlug) && c.subjectSlug().equals(targetSubSlug))
+                .map(ConceptView::conceptId)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private void reconcileAmbiguous(
+            List<DiscoveredConcept> proposed,
+            Map<Integer, List<ConceptView>> ambiguousCandidates,
+            int excludeConceptId,
+            String sourceConceptName,
+            int modelId,
+            Map<Integer, Integer> resolvedByIndex) {
+        Set<Integer> allCandidateIds = ambiguousCandidates.values().stream()
+                .flatMap(List::stream)
+                .map(ConceptView::conceptId)
+                .collect(Collectors.toSet());
+        Map<Integer, NeighborSummary> neighborsById = repo.findNeighborSummaries(allCandidateIds, modelId);
+        var prompt = PromptTemplates.reconcileConcepts(sourceConceptName, proposed, ambiguousCandidates, neighborsById);
+        ReconcileConceptsResult rec = gemini.callStructured(
+                prompt, "reconcile_concepts", ReconcileConceptsResult.class);
+        if (rec == null || rec.matches() == null) return;
+
+        for (ReconcileMatch m : rec.matches()) {
+            applyReconcileMatch(m, proposed, ambiguousCandidates, excludeConceptId, resolvedByIndex);
+        }
+    }
+
+    private void applyReconcileMatch(
+            ReconcileMatch m,
+            List<DiscoveredConcept> proposed,
+            Map<Integer, List<ConceptView>> ambiguousCandidates,
+            int excludeConceptId,
+            Map<Integer, Integer> resolvedByIndex) {
+        DiscoveredConcept item = (m.proposedIndex() >= 0 && m.proposedIndex() < proposed.size())
+                ? proposed.get(m.proposedIndex()) : null;
+        List<ConceptView> allowed = ambiguousCandidates.get(m.proposedIndex());
+        if (allowed == null) return;
+
+        if (m.matchedConceptId() == null || m.matchedConceptId() == excludeConceptId) {
+            if (item != null) {
+                List<Integer> candIds = allowed.stream().map(ConceptView::conceptId).toList();
+                log.info("Reconcile KEPT_SEPARATE '{}' ({} / {}) vs candidates {}",
+                        item.name(), item.category(), item.subject(), candIds);
+            }
+            return;
+        }
+
+        boolean validCandidate = allowed.stream().anyMatch(c -> c.conceptId() == m.matchedConceptId());
+        if (!validCandidate) return;
+
+        resolvedByIndex.put(m.proposedIndex(), m.matchedConceptId());
+        if (item == null) return;
+
+        log.info("Reconcile MATCHED '{}' ({} / {}) -> #{}",
+                item.name(), item.category(), item.subject(), m.matchedConceptId());
+        if (m.moveToProposedRealm()
+                && helpers.tryMoveConceptRealm(m.matchedConceptId(), item.category(), item.subject())) {
+            log.info("Reconcile MOVED #{} '{}' -> {} / {}",
+                    m.matchedConceptId(), item.name(), item.category(), item.subject());
+        }
+    }
+
+    private List<Integer> persistResolvedConcepts(
+            List<DiscoveredConcept> proposed,
+            Map<Integer, Integer> resolvedByIndex,
+            int excludeConceptId) {
+        Set<Integer> finalIds = new LinkedHashSet<>();
         for (int i = 0; i < proposed.size(); i++) {
             DiscoveredConcept item = proposed.get(i);
             if (item == null || item.name() == null || item.name().isBlank()) continue;
@@ -389,18 +421,10 @@ public class ConceptAiService {
                 if (created.isEmpty() || created.getAsInt() == excludeConceptId) continue;
                 conceptId = created.getAsInt();
             }
-            if (item.aliases() != null) {
-                for (String alias : item.aliases()) {
-                    if (alias != null && !alias.isBlank()) {
-                        repo.addConceptAlias(conceptId, helpers.truncate(alias.trim(), 120));
-                    }
-                }
-            }
-            if (!finalIds.contains(conceptId)) {
-                finalIds.add(conceptId);
-            }
+            helpers.saveAliases(conceptId, item.aliases());
+            finalIds.add(conceptId);
         }
-        return finalIds;
+        return new ArrayList<>(finalIds);
     }
 
     public FocalConceptResponse buildFocal(int conceptId, Integer structureModelId, Integer definitionModelId) {
